@@ -12,6 +12,8 @@
 // tags     Name tags that move: a list of [time, left, top, width, height] per appearance.
 //          Positions in between are filled in.
 // summary  Shown once the game is over.
+// stats    For the player card after a win: [label, value] pairs from the event's VLR stats page.
+//          Four fit in a row. The headshot and profile link come from the player's id.
 
 window.PUZZLES = [
   {
@@ -32,6 +34,7 @@ window.PUZZLES = [
       [62, 8, 38, 19, 395.3, 401.15],
     ],
     summary: "Wo0t kept Team Heretics in the match against FunPlus Phoenix on Icebox at Masters Shanghai 2024.",
+    stats: [["ACS", "247"], ["K:D", "1.21"], ["ADR", "158.5"], ["Most kills", "37"]],
   },
   {
     id: 1,
@@ -88,5 +91,6 @@ window.PUZZLES = [
     ],
     tags: [],
     summary: "Apeks vs Natus Vincere on Split, VCT 2025 EMEA Stage 1.",
+    stats: [["ACS", "238"], ["K:D", "1.11"], ["ADR", "151.7"], ["Most kills", "27"]],
   },
 ];

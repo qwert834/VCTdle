@@ -13,7 +13,17 @@
   const save = (key, value) => {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage is off: play on without saving */ }
   };
-  const say = (text) => { $("note").textContent = text; };
+  const say = (text, where = "note") => { $(where).textContent = text; };
+  const showNumbers = (id, pairs) => $(id).replaceChildren(...pairs.map(([label, value]) =>
+    el("li", {}, el("strong", { textContent: value }), el("span", { textContent: label }))));
+  // An empty .face shows a silhouette.
+  const showFace = (face, src) => {
+    face.replaceChildren();
+    if (!src) return;
+    const photo = el("img", { alt: "", loading: "lazy", src });
+    photo.addEventListener("error", () => photo.remove());
+    face.append(photo);
+  };
 
   /* ---------- Today's play ---------- */
 
@@ -95,6 +105,7 @@
     if (done) {
       say("");
       $("answer").focus();
+      if (won()) openReward();
     } else {
       say(guess ? `Not ${guess.name}.` : "Skipped.");
     }
@@ -110,11 +121,7 @@
       return row;
     }
     const face = el("div", { className: "face" });
-    if (guess.photo) {
-      const photo = el("img", { alt: "", loading: "lazy", src: guess.photo });
-      photo.addEventListener("error", () => photo.remove()); // leaves the silhouette
-      face.append(photo);
-    }
+    showFace(face, guess.photo);
     row.append(face, el("span", { className: "who", textContent: guess.name }));
     for (const { state, label, verdict, values, mark } of rules.results(guess, solution)) {
       const symbol = el("span", { className: "tile-mark", textContent: mark });
@@ -151,14 +158,30 @@
     $("credit").replaceChildren(...(credit ? ["Clip by ", youtube
       ? el("a", { href: `https://www.youtube.com/watch?v=${youtube}`, target: "_blank", rel: "noopener", textContent: credit })
       : credit] : []));
+    $("card").hidden = !won();
+  }
 
+  // The player card. Team, country and role are from the time of the play.
+  function openReward() {
+    const n = game.guesses.length;
+    const stats = puzzle.stats || [];
+    $("reward-verdict").textContent = n === 1 ? "First guess" : `Solved in ${n}`;
+    showFace($("reward-face"), solution.photo);
+    $("reward-name").textContent = answer.name;
+    $("reward-team").textContent = answer.team;
+    $("reward-details").textContent = [answer.country, answer.role].filter(Boolean).join(" · ");
+    $("reward-form").hidden = !stats.length;
+    $("reward-event").textContent = puzzle.event;
+    $("reward-profile").href = "https://www.vlr.gg" + (answer.id ? "/player/" + answer.id : "");
+    showNumbers("reward-numbers", stats);
+    say("", "reward-note");
+    $("reward").showModal();
   }
 
   function renderStats() {
     const s = rules.stats(released, today, p => p === puzzle ? game : readGame(p));
     const rate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
-    $("numbers").replaceChildren(...[["Played", s.played], ["Solved", `${rate}%`], ["Streak", s.streak], ["Best streak", s.best]]
-      .map(([label, value]) => el("li", {}, el("strong", { textContent: value }), el("span", { textContent: label }))));
+    showNumbers("numbers", [["Played", s.played], ["Solved", `${rate}%`], ["Streak", s.streak], ["Best streak", s.best]]);
     const most = Math.max(1, ...Object.values(s.spread));
     $("spread").replaceChildren(...Array.from({ length: MAX }, (_, i) => {
       const n = s.spread[i + 1] || 0;
@@ -320,25 +343,34 @@
     return [`VCTdle #${puzzle.id} · ${puzzle.date} · ${won() ? game.guesses.length : "X"}/${MAX}`, ...rows, ...link].join("\n");
   }
 
-  $("share").addEventListener("click", async () => {
+  async function share(where) {
     const text = shareText();
     try {
       await navigator.clipboard.writeText(text);
-      say("Result copied. Paste it anywhere.");
+      say("Result copied. Paste it anywhere.", where);
     } catch {
-      say(text); // copying is blocked, so show it to copy by hand
+      say(text, where); // copying is blocked, so show it to copy by hand
     }
-  });
+  }
+  $("share").addEventListener("click", () => share("note"));
+  $("reward-share").addEventListener("click", () => share("reward-note"));
 
   for (const button of document.querySelectorAll("[data-opens]")) {
     button.addEventListener("click", () => {
+      button.closest("dialog")?.close(); // one dialog at a time
+      if (button.dataset.opens === "reward") return openReward();
       if (button.dataset.opens === "stats") renderStats();
       if (button.dataset.opens === "archive") renderArchive();
       $(button.dataset.opens).showModal();
     });
   }
   for (const dialog of document.querySelectorAll("dialog")) {
-    dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+    // A click on the dialog's own padding also targets the dialog, so check it landed outside.
+    dialog.addEventListener("click", (e) => {
+      const box = dialog.getBoundingClientRect();
+      const inside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+      if (e.target === dialog && !inside) dialog.close();
+    });
   }
   window.addEventListener("hashchange", () => location.reload());
 

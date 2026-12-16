@@ -66,6 +66,7 @@
           <div class="actions">
             <button type="button" class="pill filled" id="share">Share result</button>
             <button type="button" class="pill" id="names">Show names</button>
+            <button type="button" class="pill" id="card" data-opens="reward">Player card</button>
             <button type="button" class="pill" data-opens="archive">Browse archive</button>
           </div>
         </div>
@@ -115,10 +116,47 @@
 
   <dialog id="stats" aria-labelledby="stats-title">
     <h2 id="stats-title">Daily stats</h2>
-    <ul id="numbers"></ul>
+    <ul id="numbers" class="numbers"></ul>
     <h3>Guesses needed</h3>
     <ol id="spread"></ol>
     <form method="dialog"><button class="pill filled">Close</button></form>
+  </dialog>
+
+  <dialog id="reward" aria-labelledby="reward-verdict reward-name">
+    <h2 id="reward-verdict" tabindex="-1" autofocus></h2>
+    <div class="pro">
+      <div class="face" id="reward-face"></div>
+      <div>
+        <p id="reward-name"></p>
+        <p id="reward-team"></p>
+        <p id="reward-details"></p>
+      </div>
+    </div>
+    <div id="reward-form">
+      <div class="heading">
+        <h3 id="reward-event"></h3>
+        <p>Stats from <a id="reward-profile" href="https://www.vlr.gg" target="_blank" rel="noopener">VLR.gg</a></p>
+      </div>
+      <ul id="reward-numbers" class="numbers"></ul>
+    </div>
+    <!-- Placeholders until difficulty scores and fun facts have data. -->
+    <section class="slot">
+      <div class="heading">
+        <h3>Difficulty</h3>
+        <p>Not rated yet</p>
+      </div>
+      <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    </section>
+    <section class="slot" id="reward-fact">
+      <h3>Fun fact</h3>
+      <p>Coming soon</p>
+    </section>
+    <p id="reward-note" role="status"></p>
+    <form method="dialog" class="actions">
+      <button type="button" class="pill filled" id="reward-share">Share result</button>
+      <button type="button" class="pill" data-opens="archive">Archive</button>
+      <button class="pill">Close</button>
+    </form>
   </dialog>
 
   <script src="players.js"></script>

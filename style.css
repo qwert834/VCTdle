@@ -81,7 +81,7 @@ body::before {
 /* Small text straight on the picture is a little brighter, to stay readable */
 .table .legend, .game footer { color: rgb(255 255 255 / 0.75); }
 
-h1, h2, .site-name, #numbers strong {
+h1, h2, .site-name, .numbers strong, #reward-name {
   font: 400 1.75rem/1.15 var(--font-display);
   letter-spacing: -0.005em;
   word-spacing: -0.05em;
@@ -91,7 +91,7 @@ h1, h2 { text-transform: uppercase; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Small capitals: buttons, column labels and the strips on top of panels */
-.pill, .columns, .form-head, #verdict, #edition, .legend, dialog h3, #numbers span {
+.pill, .columns, .form-head, #verdict, #edition, .legend, dialog h3, .numbers span, #reward-details {
   font: 700 0.8125rem/1.3 var(--font-text);
   text-transform: uppercase;
 }
@@ -363,12 +363,35 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 #days a:hover { background: var(--row-hover); }
 #days [aria-current] { box-shadow: inset 3px 0 var(--text); }
 #days small { color: var(--muted); font-size: 0.8125rem; font-weight: 500; }
-#numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 0; list-style: none; }
-#numbers li { display: flex; flex-direction: column-reverse; align-items: center; justify-content: flex-end; gap: 4px; padding: 10px 4px; background: var(--row); text-align: center; }
-#numbers span { color: var(--label); font-size: 0.75rem; }
+.numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 0; list-style: none; }
+.numbers li { display: flex; flex-direction: column-reverse; align-items: center; justify-content: flex-end; gap: 4px; padding: 10px 4px; background: var(--row); text-align: center; }
+.numbers span { color: var(--label); font-size: 0.75rem; }
 #spread { display: grid; gap: 2px; margin-top: 8px; padding: 0; list-style: none; }
 #spread li { display: grid; grid-template-columns: 1em minmax(0, 1fr); align-items: center; gap: 8px; font-weight: 700; }
 #spread .bar { padding: 2px 8px; background: var(--row-hover); text-align: end; }
+
+/* Player card, after a win: a player intro with the verdict in the green of a correct tile */
+#reward-verdict { margin-bottom: 0; background: #18806a; }
+#reward-verdict:focus { outline: none; }
+.pro { display: grid; grid-template-columns: clamp(112px, 36%, 160px) minmax(0, 1fr); align-items: center; gap: 14px; margin-inline: -20px; padding-right: 20px; border-bottom: 1px solid var(--line); background: var(--row); }
+.pro .face { grid-area: auto; aspect-ratio: 1; background: none; }
+.pro .face img, .pro .face:empty::after { height: 100%; }
+#reward-name { font-size: 2.75rem; overflow-wrap: anywhere; }
+#reward-team { margin-top: 6px; font-size: 1.0625rem; font-weight: 700; line-height: 1.3; }
+#reward-details { margin-top: 2px; color: var(--muted); }
+.heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.heading p, .slot p { color: var(--muted); font-size: 0.8125rem; }
+.heading a { color: inherit; }
+#reward h3 { margin-top: 0; }
+#reward-form { margin-block: 16px 8px; }
+#reward-form .numbers { margin-top: 8px; }
+.slot { margin-top: 8px; padding: 10px 12px 12px 14px; background: var(--row); box-shadow: inset 3px 0 var(--row-hover); }
+.meter { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; margin-top: 8px; }
+.meter i { height: 10px; background: var(--row); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+#reward-fact p { min-height: 2.8em; margin-top: 4px; font-size: 0.9375rem; }
+#reward-note { min-height: 1.4em; margin-top: 10px; white-space: pre-line; }
+#reward .actions { margin-top: 10px; }
+@media (max-width: 459px) { #reward-name { font-size: min(2.125rem, 9vw); } }
 
 /* prepare.html */
 :root:has(.prepare) { --wide: 1200px; }
@@ -377,6 +400,7 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 /* Something new on the page fades in */
 @media (prefers-reduced-motion: no-preference) {
   .new .tile { animation: appear 0.3s ease-out both; }
+  #reward[open] { animation: appear 0.3s ease-out; }
   .new .tile:nth-child(4) { animation-delay: 0.1s; }
   .new .tile:nth-child(5) { animation-delay: 0.2s; }
   .new .tile:nth-child(6) { animation-delay: 0.3s; }
