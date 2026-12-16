@@ -1,0 +1,26 @@
+{
+  "players": {
+    "21328": {
+      "name": "Wo0t",
+      "twitch": "wootvl",
+      "youtube": "UCQlPFmvy5ZdZnk61s-Ktqcw",
+      "x": "WootVL",
+      "tiktok": "wootvl",
+      "instagram": "wootvl"
+    },
+    "17976": {
+      "name": "florescent",
+      "twitch": "florescent",
+      "youtube": "UCY9T4StcPF8Cv6EgbnT2OuA",
+      "x": "florscnt"
+    }
+  },
+  "clips": {
+    "1": [
+      "https://www.youtube.com/watch?v=K9yJrZrUoRI",
+      "https://x.com/vct_emea/status/1907528171500499010",
+      "https://www.tiktok.com/@valorantesports/video/7488822563498413343"
+    ],
+    "2": []
+  }
+}
