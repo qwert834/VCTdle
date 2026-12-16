@@ -1,0 +1,249 @@
+:root {
+  color-scheme: dark;
+  --page: #0f0f0f;
+  --raised: #272727;
+  --tonal: rgb(255 255 255 / 0.1);
+  --tonal-hover: rgb(255 255 255 / 0.2);
+  --text: #f1f1f1;
+  --muted: #aaa;
+  --edge: #717171;
+  --gutter: 12px;
+}
+
+/* player.css looks after everything inside #video, so these defaults stop at its edge. */
+:where(:not(#video *)) { box-sizing: border-box; min-width: 0; margin: 0; }
+:where(:focus-visible:not(#video *)) { outline: 2px solid var(--text); outline-offset: 2px; }
+[hidden] { display: none !important; }
+::selection { background: var(--text); color: var(--page); }
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  background: var(--page);
+  color: var(--text);
+  font: 400 0.875rem/1.43 Roboto, Arial, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.about h1, dialog h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.4; }
+.side h2, .board h2 { font-size: 1rem; font-weight: 700; line-height: 1.4; }
+dialog h3 { font-size: 0.875rem; font-weight: 500; }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Buttons */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tonal);
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pill:hover { background: var(--tonal-hover); }
+.filled { background: var(--text); color: var(--page); }
+.filled:hover { background: #d9d9d9; }
+
+/* Top bar */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 0 var(--gutter); }
+.top nav { display: flex; gap: 8px; }
+.site-name { border-radius: 4px; color: inherit; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; text-decoration: none; white-space: nowrap; }
+
+/* Page: one column, in the order of the HTML */
+main {
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-columns: [full-start] var(--gutter) [left-start side-start] minmax(0, 1fr) [left-end side-end] var(--gutter) [full-end];
+  align-content: start;
+  padding-block: 4px 40px;
+}
+.screen, .about, .board { grid-column: left; }
+.side { grid-column: side; margin-top: 16px; }
+.about { margin-top: 12px; }
+.details { margin-top: 8px; padding: 12px; border-radius: 12px; background: var(--raised); }
+.board { margin-top: 24px; container-type: inline-size; }
+
+@media (min-width: 600px) { :root { --gutter: 16px; } }
+@media (min-width: 1000px) { :root { --gutter: 24px; } }
+
+/* Two columns. Narrower windows get them too when they are wider than tall, as one column would hide the guess box. */
+@media (min-width: 900px), (min-width: 700px) and (orientation: landscape) {
+  main {
+    /* The video leaves room below it for the question and the latest guess. */
+    grid-template-columns:
+      [full-start] minmax(var(--gutter), 1fr)
+      [left-start] minmax(0, max(640px, (100svh - 300px) * 16 / 9)) [left-end]
+      var(--gutter)
+      [side-start] clamp(256px, 30vw, 402px) [side-end]
+      minmax(var(--gutter), 1fr) [full-end];
+    grid-template-rows: auto auto 1fr;
+    padding-top: calc(var(--gutter) / 2);
+  }
+  .side { grid-row: 1 / 4; margin-top: 0; }
+  .theater .side { grid-row: 2 / 4; margin-top: 16px; }
+  .board { margin-top: var(--gutter); }
+}
+
+/* Short windows: tighter spacing, so the latest guess stays in view */
+@media (min-width: 700px) and (max-height: 640px) {
+  .top { min-height: 48px; }
+  main { padding-top: 4px; }
+  .about { margin-top: 10px; }
+  .details { padding-block: 10px; }
+  .board { margin-top: 12px; }
+}
+
+/* Video */
+#video {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+}
+#video:fullscreen { border-radius: 0; }
+
+/* Theater mode: a black band across the page. The video fills it unless that would push the question off screen. */
+.theater main { padding-top: 0; }
+.theater .screen { grid-column: full; background: #000; }
+.theater #video { width: min(100%, max(640px, (100svh - 120px) * 16 / 9)); margin-inline: auto; border-radius: 0; }
+
+/* Question */
+.details p { display: inline; }
+#intro { font-weight: 500; }
+#hint { color: var(--muted); }
+@media (min-width: 1000px) { .details p { display: block; } }
+
+/* Guess box */
+.panel { padding: 16px; border-radius: 12px; background: var(--raised); }
+.form-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.form-head label { font-size: 1rem; font-weight: 500; }
+#left { color: var(--muted); }
+.field { position: relative; }
+#player {
+  width: 100%;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--page);
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+}
+#player::placeholder { color: var(--muted); opacity: 1; }
+#player:focus { border-color: var(--text); outline: 1px solid var(--text); outline-offset: 0; }
+
+#options {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto;
+  z-index: 1;
+  max-height: 60svh;
+  overflow-y: auto;
+  padding: 8px 0;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--raised);
+  list-style: none;
+  scrollbar-color: var(--edge) transparent;
+}
+#options li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 4px 16px; cursor: pointer; }
+#options span { flex: none; }
+#options small { color: var(--muted); font-size: 0.75rem; text-align: end; }
+#options li:hover { background: var(--tonal); }
+#options li[aria-selected="true"] { background: var(--text); color: var(--page); }
+#options li[aria-selected="true"] small { color: inherit; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+#verdict, #credit { color: var(--muted); }
+#answer { font-size: 1.75rem; line-height: 1.3; overflow-wrap: anywhere; }
+#answer:focus { outline: none; }
+#summary { text-wrap: pretty; }
+#credit a { color: inherit; }
+
+/* Always keeps a line free, so a one-line message doesn't push the clues down */
+#note { min-height: 1.43em; margin: 8px 0 12px; white-space: pre-line; }
+
+/* Clues */
+#clues { padding: 0; list-style: none; }
+.clue { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 40px; padding: 4px 0; }
+.clue-label { color: var(--muted); }
+.clue-value { font-weight: 500; }
+.locked .clue-value { color: var(--muted); font-weight: 400; }
+
+/* Guesses */
+#empty { margin-top: 8px; color: var(--muted); }
+#guesses { display: grid; gap: 16px; margin-top: 8px; padding: 0; list-style: none; }
+.guess { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.who { grid-column: 1 / -1; font-weight: 500; overflow-wrap: anywhere; }
+.skipped .who { color: var(--muted); font-weight: 400; }
+.tile {
+  display: grid;
+  align-content: start;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23aaa' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m3.5 3.5 9 9m0-9-9 9'/%3E%3C/svg%3E") no-repeat right 12px top 10px / 13px;
+  color: var(--muted);
+}
+.tile.hit {
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230f0f0f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 8.5 3.7 3.7 7.3-8.4'/%3E%3C/svg%3E");
+  color: var(--page);
+}
+.tile-label { padding-inline-end: 18px; font-size: 0.75rem; }
+.tile-value { font-weight: 500; overflow-wrap: anywhere; }
+@container (min-width: 380px) and (max-width: 639px) {
+  .guess { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tile { padding-inline: 8px; background-position: right 8px top 10px; }
+}
+@container (min-width: 640px) {
+  .guess { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .guess:not(.skipped) .who { grid-column: auto; align-self: center; }
+  .who { font-size: 1rem; }
+}
+
+/* Footer */
+footer { padding: 16px var(--gutter); border-top: 1px solid var(--tonal); color: var(--muted); font-size: 0.75rem; }
+footer a { color: inherit; }
+
+/* Dialogs */
+dialog { width: min(440px, 100% - 32px); margin: auto; padding: 24px; border: 0; border-radius: 12px; background: var(--raised); color: inherit; }
+dialog::backdrop { background: rgb(0 0 0 / 0.6); }
+dialog form { display: flex; justify-content: flex-end; margin-top: 24px; }
+#help ol { display: grid; gap: 8px; margin-top: 12px; padding-inline-start: 1.5em; }
+#numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 16px 0 24px; padding: 0; list-style: none; }
+#numbers strong { display: block; font-size: 1.5rem; line-height: 1.3; }
+#numbers span { color: var(--muted); font-size: 0.75rem; }
+#spread { display: grid; gap: 4px; margin-top: 8px; padding: 0; list-style: none; }
+#spread li { display: grid; grid-template-columns: 1em minmax(0, 1fr); align-items: center; gap: 8px; }
+#spread .bar { padding: 1px 8px; border-radius: 4px; background: var(--edge); color: #fff; font-size: 0.75rem; font-weight: 500; text-align: end; }
+
+/* Something new on the page fades in */
+@media (prefers-reduced-motion: no-preference) {
+  .new .tile { animation: appear 0.3s ease-out both; }
+  .new .tile:nth-child(3) { animation-delay: 0.1s; }
+  .new .tile:nth-child(4) { animation-delay: 0.2s; }
+  .new .tile:nth-child(5) { animation-delay: 0.3s; }
+  .fresh .clue-value { animation: appear 0.6s ease-out both; }
+}
+@keyframes appear { from { opacity: 0; } }
+
+/* Bigger targets for fingers */
+@media (pointer: coarse) { .pill, #options li { min-height: 44px; } }
+
+/* High contrast settings drop background colours, which would make a match look like a miss */
+@media (forced-colors: active) {
+  .tile, .bar, #options li { forced-color-adjust: none; }
+}
