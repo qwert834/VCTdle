@@ -1,0 +1,65 @@
+{
+  "asOf": "VCT 2025 Stage 1",
+  "events": [
+    {
+      "event": "VCT 2021 Masters Reykjavík",
+      "url": "https://www.vlr.gg/event/stats/353/valorant-champions-tour-stage-2-masters-reykjav-k",
+      "regions": {
+        "SEN": "Americas", "V1": "Americas", "VKS": "Americas", "SHK": "Americas",
+        "KRÜ": "Americas", "TL": "EMEA", "FNC": "EMEA", "CR": "Pacific",
+        "NU": "Pacific", "X10": "Pacific"
+      },
+      "teams": {
+        "V1": "Version1", "VKS": "Team Vikings", "SHK": "Sharks Esports",
+        "CR": "Crazy Raccoon", "NU": "NUTURN", "X10": "X10 Esports"
+      }
+    },
+    {
+      "event": "VCT 2024 EMEA Ascension",
+      "url": "https://www.vlr.gg/event/stats/2143/champions-tour-2024-emea-ascension",
+      "region": "EMEA",
+      "teams": {
+        "PCF": "PCIFIC Esports", "KPI": "KPI Gaming", "CGN": "CGN Esports",
+        "DIA": "Diamant Esports", "SNS": "SweetNsour", "DSY": "DSYRE",
+        "GN": "GoNext Esports", "NOVO": "NOVO Esports", "JL": "Joblife",
+        "GAL": "Galakticos", "PPP": "PPP", "MOUZ": "MOUZ", "TU": "The Ultimates",
+        "BAR": "Barça eSports", "SAW": "SAW", "VLNT": "Team Valiant", "R8": "R8 Esports"
+      }
+    },
+    {
+      "event": "Game Changers 2024 Championship Berlin",
+      "url": "https://www.vlr.gg/event/stats/2124/game-changers-2024-championship-berlin",
+      "regions": {
+        "SRG": "Americas", "MIBR.GC": "Americas", "FLY": "Americas", "KRUB": "Americas",
+        "GX.GC": "EMEA", "FLCV": "EMEA", "G2G": "EMEA", "XIP.GC": "Pacific",
+        "ZETA.GC": "Pacific", "ALG.GC": "China"
+      },
+      "teams": {
+        "SRG": "Shopify Rebellion", "MIBR.GC": "MIBR GC", "FLY": "FlyQuest RED",
+        "KRUB": "KRÜ BLAZE", "GX.GC": "GIANTX GC", "FLCV": "Team Falcons Vega",
+        "G2G": "G2 Gozen", "XIP.GC": "Xipto Esports GC", "ZETA.GC": "ZETA DIVISION GC",
+        "ALG.GC": "Ambitious Legend Gaming GC"
+      }
+    },
+    {
+      "event": "VCT 2025 Americas Stage 1",
+      "region": "Americas",
+      "url": "https://www.vlr.gg/event/stats/2347/vct-2025-americas-stage-1"
+    },
+    {
+      "event": "VCT 2025 EMEA Stage 1",
+      "region": "EMEA",
+      "url": "https://www.vlr.gg/event/stats/2380/vct-2025-emea-stage-1"
+    },
+    {
+      "event": "VCT 2025 Pacific Stage 1",
+      "region": "Pacific",
+      "url": "https://www.vlr.gg/event/stats/2379/vct-2025-pacific-stage-1"
+    },
+    {
+      "event": "VCT 2025 China Stage 1",
+      "region": "China",
+      "url": "https://www.vlr.gg/event/stats/2359/vct-2025-china-stage-1"
+    }
+  ]
+}

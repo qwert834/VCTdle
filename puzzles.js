@@ -1,6 +1,8 @@
 // One entry per play. To add one, copy a block and change the details.
 // All times are in seconds of the original video.
 //
+// date     Unique release date (YYYY-MM-DD), at local midnight. Use a permanent, unique id.
+// event    Same label as the corresponding entry in roster_events.json.
 // player   The answer, with the team they were on when they made the play.
 // clip     { youtube: "VIDEO_ID" } or { file: "clips/name.mp4" }, plus start and end.
 // hide     Stretches to black out: [from, to], for when the view is another player's.
@@ -14,9 +16,37 @@
 
 window.PUZZLES = [
   {
+    id: 2,
+    date: "2026-12-15",
+    title: "Overtime on Icebox",
+    event: "VCT 2024 Masters Shanghai",
+    player: { name: "Wo0t", team: "Team Heretics", region: "EMEA", country: "Turkey", role: "Duelist" },
+    clip: {
+      file: "Most Iconic Clips in VCT History - havens8 (1080p).mp4",
+      youtube: "RIk9HWTy_9w", credit: "havens8", start: 388, end: 401.15,
+    },
+    // Replay HUD. End before the broadcast cuts to the team's celebration.
+    blurs: [
+      [0, 75, 17.6, 25],
+      [62, 8, 38, 6, 389.05, 391],
+      [62, 8, 38, 6, 392, 395.3],
+      [62, 8, 38, 19, 395.3, 401.15],
+    ],
+    clues: [
+      ["Region", "EMEA"],
+      ["Event", "VCT 2024 Masters Shanghai"],
+      ["Opponent", "FunPlus Phoenix"],
+      ["Nationality", "Turkey"],
+      ["Team", "Team Heretics"],
+    ],
+    summary: "Wo0t kept Team Heretics in the match against FunPlus Phoenix on Icebox at Masters Shanghai 2024.",
+  },
+  {
     id: 1,
+    date: "2026-12-14",
+    event: "VCT 2025 EMEA Stage 1",
     title: "An Operator ace on Split",
-    player: { name: "florescent", team: "Apeks", region: "EMEA", country: "Canada", role: "Duelist" },
+    player: { id: "17976", name: "florescent", team: "Apeks", region: "EMEA", country: "Canada", role: "Duelist" },
     clip: { youtube: "K9yJrZrUoRI", start: 5.9, end: 36.9, credit: "Flash & Frags | VALORANT" },
     hide: [[0, 5.717], [24.366, 26.95]], // teammates' views, where florescent's name tag floats past
     blurs: [
@@ -69,7 +99,7 @@ window.PUZZLES = [
       ["Region", "EMEA"],
       ["Event", "VCT 2025 EMEA Stage 1"],
       ["Opponent", "Natus Vincere"],
-      ["Country", "Canada"],
+      ["Nationality", "Canada"],
       ["Team", "Apeks"],
     ],
     summary: "Apeks vs Natus Vincere on Split, VCT 2025 EMEA Stage 1.",
