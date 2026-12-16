@@ -1,0 +1,52 @@
+#video * { box-sizing: border-box; }
+#video :focus-visible { outline: 2px solid white; outline-offset: 2px; }
+#video iframe, .clip-frame, .clip-message {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+#video:has(iframe) { min-height: 200px; }
+.clip-frame { object-fit: contain; cursor: pointer; }
+
+.clip-message {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: safe center;
+  overflow: auto;
+  gap: 10px;
+  padding: 16px;
+  text-align: center;
+}
+.clip-message p {
+  flex-basis: 100%;
+  padding-inline: max(0px, (100% - 37ch) / 2);
+  margin: 0 0 6px;
+  color: #ccc;
+  text-wrap: balance;
+}
+
+.clip-controls {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 10px 8px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.85));
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+.clip-controls input { flex: 1; min-width: 0; height: 32px; margin: 0; accent-color: white; cursor: pointer; }
+.clip-controls .pill { background: rgb(0 0 0 / 0.64); padding-inline: 12px; }
+.clip-controls .pill:hover { background: #383838; }
+.clip-controls .pill:disabled { color: #aaa; cursor: wait; }
+@media (max-width: 480px) {
+  .clip-controls { font-size: 0.75rem; gap: 6px; padding-inline: 6px; }
+  .clip-controls .pill { padding-inline: 8px; }
+  .clip-message { padding: 8px; gap: 6px; font-size: 0.8125rem; }
+  .clip-message .pill { padding-inline: 10px; }
+}

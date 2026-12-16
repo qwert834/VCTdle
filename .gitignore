@@ -1,0 +1,5 @@
+# Local media is kept out of the Git history.
+*.mp4
+*.webm
+*.mov
+__pycache__/

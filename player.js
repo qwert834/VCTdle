@@ -1,0 +1,235 @@
+(() => {
+  "use strict";
+
+  const make = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+  const button = (textContent, onclick) => make("button", { type: "button", className: "pill", textContent, onclick });
+  const clock = (time) => `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, "0")}`;
+
+  // A track is one appearance of a moving name, sampled at keyframes in source time.
+  function position(track, time) {
+    if (!track.length || time < track[0][0]) return null;
+    const i = track.findIndex(([at]) => at >= time);
+    if (i < 0) return null;
+    if (i === 0) return track[0].slice(1);
+    const a = track[i - 1], b = track[i];
+    const fraction = (time - a[0]) / (b[0] - a[0]);
+    return a.slice(1).map((value, j) => value + (b[j + 1] - value) * fraction);
+  }
+
+  function localPlayer(host, src, { clip, blurs = [], tags = [], hide = [] }, fail) {
+    // Only the composited frame is visible. The original cannot flash through on a seek.
+    const video = make("video", { muted: true, playsInline: true, preload: "auto" });
+    const frame = make("canvas", { className: "clip-frame" });
+    frame.setAttribute("aria-label", "Tournament clip");
+    const ctx = frame.getContext("2d", { alpha: false });
+    const start = clip.start ?? 0;
+    let end, finished = false, revealed = false, animation;
+
+    const play = button("Play", toggle);
+    const sound = button("Unmute", () => {
+      video.muted = !video.muted;
+      sound.textContent = video.muted ? "Unmute" : "Mute";
+    });
+    const seek = make("input", { type: "range", min: 0, step: 0.01, value: 0 });
+    seek.setAttribute("aria-label", "Clip position");
+    const time = make("span", { textContent: "Loading…" });
+    const controls = make("div", { className: "clip-controls" });
+    play.disabled = seek.disabled = true;
+    controls.append(play, seek, time, sound);
+    host.replaceChildren(frame, controls);
+
+    function block([x, y, w, h]) {
+      const sx = frame.width / 100, sy = frame.height / 100;
+      ctx.fillRect(Math.floor(x * sx), Math.floor(y * sy), Math.ceil(w * sx) + 1, Math.ceil(h * sy) + 1);
+    }
+
+    function draw(at) {
+      if (video.seeking || video.readyState < 2 || at < start || at >= end) return;
+      if (!revealed && hide.some(([from, to]) => at >= from && at < to)) {
+        ctx.clearRect(0, 0, frame.width, frame.height);
+        return;
+      }
+      ctx.drawImage(video, 0, 0, frame.width, frame.height);
+      if (revealed) return;
+      for (const box of blurs) {
+        if (box.length === 4 || (at >= box[4] && at < box[5])) block(box);
+      }
+      for (const track of tags) {
+        const box = position(track, at);
+        if (box) block(box);
+      }
+    }
+
+    function progress(value) {
+      seek.value = value;
+      time.textContent = `${clock(value)} / ${clock(end - start)}`;
+      seek.setAttribute("aria-valuetext", time.textContent);
+    }
+
+    function finish() {
+      video.pause();
+      finished = true;
+      play.textContent = "Replay";
+      progress(end - start);
+    }
+
+    function tick(_, metadata) {
+      if (video.paused) return;
+      const at = metadata?.mediaTime ?? video.currentTime;
+      if (at >= end || video.currentTime >= end) return finish();
+      draw(at);
+      progress(Math.max(0, video.currentTime - start));
+      animation = video.requestVideoFrameCallback?.(tick) ?? requestAnimationFrame(tick);
+    }
+
+    function jump(value) {
+      finished = false;
+      play.textContent = video.paused ? "Play" : "Pause";
+      video.currentTime = start + value;
+      progress(value);
+    }
+
+    async function toggle() {
+      if (play.disabled) return;
+      if (!video.paused) return video.pause();
+      if (finished) jump(0);
+      try {
+        await video.play();
+      } catch (error) {
+        if (error.name !== "AbortError") fail("Playback failed. Try a browser-compatible video file.");
+      }
+    }
+
+    frame.onclick = toggle;
+    seek.oninput = () => seek.valueAsNumber >= end - start ? finish() : jump(seek.valueAsNumber);
+    video.onloadedmetadata = () => {
+      end = Math.min(clip.end ?? Infinity, video.duration);
+      if (!(start >= 0 && start < end && Number.isFinite(end))) {
+        return fail("This file does not contain the requested clip. Choose the original video.");
+      }
+      frame.width = video.videoWidth;
+      frame.height = video.videoHeight;
+      seek.max = end - start;
+      play.disabled = seek.disabled = false;
+      jump(0);
+    };
+    video.onloadeddata = video.onseeked = () => draw(video.currentTime);
+    video.onplay = () => {
+      play.textContent = "Pause";
+      tick();
+    };
+    video.onpause = () => {
+      if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(animation);
+      else cancelAnimationFrame(animation);
+      if (!finished) play.textContent = "Play";
+    };
+    video.onended = finish;
+    video.onerror = () => fail("Couldn’t play this file. Choose a local copy of the original video.");
+    video.src = src;
+
+    return {
+      canReveal: Boolean(blurs.length || tags.length || hide.length),
+      showNames(on) {
+        revealed = on;
+        ctx.clearRect(0, 0, frame.width, frame.height);
+        draw(video.currentTime);
+      },
+      reset() {
+        video.pause();
+        video.muted = true;
+        sound.textContent = "Unmute";
+        if (end) jump(0);
+      },
+      dispose() {
+        video.pause();
+        video.onerror = null;
+        video.removeAttribute("src");
+        video.load();
+      },
+    };
+  }
+
+  // YouTube embeds must remain unobstructed. Load the native player only on request.
+  function youtubePlayer(host, clip, fail) {
+    const slot = make("div", { className: "clip-message", textContent: "Loading YouTube…" });
+    host.replaceChildren(slot);
+    let player;
+    const message = "YouTube couldn’t load this clip. Check your connection or use a local copy.";
+    const timeout = setTimeout(() => fail(message), 12000);
+    function load() {
+      if (!slot.isConnected) return;
+      player = new YT.Player(slot, {
+        width: "100%", height: "100%",
+        playerVars: { origin: location.origin, playsinline: 1 },
+        events: {
+          onReady({ target }) {
+            clearTimeout(timeout);
+            target.mute();
+            target.cueVideoById({ videoId: clip.youtube, startSeconds: clip.start ?? 0, endSeconds: clip.end });
+          },
+          onError: () => fail(message),
+        },
+      });
+    }
+    if (window.YT?.Player) load();
+    else {
+      window.onYouTubeIframeAPIReady = load;
+      document.head.append(make("script", {
+        src: "https://www.youtube.com/iframe_api",
+        onerror: () => { if (slot.isConnected) fail(message); },
+      }));
+    }
+    return { dispose() { clearTimeout(timeout); player?.destroy(); } };
+  }
+
+  window.createPlayer = (host, options) => {
+    const { clip } = options;
+    let current, objectURL, revealed = false;
+
+    function select(player) {
+      current?.dispose();
+      if (objectURL) URL.revokeObjectURL(objectURL);
+      current = player();
+      current?.showNames?.(revealed);
+      host.dispatchEvent(new Event("maskchange"));
+    }
+
+    function sources(message) {
+      select(() => {
+        const panel = make("div", { className: "clip-message" });
+        const text = make("p", { textContent: message || "Use the original video file to hide names. YouTube may reveal the answer." });
+        text.setAttribute("role", "status");
+        const picker = make("input", { type: "file", accept: "video/*", hidden: true });
+        picker.onchange = () => {
+          const file = picker.files[0];
+          if (!file) return;
+          select(() => {
+            objectURL = URL.createObjectURL(file);
+            return localPlayer(host, objectURL, options, sources);
+          });
+        };
+        const local = button("Use local copy", () => picker.click());
+        local.classList.add("filled");
+        panel.append(text, picker, local);
+        if (clip.youtube) {
+          panel.append(button("Load YouTube clip", () => select(() => youtubePlayer(host, clip, sources))));
+        }
+        host.replaceChildren(panel);
+      });
+    }
+
+    if (clip.file) select(() => localPlayer(host, clip.file, options, sources));
+    else sources();
+    return {
+      get canReveal() { return Boolean(current?.canReveal); },
+      showNames(on) {
+        revealed = on;
+        current?.showNames?.(on);
+      },
+      reset() {
+        if (current?.reset) current.reset();
+        else sources();
+      },
+    };
+  };
+})();

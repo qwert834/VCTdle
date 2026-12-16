@@ -17,8 +17,9 @@
 </head>
 <body>
   <header class="top">
-    <a class="site-name" href="./">Guess the Pro</a>
+    <a class="site-name" href="index.html">Guess the Pro</a>
     <nav aria-label="Game">
+      <button type="button" class="pill" data-opens="archive">Archive</button>
       <button type="button" class="pill" data-opens="help">How to play</button>
       <button type="button" class="pill" data-opens="stats">Stats</button>
     </nav>
@@ -30,10 +31,11 @@
     </section>
 
     <div class="about">
+      <p id="edition"></p>
       <h1>Who made this play?</h1>
       <div class="details">
         <p id="intro"></p>
-        <p id="hint">Names are blurred. Sound starts off because casters may say who it is.</p>
+        <p id="hint"></p>
       </div>
     </div>
 
@@ -62,8 +64,7 @@
           <div class="actions">
             <button type="button" class="pill filled" id="share">Share result</button>
             <button type="button" class="pill" id="names">Show names</button>
-            <button type="button" class="pill" id="again">Play again</button>
-            <a class="pill" id="next" hidden>Next play</a>
+            <button type="button" class="pill" data-opens="archive">Browse archive</button>
           </div>
         </div>
       </div>
@@ -76,7 +77,12 @@
 
     <section class="board" aria-labelledby="board-title">
       <h2 id="board-title">Guesses</h2>
-      <p id="empty">Your guesses show up here. A white box with a tick means that detail matches the mystery player.</p>
+      <div class="legend" aria-label="Match key">
+        <span><b class="hit">✓</b> Accurate</span>
+        <span><b class="partial">≈</b> Partial</span>
+        <span><b class="miss">×</b> Incorrect</span>
+      </div>
+      <p id="empty">Your guesses will appear here.</p>
       <ol id="guesses"></ol>
     </section>
   </main>
@@ -89,24 +95,35 @@
   <dialog id="help" aria-labelledby="help-title">
     <h2 id="help-title">How to play</h2>
     <ol>
-      <li>Watch the clip. Player and team names are blurred.</li>
+      <li>Watch the play or start with the clues. Commentary and unmasked clips may give away the answer.</li>
       <li id="help-guesses"></li>
       <li id="help-clues"></li>
-      <li>Each guess also shows how that player compares. A white box with a tick means that detail matches.</li>
+      <li>Compare team, region, nationality, event and main roles. ✓ means the same values, ≈ means some overlap, and × means no overlap.</li>
+      <li>Teams, events and roles include the player’s recorded history. Region and nationality use the clip’s event when available, otherwise the player’s latest entry.</li>
+      <li>Only today’s puzzle counts toward your streak. Use the archive to play earlier days.</li>
     </ol>
     <form method="dialog"><button class="pill filled">Got it</button></form>
   </dialog>
 
+  <dialog id="archive" aria-labelledby="archive-title">
+    <h2 id="archive-title">Puzzle archive</h2>
+    <p>Play past puzzles without changing your daily stats.</p>
+    <ol id="days"></ol>
+    <form method="dialog"><button class="pill filled">Close</button></form>
+  </dialog>
+
   <dialog id="stats" aria-labelledby="stats-title">
-    <h2 id="stats-title">Your stats</h2>
+    <h2 id="stats-title">Daily stats</h2>
     <ul id="numbers"></ul>
     <h3>Guesses needed</h3>
     <ol id="spread"></ol>
     <form method="dialog"><button class="pill filled">Close</button></form>
   </dialog>
 
-  <script src="data/players.js"></script>
-  <script src="data/puzzles.js"></script>
+  <script src="players.js"></script>
+  <script src="history.js"></script>
+  <script src="puzzles.js"></script>
+  <script src="rules.js"></script>
   <script src="player.js"></script>
   <script src="game.js"></script>
 </body>

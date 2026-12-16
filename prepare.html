@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prepare clips · Guess the Pro</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="prepare.css">
+</head>
+<body>
+  <header class="top">
+    <a class="site-name" href="index.html">Guess the Pro</a>
+    <a class="pill" href="index.html">Back to game</a>
+  </header>
+  <main class="prepare">
+    <h1>Prepare clips</h1>
+    <p>Open a local compilation to suggest cuts and name masks. The video stays in your browser.</p>
+    <details id="attribution">
+      <summary>Video credit or YouTube link</summary>
+      <div class="times">
+        <label>YouTube URL<input id="youtube" type="url" placeholder="https://youtu.be/…"></label>
+        <label>Credit<input id="credit" type="text" placeholder="Channel or creator"></label>
+      </div>
+      <button class="pill" id="compilation">Use compilation RIk9HWTy_9w</button>
+      <div id="manual">
+        <p>A YouTube link alone allows manual timing only. For automatic analysis, open a local copy you have permission to use.</p>
+        <div class="controls">
+          <label>Start (s)<input id="manualStart" type="number" step="0.001" min="0" value="0"></label>
+          <label>End (s)<input id="manualEnd" type="number" step="0.001" min="0"></label>
+          <button class="pill" id="range">Download unmasked range</button>
+        </div>
+      </div>
+    </details>
+    <div class="controls">
+      <input id="source" type="file" accept="video/*" aria-label="Local compilation">
+      <button id="scan" class="pill filled" disabled>Scan video</button>
+      <button id="cancel" class="pill" hidden>Cancel</button>
+      <progress id="progress" hidden></progress>
+    </div>
+    <p id="status" role="status">Suggested masks cover common VCT scoreboards, names and camera positions. Remove unused masks when reviewing each clip.</p>
+    <fieldset id="workspace" disabled hidden>
+      <div class="controls draft-actions">
+        <label>Load ranges <input id="import" type="file" accept=".json,application/json"></label>
+        <button id="draft" class="pill">Download all drafts</button>
+      </div>
+      <div class="editor">
+        <section>
+          <div id="preview">
+            <video id="media" playsinline muted preload="auto"></video>
+            <div id="overlay"></div>
+          </div>
+          <input id="seek" type="range" value="0" min="0" step="0.01" aria-label="Video position">
+          <div class="controls">
+            <button class="pill filled" id="play">Play clip</button>
+            <button class="pill" id="back">−0.1s</button>
+            <button class="pill" id="forward">+0.1s</button>
+            <output id="time"></output>
+            <label><input id="show" type="checkbox" checked> Show masks</label>
+          </div>
+          <p>Drag on the video to add a mask. Review for spectator switches, floating names and other spoilers. A camera cut can also be part of the same play.</p>
+        </section>
+        <section class="panel">
+          <h2>Clip timing</h2>
+          <select id="clips" aria-label="Clip"></select>
+          <div class="times">
+            <label>Start (s)<input id="start" type="number" min="0" step="0.001"></label>
+            <label>End (s)<input id="end" type="number" min="0" step="0.001"></label>
+          </div>
+          <div class="controls">
+            <button class="pill" id="split">Split here</button>
+            <button class="pill" id="merge">Merge with next</button>
+          </div>
+          <h2>Masks</h2>
+          <select id="masks" aria-label="Mask"></select>
+          <div class="times">
+            <label>From (s)<input id="from" type="number" min="0" step="0.001"></label>
+            <label>Until (s)<input id="until" type="number" min="0" step="0.001"></label>
+          </div>
+          <div class="controls">
+            <button class="pill" id="blackout">Add blackout</button>
+            <button class="pill" id="remove">Remove mask</button>
+          </div>
+          <label><input type="checkbox" id="reviewed"> I checked this clip and its masks</label>
+          <button id="save" class="pill filled" disabled>Download reviewed clips</button>
+        </section>
+      </div>
+      <p>Keep the video beside <code>index.html</code>. Downloads contain JSON with ranges and masks only. Open the same video and load your drafts to continue. Add player, date and event details in <code>puzzles.js</code> before release.</p>
+    </fieldset>
+  </main>
+  <script src="prepare.js"></script>
+</body>
+</html>

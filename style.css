@@ -57,6 +57,12 @@ dialog h3 { font-size: 0.875rem; font-weight: 500; }
 /* Top bar */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 0 var(--gutter); }
 .top nav { display: flex; gap: 8px; }
+.top, .top nav { flex-wrap: wrap; }
+@media (max-width: 460px) {
+  .top { padding-block: 8px; }
+  .top nav { gap: 4px; }
+  .top .pill { padding-inline: 10px; }
+}
 .site-name { border-radius: 4px; color: inherit; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; text-decoration: none; white-space: nowrap; }
 
 /* Page: one column, in the order of the HTML */
@@ -120,6 +126,12 @@ main {
 .theater #video { width: min(100%, max(640px, (100svh - 120px) * 16 / 9)); margin-inline: auto; border-radius: 0; }
 
 /* Question */
+#edition { color: var(--muted); margin-bottom: 4px; }
+#days { list-style: none; margin-top: 16px; padding: 0; max-height: 56svh; overflow: auto; }
+#days a { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: inherit; padding: 12px; border-radius: 8px; text-decoration: none; }
+#days a:hover, #days [aria-current] { background: var(--tonal); }
+#days small, #archive p { color: var(--muted); }
+#archive p { margin-top: 8px; }
 .details p { display: inline; }
 #intro { font-weight: 500; }
 #hint { color: var(--muted); }
@@ -189,27 +201,28 @@ main {
 .guess { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
 .who { grid-column: 1 / -1; font-weight: 500; overflow-wrap: anywhere; }
 .skipped .who { color: var(--muted); font-weight: 400; }
-.tile {
-  display: grid;
-  align-content: start;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23aaa' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m3.5 3.5 9 9m0-9-9 9'/%3E%3C/svg%3E") no-repeat right 12px top 10px / 13px;
-  color: var(--muted);
+.legend, .legend span { display: flex; flex-wrap: wrap; align-items: center; }
+.legend { margin-top: 8px; gap: 8px 16px; color: var(--muted); }
+.legend span { gap: 6px; }
+.legend b { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; }
+.tile { position: relative; padding: 8px 10px; border-radius: 8px; }
+.hit { background: #fff; color: var(--page); }
+.partial { background: #bfbfbf; color: var(--page); outline: 1px dashed #555; outline-offset: -3px; }
+.miss { background: var(--raised); color: #ccc; }
+.tile-label { display: block; padding-inline-end: 16px; font-size: 0.75rem; overflow-wrap: anywhere; }
+.tile-mark { position: absolute; top: 5px; right: 9px; font-size: 1rem; font-weight: 700; }
+.tile-value { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.tile summary { cursor: pointer; }
+.tile summary:focus-visible { outline-color: currentColor; }
+.tile-value > div { margin-top: 4px; }
+@container (max-width: 599px) {
+  .tile:nth-child(5) { grid-column: 1 / -1; grid-row: 4; }
 }
-.tile.hit {
-  background-color: #fff;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230f0f0f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 8.5 3.7 3.7 7.3-8.4'/%3E%3C/svg%3E");
-  color: var(--page);
+@container (min-width: 600px) {
+  .guess { grid-template-columns: 1fr 0.9fr 1.1fr 1.4fr 1fr; }
 }
-.tile-label { padding-inline-end: 18px; font-size: 0.75rem; }
-.tile-value { font-weight: 500; overflow-wrap: anywhere; }
-@container (min-width: 380px) and (max-width: 639px) {
-  .guess { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .tile { padding-inline: 8px; background-position: right 8px top 10px; }
-}
-@container (min-width: 640px) {
-  .guess { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@container (min-width: 800px) {
+  .guess { grid-template-columns: 0.9fr 1fr 0.9fr 1.1fr 1.4fr 1fr; }
   .guess:not(.skipped) .who { grid-column: auto; align-self: center; }
   .who { font-size: 1rem; }
 }
@@ -236,6 +249,7 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 24px; }
   .new .tile:nth-child(3) { animation-delay: 0.1s; }
   .new .tile:nth-child(4) { animation-delay: 0.2s; }
   .new .tile:nth-child(5) { animation-delay: 0.3s; }
+  .new .tile:nth-child(6) { animation-delay: 0.4s; }
   .fresh .clue-value { animation: appear 0.6s ease-out both; }
 }
 @keyframes appear { from { opacity: 0; } }
