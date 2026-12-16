@@ -1,37 +1,36 @@
-"""Build players.js from VLR stats. List events in roster_events.json oldest first.
+"""Build players.js from VLR.gg. roster_events.json lists the Tier 1 events, oldest first.
 
-Use the puzzle's exact event label, a region, and either a VLR stats URL ("url")
-or a saved stats page ("file", relative to the config). For international events
-use "regions" to map team tags to regions. "teams" overrides team names by tag.
+Each event has
+  event    the label used in puzzles.js
+  url      its stats page on VLR.gg
+  region   Americas, EMEA, Pacific or China. Leave it out for international events,
+           where a team counts for the region it played in that year.
+  regions  {team: region}, for teams that differ from the rest of the event
+  stages   the stages that count, when the page also covers qualifiers. Showmatches never count.
+Next to the events, "teams" gives a VLR team id the name to use. It joins teams that are one
+organisation and settles names. All other teams go by the name at their latest event.
+
+To add an event, put it at the end of the list and run this script. Pages of finished events
+are kept in .vlr-cache, and photos already in players.js are reused, so only new events and
+new players are read from VLR.gg. The first run reads everything, which takes about an hour.
+It can be stopped and started again.
 """
 import argparse
+import datetime
+import gzip
 import html
 import json
 import re
 import subprocess
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
+from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parent
-
-TEAMS = {
-    "100T": "100 Thieves", "2G": "2GAME Esports", "2GAME": "2GAME Esports", "C9": "Cloud9",
-    "EG": "Evil Geniuses", "FUR": "FURIA", "G2": "G2 Esports", "KRÜ": "KRÜ Esports",
-    "LEV": "LEVIATÁN", "LOUD": "LOUD", "MIBR": "MIBR", "NRG": "NRG", "SEN": "Sentinels",
-    "APK": "Apeks", "BBL": "BBL Esports", "FNC": "FNATIC", "FUT": "FUT Esports",
-    "M8": "Gentle Mates", "GX": "GIANTX", "KC": "Karmine Corp", "KOI": "Movistar KOI",
-    "MKOI": "Movistar KOI", "NAVI": "Natus Vincere", "TH": "Team Heretics",
-    "TL": "Team Liquid", "VIT": "Team Vitality",
-    "BME": "BOOM Esports", "DFM": "DetonatioN FocusMe", "DRX": "DRX", "KRX": "DRX", "GEN": "Gen.G",
-    "GE": "Global Esports", "NS": "Nongshim RedForce", "PRX": "Paper Rex",
-    "RRQ": "Rex Regum Qeon", "T1": "T1", "TLN": "TALON", "TS": "Team Secret",
-    "ZETA": "ZETA DIVISION",
-    "AG": "All Gamers", "BLG": "Bilibili Gaming", "DRG": "Dragon Ranger Gaming",
-    "EDG": "EDward Gaming", "FPX": "FunPlus Phoenix", "JDG": "JDG Esports",
-    "NOVA": "Nova Esports", "TEC": "Titan Esports Club", "TE": "Trace Esports",
-    "TYL": "TYLOO", "WOL": "Wolves Esports", "XLG": "Xi Lai Gaming",
-}
+VLR = "https://www.vlr.gg"
+REGIONS = ("Americas", "EMEA", "Pacific", "China")
+MAIN_ROLE = 0.25  # share of a player's maps that makes a role one of their main ones
 
 COUNTRIES = {
     "ae": "United Arab Emirates", "am": "Armenia", "ar": "Argentina", "at": "Austria",
@@ -54,31 +53,47 @@ COUNTRIES = {
     "uz": "Uzbekistan", "ve": "Venezuela", "vn": "Vietnam", "za": "South Africa",
 }
 
-# Players whose VLR.gg flag differs from how they are usually described.
-COUNTRY_FIXES = {"florescent": "Canada"}
+# Players whose VLR.gg flag differs from how they are usually described, by VLR id.
+COUNTRY_FIXES = {"17976": "Canada"}  # florescent
 
-ROLES = {
-    agent: role
-    for role, agents in {
-        "Duelist": "jett raze reyna phoenix yoru neon iso waylay hush",
-        "Initiator": "sova breach skye kayo fade gekko tejo",
-        "Controller": "brimstone viper omen astra harbor clove miks",
-        "Sentinel": "killjoy cypher sage chamber deadlock vyse veto",
-    }.items()
-    for agent in agents.split()
-}
+ROLES = ("Duelist", "Initiator", "Controller", "Sentinel")
 
 
-def fetch(url):
-    if not re.match(r"https://(?:www\.)?vlr\.gg/event/stats/\d+", url):
-        raise ValueError(f"Expected a VLR event stats URL, got {url}")
-    page = subprocess.run(
-        ["curl", "-sSL", "--fail", "--max-time", "30", url],
-        capture_output=True, encoding="utf-8", errors="replace",
-    )
-    if page.returncode:
-        raise ValueError(f"Could not read {url}: {page.stderr.strip()}")
-    return page.stdout
+class Site:
+    """Reads VLR.gg one page at a time, and keeps the pages that can no longer change."""
+
+    def __init__(self, cache=None, pause=1):
+        self.cache, self.pause = cache, pause
+
+    def get(self, path, keep=True):
+        """keep is True, False, or a function that looks at the page and decides."""
+        saved = self.cache and self.cache / (re.sub(r"[^\w-]+", "_", path).strip("_") + ".html.gz")
+        if saved and saved.exists():
+            return gzip.decompress(saved.read_bytes()).decode("utf-8")
+        page = self.fetch(VLR + path)
+        if saved and (keep(page) if callable(keep) else keep):
+            if not self.cache.exists():
+                self.cache.mkdir(parents=True)
+                (self.cache / ".gitignore").write_text("*\n", encoding="utf-8")
+            part = saved.with_suffix(".part")
+            part.write_bytes(gzip.compress(page.encode("utf-8")))
+            part.replace(saved)
+        return page
+
+    def fetch(self, url):
+        for wait in (0, 10, 30, 90):
+            time.sleep(max(self.pause, wait))
+            reply = subprocess.run(
+                ["curl", "-sSL", "--compressed", "--max-redirs", "5", "--max-time", "60",
+                 "--write-out", "\n%{http_code}", url],
+                capture_output=True, encoding="utf-8", errors="replace",
+            )
+            page, _, status = reply.stdout.rpartition("\n")
+            if status == "200" and page:
+                return page
+            if status == "404":
+                break
+        raise ValueError(f"Could not read {url}: {reply.stderr.strip() or 'status ' + status}")
 
 
 def first(pattern, text):
@@ -86,80 +101,212 @@ def first(pattern, text):
     return html.unescape(found.group(1)).strip() if found else ""
 
 
-def appearances(page, event, unknown):
-    teams = {**TEAMS, **event.get("teams", {})}
-    for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", page, re.S):
-        if "mod-player" not in row or "<td" not in row:
-            continue
-        name = first(r'class="st-pl-name[^"]*"[^>]*>([^<]+)<', row)
-        profile = first(r'href="(?:https://(?:www\.)?vlr\.gg)?/player/(\d+)\b', row)
-        tag = first(r'class="st-pl-country"[^>]*>([^<]+)<', row)
-        if not (name and profile and tag):
-            raise ValueError(f"{event['event']}: missing player name, VLR ID or team for {name!r}")
-        region = event.get("regions", {}).get(tag, event.get("region"))
-        if not region:
-            raise ValueError(f"{event['event']}: no region for {tag}")
-        flag = first(r"flag mod-([a-z]+)", row)
-        agents = re.findall(r"/agents/([a-z0-9-]+)\.png", row)
-        if tag not in teams:
-            unknown[f"team {tag}"] += 1
-        if flag not in COUNTRIES:
-            unknown[f"flag {flag or '(none)'}"] += 1
-        for agent in set(agents or ["(none)"]) - ROLES.keys():
-            unknown[f"agent {agent}"] += 1
-        yield profile, name, {
-            "event": event["event"],
-            "team": teams.get(tag, tag),
-            "region": region,
-            "country": COUNTRY_FIXES.get(name, COUNTRIES.get(flag, "Unknown")),
-            "roles": list(dict.fromkeys(ROLES[a] for a in agents if a in ROLES)),
-        }
+def slug(name):
+    return re.sub(r"\W+", "-", name.lower()).strip("-")
 
 
-def build_roster(config_path):
-    config = json.loads(config_path.read_text(encoding="utf-8-sig"))
-    if not config.get("events") or not config.get("asOf"):
-        raise ValueError("The roster config requires asOf and at least one event")
-    players, unknown = {}, Counter()
-    fetched = False
+def dates(page):
+    """First and last day of an event, from "Aug 31 – Sep 19, 2022" and its shorter forms."""
+    text = re.sub(r"<[^>]+>", "", first(r"Dates\s*</div>\s*<div class=\"value\"[^>]*>(.*?)</div>", page))
+    days = re.findall(r"(?:([A-Z][a-z]{2}) )?(\d{1,2})\b(?!\d)", text)
+    years = re.findall(r"\b\d{4}\b", text)
+    if not days or not years:
+        raise ValueError(f"Cannot read the event dates {text.strip()!r}")
+    months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    (month, day), (last_month, last_day) = days[0], days[-1]
+    start = datetime.date(int(years[0]), months.index(month) + 1, int(day))
+    end = datetime.date(int(years[-1]), months.index(last_month or month) + 1, int(last_day))
+    return start, end
+
+
+def is_over(page):
+    return dates(page)[1] < datetime.date.today() - datetime.timedelta(days=2)
+
+
+def stage_ids(page):
+    """{name: id} for the stages that can be chosen on a stats page."""
+    return {html.unescape(name).strip(): number for number, name in
+            re.findall(r'name="stage\[\]" value="(\d+)" data-n="([^"]*)"', page)}
+
+
+def rosters(page):
+    """{team id: (name, player ids)} for the participating teams on an event page."""
+    teams = {}
+    for card in re.split(r'<div class="wf-card event-team"', page)[1:]:
+        found = re.search(r'event-team-name" href="/team/(\d+)/[^"]*">(.*?)</a>', card, re.S)
+        if found:
+            name = " ".join(html.unescape(found.group(2)).split())
+            teams[found.group(1)] = (name, set(re.findall(r'href="/player/(\d+)/', card)))
+    return teams
+
+
+def table(site, path, query, keep):
+    """All rows of a stats table. VLR.gg spreads long ones over several pages."""
+    number = 1
+    while True:
+        page = site.get(f"{path}?{urlencode(query + [('page', number)] * (number > 1))}".rstrip("?"), keep)
+        for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", page, re.S):
+            if "mod-player" not in row or "<td" not in row:
+                continue
+            yield {
+                "id": first(r'href="(?:https://(?:www\.)?vlr\.gg)?/player/(\d+)\b', row),
+                "name": first(r'class="st-pl-name[^"]*"[^>]*>([^<]+)<', row),
+                "tag": first(r'class="st-pl-country"[^>]*>([^<]+)<', row),
+                "flag": first(r"flag mod-([a-z]+)", row),
+                "maps": int(first(r'data-col="maps"[^>]*>\s*(\d+)', row) or 0),
+            }
+        number += 1
+        if not re.search(rf"[?&;]page={number}\b", page):
+            return
+
+
+def find_teams(players, teams, event):
+    """Which team each player of an event was on.
+
+    The stats table only has tags. The rosters on the event page show whose tag it is, also
+    for the substitutes they leave out.
+    """
+    listed = defaultdict(list)
+    for team, (_, roster) in teams.items():
+        for player in roster:
+            listed[player].append(team)
+    tags = defaultdict(Counter)
+    for player in players:
+        tags[player["tag"]].update(listed[player["id"]])
+    found = {}
+    for player in players:
+        own = [team for team in listed[player["id"]] if team in tags[player["tag"]]]
+        votes = tags[player["tag"]].most_common(2)
+        if not votes or (len(votes) == 2 and votes[0][1] == votes[1][1] and len(own) != 1):
+            raise ValueError(f"{event['event']}: cannot tell which team {player['name']} "
+                             f"({player['tag'] or 'no tag'}) played for")
+        found[player["id"]] = votes[0][0]
+    return found
+
+
+def read_event(site, event):
+    """The players of one event, with their team and the maps they played in each role."""
+    number = first(r"^https://(?:www\.)?vlr\.gg/event/(?:stats/)?(\d+)\b", event.get("url", ""))
+    if not event.get("event") or not number:
+        raise ValueError(f"Each event needs a label and a VLR event URL: {event}")
+    front = site.get(f"/event/{number}/", is_over)
+    keep = is_over(front)
+    path = f"/event/stats/{number}/"
+    stages = stage_ids(site.get(path, keep))
+    wanted = event.get("stages") or [name for name in stages if "showmatch" not in name.lower()]
+    if not wanted or set(wanted) - stages.keys():
+        raise ValueError(f"{event['event']}: VLR lists the stages {list(stages)}")
+    query = [("stage[]", stages[name]) for name in wanted] if len(wanted) < len(stages) else []
+
+    players = list(table(site, path, query, keep))
+    if not players or not all(p["id"] and p["name"] for p in players):
+        raise ValueError(f"{event['event']}: no players, or players without a name or VLR id")
+    roles = defaultdict(Counter)
+    for role in ROLES:
+        for player in table(site, path, [("role[]", role.lower())] + query, keep):
+            roles[player["id"]][role] += player["maps"]
+
+    # Every stage has its own tab, with the teams that reached it.
+    teams = {}
+    tabs = re.findall(r'<a href="(/event/\d+/[\w-]+/([\w-]+))" class="wf-subnav-item([^"]*)"', front)
+    for href, name, state in tabs:
+        if name in map(slug, wanted):
+            page = front if "mod-active" in state else site.get(href, keep)
+            for team, (title, roster) in rosters(page).items():
+                teams.setdefault(team, (title, set()))[1].update(roster)
+    own = find_teams(players, teams, event)
+    for player in players:
+        team = own[player["id"]]
+        player.update(team=team, team_name=teams[team][0], roles=roles[player["id"]])
+    return dates(front)[1].year, players
+
+
+def home_region(event, year, player, played):
+    fixed = event.get("regions", {}).get(player["team_name"], event.get("region"))
+    regions = {fixed} if fixed else played[player["team"], year]
+    if len(regions) != 1 or not regions <= set(REGIONS):
+        raise ValueError(f"{event['event']}: which region is {player['team_name']} from? "
+                         f"Found {sorted(regions) or 'none'}. Add it to \"regions\"")
+    return next(iter(regions))
+
+
+def build_roster(config, site, known=()):
+    """known is the previous list of players. Their photos and earlier names are kept."""
+    if not config.get("events"):
+        raise ValueError("The roster config has no events")
+    seasons, played, team_names = [], defaultdict(set), {}
     for event in config["events"]:
-        if not event.get("event") or bool(event.get("file")) == bool(event.get("url")):
-            raise ValueError("Each event requires an event label and either file or url")
-        if event.get("file"):
-            page = (config_path.parent / event["file"]).read_text(encoding="utf-8")
-        else:
-            if fetched:
-                time.sleep(1)
-            page = fetch(event["url"])
-            fetched = True
-        rows = list(appearances(page, event, unknown))
-        if not rows:
-            raise ValueError(f"No player rows for {event['event']}. Check the source page.")
-        for profile, name, record in rows:
-            player = players.setdefault(profile, {"id": profile, "name": name, "history": []})
-            if name != player["name"]:
-                names = [*player.get("aliases", []), player["name"]]
-                player["aliases"] = [alias for alias in names if alias != name]
-                player["name"] = name
-            history = player["history"]
-            previous = next((h for h in history if h["event"] == record["event"]
-                             and h["team"] == record["team"]), None)
-            if previous:
-                record["roles"] = list(dict.fromkeys(previous["roles"] + record["roles"]))
-                history.remove(previous)
-            history.append(record)
-            # The latest appearance also supplies the legacy single-event fields.
-            player.update({key: record[key] for key in ("team", "region", "country")})
-            player["role"] = record["roles"][0] if record["roles"] else "Unknown"
-    return config["asOf"], sorted(players.values(), key=lambda p: p["name"].casefold()), unknown
+        year, rows = read_event(site, event)
+        print(f"{event['event']}: {len(rows)} players")
+        seasons.append((event, year, rows))
+        for row in rows:
+            team_names[row["team"]] = row["team_name"]
+            if event.get("region"):
+                played[row["team"], year].add(home_region(event, year, row, played))
+    team_names.update(config.get("teams", {}))
+
+    players, unknown = {}, Counter()
+    for event, year, rows in seasons:
+        for row in rows:
+            player = players.setdefault(row["id"], {
+                "names": [], "teams": [], "regions": [], "roles": Counter()})
+            player["names"].append(row["name"])
+            player["teams"].append(team_names[row["team"]])
+            player["regions"].append(home_region(event, year, row, played))
+            player["roles"].update(row["roles"])
+            player["country"] = COUNTRY_FIXES.get(row["id"], COUNTRIES.get(row["flag"], "Unknown"))
+            if row["flag"] not in COUNTRIES:
+                unknown[f"flag {row['flag'] or '(none)'} of {row['name']}"] += 1
+
+    known = {player["id"]: player for player in known if "teams" in player}
+    result = []
+    for number, player in players.items():
+        old = known.get(number, {})
+        name = player["names"][-1]
+        earlier = [*old.get("aliases", []), *filter(None, [old.get("name")]), *player["names"]]
+        total = sum(player["roles"].values())
+        entry = {
+            "id": number,
+            "name": name,
+            "aliases": [alias for alias in dict.fromkeys(earlier) if alias != name],
+            "photo": old["photo"] if "photo" in old else None if old else find_photo(site, number),
+            "country": player["country"],
+            # In the order first played, but with the latest team last.
+            "teams": [team for team in dict.fromkeys(player["teams"]) if team != player["teams"][-1]]
+                     + player["teams"][-1:],
+            "regions": list(dict.fromkeys(player["regions"])),
+            "roles": [role for role, maps in player["roles"].most_common() if maps >= MAIN_ROLE * total],
+        }
+        result.append({key: value for key, value in entry.items()
+                       if value or key not in ("aliases", "photo")})
+    return sorted(result, key=lambda p: (p["name"].casefold(), int(p["id"]))), unknown
 
 
-def write_roster(config_path, output):
-    as_of, players, unknown = build_roster(config_path)
-    rows = ",\n".join("  " + json.dumps(p, ensure_ascii=False) for p in players)
+def find_photo(site, number):
+    """The player's own picture. VLR.gg shows a silhouette of its own when it has none."""
+    page = site.get(f"/player/{number}/")
+    if 'class="player-header"' not in page:
+        raise ValueError(f"VLR player {number}: not a player page")
+    source = first(r'class="wf-avatar mod-player"[^>]*>\s*<div[^>]*>\s*<img src="([^"]+)"', page)
+    return "https:" + source if source.startswith("//owcdn.net/img/") else None
+
+
+def read_roster(path):
+    """The players in an earlier players.js, or none if there isn't one."""
+    if not path.exists():
+        return []
+    text = path.read_text(encoding="utf-8")
+    start = text.find("[", text.find("window.PLAYERS ="))
+    return json.JSONDecoder().raw_decode(text[start:])[0] if start >= 0 else []
+
+
+def write_roster(config_path, output, site):
+    config = json.loads(config_path.read_text(encoding="utf-8-sig"))
+    players, unknown = build_roster(config, site, read_roster(output))
+    rows = ",\n".join("  " + json.dumps(player, ensure_ascii=False) for player in players)
     output.write_text(
-        "// VLR.gg roster snapshot. Run python update_players.py to rebuild from roster_events.json.\n"
-        f"window.PLAYERS_AS_OF = {json.dumps(as_of)};\n"
+        "// Everyone who has played in VCT Tier 1, from VLR.gg. Made by update_players.py.\n"
+        f"window.PLAYERS_AS_OF = {json.dumps(config['events'][-1]['event'], ensure_ascii=False)};\n"
         f"window.PLAYERS = [\n{rows}\n];\n",
         encoding="utf-8",
     )
@@ -169,11 +316,14 @@ def write_roster(config_path, output):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", type=Path, default=ROOT / "roster_events.json")
     parser.add_argument("--output", type=Path, default=ROOT / "players.js")
+    parser.add_argument("--cache", type=Path, default=ROOT / ".vlr-cache",
+                        help="where to keep the pages of finished events")
     args = parser.parse_args()
     try:
-        write_roster(args.config, args.output)
+        write_roster(args.config, args.output, Site(args.cache))
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")

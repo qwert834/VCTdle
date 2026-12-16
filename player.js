@@ -32,13 +32,18 @@
       sound.textContent = video.muted ? "Unmute" : "Mute";
     });
     sound.hidden = !unmuteAllowed;
+    const big = button("", toggle);
+    big.className = "clip-play";
+    big.hidden = true;
+    big.tabIndex = -1; // the controls have a Play button for the keyboard
+    big.setAttribute("aria-label", "Play");
     const seek = make("input", { type: "range", min: 0, step: 0.01, value: 0 });
     seek.setAttribute("aria-label", "Clip position");
     const time = make("span", { textContent: "Loading…" });
     const controls = make("div", { className: "clip-controls" });
     play.disabled = seek.disabled = true;
     controls.append(play, seek, time, sound);
-    host.replaceChildren(frame, controls);
+    host.replaceChildren(frame, big, controls);
 
     function block([x, y, w, h]) {
       const sx = frame.width / 100, sy = frame.height / 100;
@@ -112,17 +117,19 @@
       frame.width = video.videoWidth;
       frame.height = video.videoHeight;
       seek.max = end - start;
-      play.disabled = seek.disabled = false;
+      play.disabled = seek.disabled = big.hidden = false;
       jump(0);
     };
     video.onloadeddata = video.onseeked = () => draw(video.currentTime);
     video.onplay = () => {
+      big.hidden = true;
       play.textContent = "Pause";
       tick();
     };
     video.onpause = () => {
       if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(animation);
       else cancelAnimationFrame(animation);
+      big.hidden = false;
       if (!finished) play.textContent = "Play";
     };
     video.onvolumechange = () => {

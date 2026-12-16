@@ -3,13 +3,12 @@ globalThis.VCTRules = (() => {
   "use strict";
 
   const facts = [
-    ["team", "Team"], ["region", "Region"], ["country", "Nationality"],
-    ["roles", "Main roles"],
+    ["team", "Team"], ["country", "Country"], ["region", "Region"], ["roles", "Role"],
   ];
   const states = {
-    hit: { label: "Accurate", mark: "✓", share: "⬜" },
-    partial: { label: "Partial", mark: "≈", share: "🟨" },
-    miss: { label: "Incorrect", mark: "×", share: "⬛" },
+    hit: { label: "correct", mark: "✓", share: "🟩" },
+    partial: { label: "partial match", mark: "≈", share: "🟨" },
+    miss: { label: "wrong", mark: "×", share: "🟥" },
   };
 
   // Date strings sort in calendar order. Avoid turning local midnight into a UTC date.
@@ -24,7 +23,8 @@ globalThis.VCTRules = (() => {
     return { released, puzzle };
   }
 
-  const normalize = text => text.trim().toLowerCase();
+  // Accents are dropped so that "kru" finds KRÜ Esports.
+  const normalize = text => text.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
   const names = p => [p.name, ...(p.aliases || [])].map(normalize);
   const known = value => value && !["unknown", "not listed"].includes(normalize(value));
   const unique = values => [...new Set(values.filter(known))];
@@ -37,46 +37,37 @@ globalThis.VCTRules = (() => {
     return matches === a.size && matches === b.size ? "hit" : "partial";
   }
 
-  // Legacy players.js has a single appearance per player, with the season in its header.
-  function appearances(player, season, extras) {
-    const history = player.history?.length ? player.history : [{
-      ...player, event: player.event || season?.replace(" Stage ", " " + player.region + " Stage "),
-    }];
-    return [...history, ...(extras[player.name] || [])];
+  // Everything a player has done counts: all their Tier 1 teams, regions and main roles.
+  function profile(p) {
+    const teams = p.teams || [p.team];
+    return {
+      key: p.id != null ? "vlr:" + p.id : normalize(p.name),
+      name: p.name, aliases: p.aliases || [], photo: p.photo, team: teams.at(-1),
+      values: {
+        team: unique(teams),
+        country: unique([p.country]),
+        region: unique(p.regions || [p.region]),
+        roles: unique(p.roles || [p.role]),
+      },
+    };
   }
 
-  function roster(players, puzzle, season, extras = {}) {
-    const answer = puzzle.player;
+  // The answer can always be guessed, even if the player list doesn't have them.
+  function roster(players, answer) {
     const match = players.find(p => answer.id != null && p.id != null
       ? String(p.id) === String(answer.id)
       : names(p).includes(normalize(answer.name)));
-    const candidates = match ? players : [...players, answer];
-    const target = match || answer;
-    const profiles = candidates.map(p => {
-      const records = p === answer ? [] : appearances(p, season, extras);
-      if (p === target) records.unshift({ ...answer, event: puzzle.event });
-      const atEvent = records.find(record => record.event === puzzle.event) || p;
-      const values = {
-        team: unique(records.map(r => r.team)),
-        region: unique([atEvent.region]),
-        country: unique([atEvent.country]),
-        roles: unique(records.flatMap(r => r.roles || [r.role])),
-      };
-      return {
-        key: p.id != null ? "vlr:" + p.id : normalize(p.name),
-        name: p.name, aliases: p.aliases || [], team: p.team, values,
-      };
-    });
-    const solution = profiles[candidates.indexOf(target)];
+    const profiles = (match ? players : [...players, answer]).map(profile);
+    const solution = profiles[match ? players.indexOf(match) : players.length];
     profiles.sort((a, b) => a.name.localeCompare(b.name));
     return { players: profiles, solution };
   }
 
   function results(guess, solution) {
     return facts.map(([key, label]) => {
-      const values = guess.values[key];
+      const values = guess.values?.[key] || [];
       const state = guess.key === solution.key ? "hit" : compare(values, solution.values[key]);
-      return { label, values, state, ...states[state] };
+      return { ...states[state], state, values, label, verdict: states[state].label };
     });
   }
 
@@ -106,5 +97,5 @@ globalThis.VCTRules = (() => {
     return totals;
   }
 
-  return { facts, dayKey, schedule, names, compare, roster, results, stats };
+  return { dayKey, schedule, normalize, names, compare, roster, results, stats };
 })();

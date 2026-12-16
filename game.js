@@ -29,7 +29,7 @@
   }
   const isDaily = puzzle.date === today;
   const MAX = 6;
-  const { players, solution } = rules.roster(window.PLAYERS, puzzle, window.PLAYERS_AS_OF, window.EXTRA_HISTORY);
+  const { players, solution } = rules.roster(window.PLAYERS, puzzle.player);
   const isAnswer = guess => guess?.key === solution.key;
   const answer = puzzle.player;
 
@@ -37,7 +37,17 @@
 
   const gameKey = p => `guess-the-pro:daily:${p.date}:${p.id}`;
   const readGame = p => load(gameKey(p), { guesses: [] });
-  let game = readGame(puzzle);
+  // Saved guesses only say who was guessed, so they always show the current player details.
+  function openGame() {
+    const saved = readGame(puzzle);
+    const current = g => players.find(p => p.key === g.key)
+      || players.find(p => rules.names(p).includes(rules.normalize(g.name))) || g;
+    return { ...saved, guesses: saved.guesses.map(g => g && current(g)) };
+  }
+  const saveGame = () => save(gameKey(puzzle), {
+    ...game, guesses: game.guesses.map(g => g && { key: g.key, name: g.name }),
+  });
+  let game = openGame();
   const won = () => game.guesses.some(isAnswer);
   const misses = () => game.guesses.filter(g => !isAnswer(g)).length;
   const canUnmute = () => won() || misses() >= 5;
@@ -67,20 +77,20 @@
   function takeTurn(guess) {
     if (over()) return;
     // Check again on submit in case another tab already finished this puzzle.
-    const saved = readGame(puzzle);
+    const saved = openGame();
     if (saved.finished || saved.guesses.length > game.guesses.length) {
       game = saved;
       render();
       say("Your progress was updated in another tab.");
       return;
     }
-    game.guesses.push(guess && { key: guess.key, name: guess.name, values: guess.values });
+    game.guesses.push(guess);
     const done = over();
     if (done) {
       game.finished = won() ? "Solved" : "Missed";
       if (isDaily && rules.dayKey() === today) game.dailyResult = won() ? "won" : "lost";
     }
-    save(gameKey(puzzle), game);
+    saveGame();
     render(true);
     if (done) {
       say("");
@@ -94,26 +104,24 @@
 
   function guessRow(guess, isNew) {
     const row = el("li", { className: isNew ? "guess new" : "guess" });
-    row.append(el("span", { className: "who", textContent: guess ? guess.name : "Skipped" }));
     if (!guess) {
       row.classList.add("skipped");
+      row.append(el("span", { className: "who", textContent: "Skipped" }));
       return row;
     }
-    for (const result of rules.results(guess, solution)) {
-      const { state, label, values, mark } = result;
+    const face = el("div", { className: "face" });
+    if (guess.photo) {
+      const photo = el("img", { alt: "", loading: "lazy", src: guess.photo });
+      photo.addEventListener("error", () => photo.remove()); // leaves the silhouette
+      face.append(photo);
+    }
+    row.append(face, el("span", { className: "who", textContent: guess.name }));
+    for (const { state, label, verdict, values, mark } of rules.results(guess, solution)) {
       const symbol = el("span", { className: "tile-mark", textContent: mark });
       symbol.setAttribute("aria-hidden", "true");
-      const tile = el("div", { className: "tile " + state },
-        el("span", { className: "tile-label", textContent: label }), symbol,
-        el("span", { className: "sr", textContent: result.label }));
-      if (values.length > 1) {
-        tile.append(el("details", { className: "tile-value" },
-          el("summary", { textContent: `${values[0]} +${values.length - 1}` }),
-          ...values.slice(1).map(textContent => el("div", { textContent }))));
-      } else {
-        tile.append(el("span", { className: "tile-value", textContent: values[0] || "Not listed" }));
-      }
-      row.append(tile);
+      row.append(el("div", { className: "tile " + state },
+        el("span", { className: "sr", textContent: `${label}: ${verdict}` }), symbol,
+        ...(values.length ? values : ["Not listed"]).map(textContent => el("span", { className: "tile-value", textContent }))));
     }
     return row;
   }
@@ -170,19 +178,19 @@
 
   // Names that start with the text come first, then names that contain it, then teams.
   function find(text) {
-    const q = text.trim().toLowerCase();
+    const q = rules.normalize(text);
     if (!q) return [];
     const used = new Set(game.guesses.filter(Boolean).map(p => p.key));
     const rank = (p) => {
       const names = rules.names(p);
-      const teams = p.values.team.map(t => t.toLowerCase());
+      const teams = p.values.team.map(rules.normalize);
       return names.some(n => n.startsWith(q)) ? 0 : names.some(n => n.includes(q)) ? 1
         : teams.some(t => t.startsWith(q)) ? 2 : teams.some(t => t.includes(q)) ? 3 : 4;
     };
     return players
       .filter((p) => rank(p) < 4 && !used.has(p.key))
       .sort((a, b) => rank(a) - rank(b))
-      .slice(0, 8);
+      .slice(0, 40);
   }
 
   function showOptions() {
@@ -243,10 +251,11 @@
 
   $("form").addEventListener("submit", (e) => {
     e.preventDefault();
-    const typed = input.value.trim().toLowerCase();
-    const guess = picked || players.find((p) => rules.names(p).includes(typed));
+    const typed = rules.normalize(input.value);
+    const matches = picked ? [picked] : players.filter((p) => rules.names(p).includes(typed));
+    const guess = matches.length === 1 ? matches[0] : null;
     if (!guess) {
-      say("Pick a player from the list first.");
+      say(matches.length ? "More than one player has used that name. Pick one from the list." : "Pick a player from the list first.");
       input.focus();
       return;
     }
@@ -305,7 +314,7 @@
       ? rules.results(g, solution).map(result => result.share).join("") : "Skipped");
     const link = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname)
       ? [] : [location.origin + location.pathname + "#" + puzzle.id];
-    return [`Guess the Pro #${puzzle.id} · ${puzzle.date} · ${won() ? game.guesses.length : "X"}/${MAX}`, ...rows, ...link].join("\n");
+    return [`VCTdle #${puzzle.id} · ${puzzle.date} · ${won() ? game.guesses.length : "X"}/${MAX}`, ...rows, ...link].join("\n");
   }
 
   $("share").addEventListener("click", async () => {

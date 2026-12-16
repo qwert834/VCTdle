@@ -18,7 +18,7 @@ class GameHandler(SimpleHTTPRequestHandler):
         if path == ROOT:
             path = ROOT / "index.html"
         if not path.is_relative_to(ROOT) or not path.is_file() or path.suffix.lower() not in (
-                VIDEO | {".html", ".css", ".js"}):
+                VIDEO | {".html", ".css", ".js", ".jpg", ".woff2"}):
             self.send_error(404)
             return None
         if path.suffix.lower() not in VIDEO:
