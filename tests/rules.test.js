@@ -41,3 +41,8 @@ test("search ignores accents and finds earlier names", () => {
   assert.equal(rules.normalize(" KRÜ "), "kru");
   assert.deepEqual(rules.names(players[0]), ["mover", "old"]);
 });
+
+test("search reads numbers as letters", () => {
+  assert.deepEqual(rules.searchNames({ name: "Wo0t" }), ["wo0t", "woot", "woot"]);
+  assert.deepEqual(rules.searchNames({ name: "ANGE1" }), ["ange1", "angei", "angel"]);
+});

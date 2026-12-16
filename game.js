@@ -182,7 +182,7 @@
     if (!q) return [];
     const used = new Set(game.guesses.filter(Boolean).map(p => p.key));
     const rank = (p) => {
-      const names = rules.names(p);
+      const names = rules.searchNames(p);
       const teams = p.values.team.map(rules.normalize);
       return names.some(n => n.startsWith(q)) ? 0 : names.some(n => n.includes(q)) ? 1
         : teams.some(t => t.startsWith(q)) ? 2 : teams.some(t => t.includes(q)) ? 3 : 4;
@@ -204,6 +204,9 @@
       return item;
     }));
     list.hidden = !options.length;
+    // Fits the space under the text box: nine rows at most, four at least
+    const space = innerHeight - input.getBoundingClientRect().bottom - 12;
+    list.style.maxHeight = `${Math.max(152, Math.min(342, space))}px`;
     input.setAttribute("aria-expanded", String(options.length > 0));
     if (active < 0) {
       input.removeAttribute("aria-activedescendant");

@@ -26,6 +26,12 @@ globalThis.VCTRules = (() => {
   // Accents are dropped so that "kru" finds KRÜ Esports.
   const normalize = text => text.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
   const names = p => [p.name, ...(p.aliases || [])].map(normalize);
+  // Many names use numbers as letters: "woo" has to find Wo0t, "tex" t3xture and "angel" ANGE1.
+  const letters = { 0: "o", 3: "e", 4: "a", 5: "s" };
+  const searchNames = p => names(p).flatMap(name => {
+    const spelled = name.replace(/[0345]/g, digit => letters[digit]);
+    return [name, spelled.replaceAll("1", "i"), spelled.replaceAll("1", "l")];
+  });
   const known = value => value && !["unknown", "not listed"].includes(normalize(value));
   const unique = values => [...new Set(values.filter(known))];
 
@@ -97,5 +103,5 @@ globalThis.VCTRules = (() => {
     return totals;
   }
 
-  return { dayKey, schedule, normalize, names, compare, roster, results, stats };
+  return { dayKey, schedule, normalize, names, searchNames, compare, roster, results, stats };
 })();
