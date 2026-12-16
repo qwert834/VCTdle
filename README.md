@@ -28,7 +28,7 @@ These are the only scheduled puzzles. Each becomes available at local midnight. 
 - Each wrong guess or skip costs a turn and reveals the next clue. Five clues give six turns. Only the correct player wins.
 - The board compares **team, region, nationality, event and main roles**. A check means identical known values, ≈ means some overlap, and × means no overlap. Expand a tile with multiple values to see the full list.
 - Teams, events and roles use recorded history. Region and nationality prefer the clip’s event and fall back to the latest roster entry. The player attached to a puzzle supplies the answer’s match-time details.
-- A correct guess opens the player card with the pro’s headshot, their stats from the event, and share and archive buttons. **Player card** in the result panel reopens it. Difficulty and Fun fact are placeholders.
+- A correct guess opens the player card with the pro’s headshot, their stats from the event, and share and archive buttons. **Player card** in the result panel reopens it. It also shows a [difficulty rating and a fun fact](#difficulty-and-fun-facts). A player without a fact shows **Coming soon**.
 - Progress lives in `localStorage` under `guess-the-pro:daily:<date>:<id>`. Only games finished on their release date count toward daily stats. A missed day breaks a streak. For a fresh test, use a private browser window or clear just that puzzle’s key and reload.
 
 ## Where to make changes
@@ -41,11 +41,14 @@ These are the only scheduled puzzles. Each becomes available at local midnight. 
 | [player.js](player.js), [player.css](player.css) | Clip playback, masking, seek controls and post-game name reveal |
 | [puzzles.js](puzzles.js) | Live puzzle schedule, answers, clues and source timestamps |
 | [players.js](players.js), [history.js](history.js) | Generated roster snapshot and manually verified historical appearances |
+| [difficulty.js](difficulty.js) | The difficulty model, with every weight in `MODEL` at the top |
+| [popularity.js](popularity.js), [facts.js](facts.js) | Public numbers for the difficulty model, and one fun fact per player |
+| [update_popularity.py](update_popularity.py), [popularity_sources.json](popularity_sources.json), [update_facts.py](update_facts.py) | Scripts that refresh those two files, and the accounts and posts to look up |
 | [prepare.html](prepare.html), [prepare.js](prepare.js), [prepare.css](prepare.css) | Local clip editor and scan heuristics |
 | [play.py](play.py) | Optional loopback server for development |
 | [player-demo.html](player-demo.html) | Standalone YouTube embed experiment, separate from the game |
 
-The browser loads classic scripts in the order at the bottom of `index.html`. The data scripts populate `window.PLAYERS`, `window.EXTRA_HISTORY` and `window.PUZZLES`. The game calls `VCTRules` and `window.createPlayer` after those scripts load.
+The browser loads classic scripts in the order at the bottom of `index.html`. The data scripts populate `window.PLAYERS`, `window.EXTRA_HISTORY`, `window.PUZZLES`, `window.POPULARITY` and `window.FACTS`. The game calls `VCTRules`, `VCTDifficulty` and `window.createPlayer` after those scripts load.
 
 ## Prepare the next daily puzzle
 
@@ -58,7 +61,7 @@ Two sets of unfinished work are checked in. Neither is loaded by the game.
 2. Trim, split or merge ranges. Check the scoreboard, kill feed, nameplates, face camera, replays and POV switches. Draw or remove masks and adjust their times. Preview the sequence at normal speed and seek across each cut.
 3. Mark checked clips as reviewed and download the reviewed JSON. This exports timestamps and masks, leaving the original recording intact. **Download all drafts** saves unfinished work. The editor cannot import moving tag tracks. Edit those directly in the puzzle data.
 4. Copy a complete object in `puzzles.js` and replace its clip and mask data with the reviewed values. Give it a unique permanent `id` and an unused local `date` in `YYYY-MM-DD` format. Changing either later changes the saved-game key.
-5. Set a spoiler-free title, the exact event label, the player’s match-time details, ordered clues and a post-game summary. Include the VLR player ID if known, and the player’s `stats` from the event’s VLR stats page. For a `part2.js` candidate, copy the `file`, `youtube` and `credit` fields from puzzle #2 while keeping the candidate’s own start and end.
+5. Set a spoiler-free title, the exact event label, the player’s match-time details, ordered clues and a post-game summary. Include the VLR player ID if known, and the player’s `stats` from the event’s VLR stats page. Then add the difficulty and fun fact as described [below](#difficulty-and-fun-facts). For a `part2.js` candidate, copy the `file`, `youtube` and `credit` fields from puzzle #2 while keeping the candidate’s own start and end.
 6. Test the new entry with a past date in a local working copy, then restore its intended release date before committing. Check the first and last frames, playback after seeking, and **Show names** after finishing.
 
 All times are in **seconds from the start of the original recording**. Coordinates are percentages of the full frame, measured from the top left.
@@ -84,16 +87,42 @@ python update_players.py --config roster_events.json --output players.js
 
 The importer uses Python’s standard library and `curl` for live pages. It merges VLR profile IDs, retains aliases and infers roles from listed agents. Review the generated diff and any unknown teams, flags or agents. Keep curated additions in `history.js` so a refresh preserves them. Check for duplicate appearances as the importer’s coverage grows.
 
+## Difficulty and fun facts
+
+Both work for any player with a VLR.gg profile. The number in the profile’s address is the player’s ID.
+
+**Difficulty** runs from 1 (very easy) to 5 (very hard). A famous clip of a famous player is easy. The model combines two scores:
+
+- The clip: views, likes, comments, reposts, shares and saves on YouTube, Twitch, X and TikTok.
+- The player: followers on those four and Instagram.
+
+A clip with no numbers from any post counts as **Very hard** until you add one. Puzzle #2 is like this now. A clip with numbers also needs the player’s followers on Twitch, X or Instagram, or it says **Not rated yet**. List the biggest posts of the clip, such as the official ones. A small repost on its own makes the clip look unknown. In `popularity.js`, `null` means unknown and is estimated from the other numbers. `0` means zero. The weights are in `MODEL` in `difficulty.js`.
+
+```sh
+python update_popularity.py --discover 21328
+python update_popularity.py
+```
+
+The first command adds the social accounts on a player’s VLR.gg page to `popularity_sources.json`. Add links to posts of the clip there by hand, under the puzzle ID. The second reads the numbers. YouTube, Twitch and X each need their own API key, set as an environment variable or in `popularity_keys.json`, which Git ignores. Never commit that file. A service without a key is skipped. TikTok and Instagram numbers are entered by hand in `popularity.js`, and a refresh keeps them. `python update_popularity.py --help` lists the keys and the limits each API sets on publishing its numbers. Read those before making the numbers public.
+
+```sh
+python update_facts.py
+python update_facts.py 438 17976
+python update_facts.py --show 438
+```
+
+**Fun facts** come from the player’s VLR.gg profile. The script finds everything it can say, scores each fact by how interesting and how rare it is, and keeps the best one. Without IDs it covers the players in `puzzles.js`. `--show` prints every candidate and saves nothing. A player with nothing interesting enough is left out. To use a fact from an interview, write it in `facts.js` with its source and the kind `interview`, and remove the player’s automatic one. The script never overwrites those. [fact-drafts.json](fact-drafts.json) has checked interview facts for eight players in the right format.
+
 ## Verify changes
 
 With Python and Node.js 20+ installed, run these offline tests from the repository root.
 
 ```sh
 python -B -m unittest discover -s tests
-node --test tests/prepare.test.js
+node --test tests/difficulty.test.js tests/prepare.test.js tests/rules.test.js
 ```
 
-The suites cover roster parsing and preparation helpers. For a gameplay smoke test, open #2 in a fresh browser session, guess **paTiTek**, and check for five tiles including a partial Event match. Skip once, reload and verify four guesses remain. Finish the puzzle, check the share grid and open the archive. Playing an older day should leave daily stats unchanged.
+The suites cover roster parsing, the game rules, the difficulty model, the popularity and fun fact scripts, and preparation helpers. For a gameplay smoke test, open #2 in a fresh browser session, guess **paTiTek**, and check for five tiles including a partial Event match. Skip once, reload and verify four guesses remain. Finish the puzzle, check the share grid and open the archive. Playing an older day should leave daily stats unchanged.
 
 ## Suggested next work
 

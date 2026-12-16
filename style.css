@@ -387,8 +387,12 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 #reward-form .numbers { margin-top: 8px; }
 .slot { margin-top: 8px; padding: 10px 12px 12px 14px; background: var(--row); box-shadow: inset 3px 0 var(--row-hover); }
 .meter { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; margin-top: 8px; }
-.meter i { height: 10px; background: var(--row); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
-#reward-fact p { min-height: 2.8em; margin-top: 4px; font-size: 0.9375rem; }
+.meter i { height: 10px; background: var(--row-hover); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+/* Easy is green, medium gold and hard red, like the tiles */
+.meter .on { background: var(--red); }
+.meter:is([data-level="1"], [data-level="2"]) .on { background: var(--green); }
+.meter[data-level="3"] .on { background: var(--gold); }
+#reward-text { min-height: 2.8em; margin-top: 4px; color: var(--text); font-size: 0.9375rem; text-wrap: pretty; }
 #reward-note { min-height: 1.4em; margin-top: 10px; white-space: pre-line; }
 #reward .actions { margin-top: 10px; }
 @media (max-width: 459px) { #reward-name { font-size: min(2.125rem, 9vw); } }
@@ -412,5 +416,6 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 
 /* High contrast settings drop background colours, which would make a match look like a miss */
 @media (forced-colors: active) {
-  .tile, .mark, .bar, #options li { forced-color-adjust: none; }
+  .tile, .mark, .bar, .meter i, #options li { forced-color-adjust: none; }
+  .meter i { border: 1px solid CanvasText; }
 }

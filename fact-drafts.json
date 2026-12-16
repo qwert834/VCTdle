@@ -1,0 +1,261 @@
+{
+  "about": "Interview facts waiting for approval, each checked against its source on 2026-12-16. The game does not load this file. To use one, put its text, source and kind in facts.js, under the player's id.",
+  "players": [
+    {
+      "id": "21328",
+      "name": "Wo0t",
+      "facts": [
+        {
+          "text": "In 2024 he said one agent for too long gets boring, so a flex role with Team Heretics suited him.",
+          "source": {
+            "label": "Strafe",
+            "url": "https://www.strafe.com/news/read/team-heretics-wo0t-wants-to-face-aspas-at-masters-shanghai/"
+          },
+          "kind": "interview",
+          "date": "2024",
+          "confidence": "high",
+          "pick": true
+        },
+        {
+          "text": "During Masters Shanghai 2024, he named Aspas as the player he most wanted to face.",
+          "source": {
+            "label": "Strafe",
+            "url": "https://www.strafe.com/news/read/team-heretics-wo0t-wants-to-face-aspas-at-masters-shanghai/"
+          },
+          "kind": "interview",
+          "date": "2024",
+          "confidence": "high"
+        },
+        {
+          "text": "In 2024 he picked the Vandal over the Phantom and said his usual skin was Gaia.",
+          "source": {
+            "label": "Strafe",
+            "url": "https://www.strafe.com/news/read/team-heretics-wo0t-wants-to-face-aspas-at-masters-shanghai/"
+          },
+          "kind": "interview",
+          "date": "2024",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "17976",
+      "name": "florescent",
+      "facts": [
+        {
+          "text": "Started VALORANT in beta when Fortnite friends asked, placed Iron, and later climbed all the way to Radiant.",
+          "source": {
+            "label": "The Outsider Looking In"
+          },
+          "kind": "interview",
+          "date": "2024-01-17",
+          "confidence": "medium-high",
+          "pick": true,
+          "note": "Show the source without a link."
+        },
+        {
+          "text": "After first reaching Radiant, florescent posted about it and went straight back to the ranked queue.",
+          "source": {
+            "label": "Dexerto"
+          },
+          "kind": "interview",
+          "date": "2022-12-17",
+          "confidence": "high",
+          "note": "Show the source without a link."
+        },
+        {
+          "text": "Was already a fan of meL and alexis before getting to play alongside them.",
+          "source": {
+            "label": "The Outsider Looking In"
+          },
+          "kind": "interview",
+          "date": "2024-01-17",
+          "confidence": "medium-high",
+          "note": "Show the source without a link."
+        }
+      ]
+    },
+    {
+      "id": "773",
+      "name": "Lakia",
+      "facts": [
+        {
+          "text": "Lost to Fnatic at Masters Reykjavik 2021, then happily chatted and took photos with Boaster.",
+          "source": {
+            "label": "VALORANT4JP",
+            "url": "https://www.valorant4jp.com/2021/08/vision-strikers3nuturn.html"
+          },
+          "kind": "interview",
+          "date": "2021-08-25",
+          "confidence": "medium-high",
+          "pick": true
+        },
+        {
+          "text": "His first VALORANT title came with NUTURN, who won Korea's Stage 2 Challengers in May 2021.",
+          "source": {
+            "label": "VLR.gg",
+            "url": "https://www.vlr.gg/player/773"
+          },
+          "kind": "interview",
+          "date": "2021-05-02",
+          "confidence": "high"
+        },
+        {
+          "text": "Before VALORANT, Lakia competed as a CS:GO pro.",
+          "source": {
+            "label": "Daily e-Sports",
+            "url": "https://www.dailyesports.com/view.php?ud=2023102514394985607d8bc5f1a8_27"
+          },
+          "kind": "interview",
+          "date": "2023-10-25",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "1380",
+      "name": "Leo",
+      "facts": [
+        {
+          "text": "In July 2023, fellow pro yay named Leo as the best VALORANT player in the world at the time.",
+          "source": {
+            "label": "Dexerto",
+            "url": "https://www.dexerto.com/valorant/yay-reveals-his-pick-for-worlds-best-valorant-player-2217862/"
+          },
+          "kind": "interview",
+          "date": "2023-07-19",
+          "confidence": "high",
+          "pick": true
+        },
+        {
+          "text": "With Bonk in 2020, Leo was the team's primary controller, and THESPIKE.GG praised his Omen.",
+          "source": {
+            "label": "THESPIKE.GG",
+            "url": "https://www.thespike.gg/valorant/news/guild-esports-sign-bonk-as-their-entry-into-valorant/551"
+          },
+          "kind": "interview",
+          "date": "2020-10-21",
+          "confidence": "high"
+        },
+        {
+          "text": "Won the first VLR.gg MVP award, for his play at LOCK//IN São Paulo in 2023.",
+          "source": {
+            "label": "VLR.gg",
+            "url": "https://www.vlr.gg/post/1912135/leo-awarded-first-vlr-gg-mvp-award-at-lock-in"
+          },
+          "kind": "interview",
+          "date": "2023-03-05",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "457",
+      "name": "nAts",
+      "facts": [
+        {
+          "text": "He bought a plush panda at IKEA in 2021, began carrying it everywhere, and Gambit then won Masters Berlin.",
+          "source": {
+            "label": "Business Online",
+            "url": "https://www.business-gazeta.ru/article/552036"
+          },
+          "kind": "interview",
+          "date": "2022-06-01",
+          "confidence": "high",
+          "pick": true
+        },
+        {
+          "text": "He expected to be copied one day, but not by as many players as tried his style after Masters Berlin.",
+          "source": {
+            "label": "ONE Esports",
+            "url": "https://www.oneesports.gg/valorant/how-to-lurk-like-a-pro-from-nats-guide/"
+          },
+          "kind": "interview",
+          "date": "2021",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "4",
+      "name": "crashies",
+      "facts": [
+        {
+          "text": "Down to LOUD at Champions 2022, he promised OpTic that winning an eco round meant the map. They won it 13-10.",
+          "source": {
+            "label": "Upcomer",
+            "url": "https://upcomer.com/were-always-confident-that-we-can-bring-it-back-crashies-looks-back-at-match-against-loud-at-champions/"
+          },
+          "kind": "interview",
+          "date": "2022-09-04",
+          "confidence": "high",
+          "pick": true
+        },
+        {
+          "text": "In 2023 he found the Harbor meta a little dull and said the Chamber days took more strategy.",
+          "source": {
+            "label": "ESTNN",
+            "url": "https://estnn.com/nrg-crashies-emea"
+          },
+          "kind": "interview",
+          "date": "2023-06-13",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "2858",
+      "name": "SUYGETSU",
+      "facts": [
+        {
+          "text": "In 2023 he compared the Vandal to a spoon: so familiar that he no longer thinks about how he uses it.",
+          "source": {
+            "label": "Inside Games",
+            "url": "https://www.inside-games.jp/article/2023/08/08/147707.html"
+          },
+          "kind": "interview",
+          "date": "2023-08-08",
+          "confidence": "high",
+          "pick": true
+        },
+        {
+          "text": "In Japan in 2023 he surprised the crowd by giving away his own mouse, an idea he got from CS star s1mple.",
+          "source": {
+            "label": "Inside Games",
+            "url": "https://www.inside-games.jp/article/2023/12/17/150998.html"
+          },
+          "kind": "interview",
+          "date": "2023-12-17",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "312",
+      "name": "Sayf",
+      "facts": [
+        {
+          "text": "Before shooters he played Minecraft; a childhood friend got him to try CS, which he had never heard of.",
+          "source": {
+            "label": "Breakflip",
+            "url": "https://www.breakflip.com/actualites/13481.html"
+          },
+          "kind": "interview",
+          "date": "2024-12-04",
+          "confidence": "high",
+          "pick": true
+        },
+        {
+          "text": "In 2024 he picked Phoenix as his favourite agent, because he loves charging in and fighting.",
+          "source": {
+            "label": "Breakflip",
+            "url": "https://www.breakflip.com/actualites/13481.html"
+          },
+          "kind": "interview",
+          "date": "2024-12-04",
+          "confidence": "high"
+        }
+      ]
+    }
+  ]
+}

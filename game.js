@@ -161,10 +161,30 @@
     $("card").hidden = !won();
   }
 
+  function showDifficulty({ level, label } = {}) {
+    if (!level) return;
+    $("reward-level").textContent = label;
+    $("reward-meter").dataset.level = level;
+    [...$("reward-meter").children].forEach((bar, i) => bar.classList.toggle("on", i < level));
+  }
+
+  // Facts can be written by hand, so any part may be missing. A source without a web address is shown as text.
+  function showFact(fact) {
+    if (!fact?.text) return;
+    $("reward-text").textContent = fact.text;
+    const { label, url } = fact.source || {};
+    if (!label) return;
+    $("reward-source").replaceChildren("From ", /^https:\/\//.test(url)
+      ? el("a", { href: url, target: "_blank", rel: "noopener", textContent: label }) : label);
+  }
+
   // The player card. Team, country and role are from the time of the play.
   function openReward() {
     const n = game.guesses.length;
     const stats = puzzle.stats || [];
+    // A puzzle without an id is matched by name, so leave the id out if players share that name.
+    const named = players.filter(p => rules.names(p).includes(rules.normalize(answer.name)));
+    const id = answer.id ?? (named.length === 1 ? solution.key.split("vlr:")[1] : undefined);
     $("reward-verdict").textContent = n === 1 ? "First guess" : `Solved in ${n}`;
     showFace($("reward-face"), solution.photo);
     $("reward-name").textContent = answer.name;
@@ -172,8 +192,12 @@
     $("reward-details").textContent = [answer.country, answer.role].filter(Boolean).join(" · ");
     $("reward-form").hidden = !stats.length;
     $("reward-event").textContent = puzzle.event;
-    $("reward-profile").href = "https://www.vlr.gg" + (answer.id ? "/player/" + answer.id : "");
+    $("reward-profile").href = "https://www.vlr.gg" + (id ? "/player/" + id : "");
     showNumbers("reward-numbers", stats);
+    showDifficulty(window.VCTDifficulty?.rate({
+      posts: window.POPULARITY?.clips?.[puzzle.id], followers: window.POPULARITY?.players?.[id],
+    }));
+    showFact(window.FACTS?.players?.[id]);
     say("", "reward-note");
     $("reward").showModal();
   }
