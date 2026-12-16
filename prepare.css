@@ -6,13 +6,25 @@
 }
 .prepare h1 { font-size: 1.6rem; }
 .prepare h2 { font-size: 1rem; }
-.prepare p { margin: 12px 0 16px; color: var(--muted); }
+.prepare p { margin: 12px 0 16px; color: #ccd4d9; }
+.prepare a:not(.pill, .site-name) { color: var(--green); }
+.prepare .monitor { min-width: 0; }
+.prepare .review .times { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
+.prepare .review select { margin-top: 4px; }
+#issues { padding-left: 18px; color: var(--gold); }
+#issues:empty { display: none; }
+#still-preview { width: 100%; }
+.prepare .editor > .panel { align-self: start; }
+.prepare .editor > .panel select { min-width: 0; }
+.prepare .panel { grid-template-columns: minmax(0, 1fr); }
 .prepare fieldset { padding: 0; border: 0; }
 .prepare .editor { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; }
 .prepare .panel { display: grid; gap: 12px; align-content: start; }
 .prepare .panel h2:not(:first-child), .prepare .panel > label { margin-top: 10px; }
 .prepare .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .prepare .draft-actions { margin-bottom: 12px; }
+.checkpoints { margin-bottom: 16px; max-height: 108px; overflow: auto; }
+.checkpoints .pill { min-height: 32px; padding: 4px 10px; text-transform: none; }
 .prepare .times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .prepare details { margin: 12px 0 20px; }
 .prepare summary { cursor: pointer; font-weight: bold; margin-bottom: 12px; }

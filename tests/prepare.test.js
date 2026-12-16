@@ -1,6 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { summarize, difference, drafts, slice, youtubeId, entry, parseDrafts } = require("../prepare.js");
+const { summarize, difference, drafts, slice, youtubeId, entry, parseDrafts, excludeUsed, matchNumber, findPlayer, checkpoints } = require("../prepare.js");
+
+test("review jumps flag both sides of changes and stay inside the cut", () => {
+  const clip = slice(1, 10, [[0, 0, 100, 100, 3, 5], [0, 0, 10, 10, 5, 10]]);
+  assert.deepEqual(checkpoints(clip), [1, 2.96, 3.04, 4.96, 5.04, 9.96]);
+});
 
 test("a pronounced cut splits the compilation and a brief banner gets a padded mask", () => {
   const pixels = new Uint8ClampedArray(320 * 180 * 4);
@@ -54,4 +59,38 @@ test("draft import restores approved clips and rejects invalid or overlapping ra
   assert.throws(() => parseDrafts(rows, 19));
   assert.throws(() => parseDrafts(rows.slice().reverse(), 20));
   assert.throws(() => parseDrafts([{ ...rows[0], blurs: [[95, 1, 10, 2]] }], 20));
+});
+
+test("reserved footage may span two cuts or bisect a single highlight", () => {
+  const c = { ...slice(0, 20, [[1, 2, 8, 4, 0, 20]]), reviewed: true };
+  const untouched = slice(21, 29, []);
+  const split = excludeUsed([c, untouched], [{ start: 8, end: 14 }]);
+  assert.deepEqual(split.map(p => [p.start, p.end]), [[0, 8], [14, 20], [21, 29]]);
+  assert.deepEqual(split[0].masks[0].slice(4), [0, 8]);
+  assert.equal(split[1].reviewed, false);
+  assert.equal(split[2], untouched);
+  assert.ok(c.reviewed);
+  const scan = require("../clip-drafts.json");
+  const ranges = parseDrafts(scan.rows, 579.477);
+  const remaining = excludeUsed(ranges, [{start: 388, end: 401.15}]);
+  assert.ok(remaining.every(c => c.end <= 388 || c.start >= 401.15));
+  assert.ok(remaining.every(c => c.end - c.start >= 1));
+});
+
+test("identify matches and resolve player names without guessing between namesakes", () => {
+  assert.equal(matchNumber("https://www.vlr.gg/348462/some-title/?map=1"), "348462");
+  assert.equal(matchNumber("vlr.gg/348462"), "348462");
+  assert.equal(matchNumber("https://vlr.gg/player/123"), "");
+  const people = [{id: "4", name: "Alex", aliases: ["Old"]}, {id: "8", name: "alex"}];
+  assert.equal(findPlayer("Alex", people), undefined);
+  assert.equal(findPlayer("OLD", people), people[0]);
+  assert.equal(findPlayer("8", people), people[1]);
+});
+
+test("a draft round trip preserves identity and masks without copying arbitrary properties", () => {
+  const info = {matchId: "348462", map: "Icebox", agent: "Jett", round: 30,
+    player: {id: "21328", name: "Wo0t"}, event: "VCT 2024 Masters Shanghai"};
+  const draft = { ...slice(2, 5, [[1, 3, 5, 6, 2, 5]]), info };
+  const row = entry(draft, {file: "demo.mp4"});
+  assert.deepEqual(parseDrafts([{...row, id: 100, date: "2030-01-01"}], 10), [draft]);
 });

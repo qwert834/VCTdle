@@ -38,9 +38,7 @@
     return;
   }
   const isDaily = puzzle.date === today;
-  const MAX = rules.GUESSES;
   const { players, solution } = rules.roster(window.PLAYERS, puzzle.player);
-  const isAnswer = guess => guess?.key === solution.key;
   const answer = puzzle.player;
 
   /* ---------- Game state ---------- */
@@ -52,17 +50,16 @@
     const saved = readGame(puzzle);
     const current = g => players.find(p => p.key === g.key)
       || players.find(p => rules.names(p).includes(rules.normalize(g.name))) || g;
-    return { ...saved, guesses: saved.guesses.map(g => g && current(g)) };
+    return rules.resume({ ...saved, guesses: saved.guesses.map(g => g && current(g)) }, solution);
   }
   const saveGame = () => save(gameKey(puzzle), {
     ...game, guesses: game.guesses.map(g => g && { key: g.key, name: g.name }),
   });
   let game = openGame();
-  const won = () => game.guesses.some(isAnswer);
-  const misses = () => game.guesses.filter(g => !isAnswer(g)).length;
-  // A finished game stays finished, even if it was played when there were fewer guesses.
-  const over = () => Boolean(game.finished) || won() || game.guesses.length >= MAX;
-  const canUnmute = () => rules.hasSound(misses(), over());
+  const solved = () => game.finished === "Solved";
+  const misses = () => game.guesses.length - Number(solved());
+  const canUnmute = () => rules.hasSound(misses(), solved());
+  const videoAccess = () => ({ canUnmute: canUnmute(), solved: solved() });
 
   function renderArchive() {
     const rows = rules.calendar(released, today, window.FIRST_DAY).map(({ date: day, puzzle: p }) => {
@@ -71,7 +68,7 @@
         return el("li", {}, el("div", {},
           el("span", { textContent: date }), el("small", { textContent: "No puzzle" })));
       }
-      const saved = p === puzzle ? game : readGame(p);
+      const saved = p === puzzle ? game : rules.resume(readGame(p));
       const status = saved.finished || (saved.guesses.length ? "In progress" : "Unplayed");
       const link = el("a", { href: "#" + p.id },
         el("span", { textContent: `#${p.id} · ${date}` }),
@@ -90,7 +87,7 @@
 
   // guess is a player, or null when the turn was skipped.
   function takeTurn(guess) {
-    if (over()) return;
+    if (solved()) return;
     // Check again on submit in case another tab already finished this puzzle.
     const saved = openGame();
     if (saved.finished || saved.guesses.length > game.guesses.length) {
@@ -100,20 +97,15 @@
       return;
     }
     const before = unlocked().length;
-    game.guesses.push(guess);
-    const done = over();
-    if (done) {
-      game.finished = won() ? "Solved" : "Missed";
-      if (isDaily && rules.dayKey() === today) game.dailyResult = won() ? "won" : "lost";
-    }
+    game = rules.takeTurn(game, guess, solution, isDaily && rules.dayKey() === today);
     saveGame();
     render(true);
-    if (done) {
+    if (solved()) {
       say("");
       $("answer").focus();
-      if (won()) openReward();
+      openReward();
     } else {
-      const news = canUnmute() ? "Sound is unlocked for your last guess."
+      const news = misses() === rules.SOUND_AFTER ? "You can now unmute the clip."
         : unlocked().length > before ? `Here’s ${CLUES[unlocked().at(-1)].what}.` : "";
       say(`${guess ? `Not ${guess.name}.` : "Skipped."} ${news}`.trim());
     }
@@ -142,16 +134,17 @@
   }
 
   function render(fresh = false) {
-    const done = over();
-    const last = game.guesses.length - 1;
-    $("guesses").replaceChildren(...game.guesses.map((g, i) => guessRow(g, fresh && i === last)).reverse());
+    if (fresh) {
+      $("guesses").prepend(guessRow(game.guesses.at(-1), true));
+    } else {
+      $("guesses").replaceChildren(...game.guesses.map(g => guessRow(g, false)).reverse());
+    }
     $("empty").hidden = game.guesses.length > 0;
 
-    const left = MAX - game.guesses.length;
-    $("left").textContent = `${left} ${left === 1 ? "guess" : "guesses"} left`;
-    $("form").hidden = done;
-    $("result").hidden = !done;
-    video?.setCanUnmute(canUnmute());
+    $("left").textContent = `Guess ${game.guesses.length + 1}`;
+    $("form").hidden = solved();
+    $("result").hidden = !solved();
+    video?.setAccess(videoAccess());
     // Something new goes on screen right away. Otherwise the clue being looked at stays.
     if (unlocked().length !== opened) {
       opened = unlocked().length;
@@ -159,12 +152,12 @@
     } else {
       renderClues();
     }
-    if (done) renderResult();
+    if (solved()) renderResult();
   }
 
   function renderResult() {
     const n = game.guesses.length;
-    $("verdict").textContent = !won() ? "Out of guesses. It was" : n === 1 ? "First guess. It was" : `Solved in ${n}. It was`;
+    $("verdict").textContent = n === 1 ? "First guess. It was" : `Solved in ${n}. It was`;
     $("answer").textContent = answer.name;
     $("summary").textContent = puzzle.summary;
 
@@ -172,7 +165,6 @@
     $("credit").replaceChildren(...(credit ? ["Clip by ", youtube
       ? el("a", { href: `https://www.youtube.com/watch?v=${youtube}`, target: "_blank", rel: "noopener", textContent: credit })
       : credit] : []));
-    $("card").hidden = !won();
   }
 
   // Every rank's icon in a line, with this puzzle's big. If that one doesn't load, its name shows instead.
@@ -208,6 +200,7 @@
 
   // The player card. Team, country and role are from the time of the play.
   function openReward() {
+    if (!solved()) return;
     const n = game.guesses.length;
     const stats = puzzle.stats || [];
     // A puzzle without an id is matched by name, so leave the id out if players share that name.
@@ -235,12 +228,13 @@
     const rate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
     showNumbers("numbers", [["Played", s.played], ["Solved", `${rate}%`], ["Streak", s.streak], ["Best streak", s.best]]);
     const most = Math.max(1, ...Object.values(s.spread));
-    $("spread").replaceChildren(...Array.from({ length: MAX }, (_, i) => {
-      const n = s.spread[i + 1] || 0;
+    // Only draw observed counts. A solve on turn 100 should not add 99 empty bars.
+    $("spread").replaceChildren(...Object.entries(s.spread).map(([attempts, n]) => {
       const bar = el("span", { className: "bar", textContent: n });
       bar.style.width = `${Math.max(9, (n / most) * 100)}%`;
-      return el("li", {}, el("span", { textContent: i + 1 }), bar);
+      return el("li", {}, el("span", { textContent: attempts }), bar);
     }));
+    $("no-solves").hidden = s.wins > 0;
   }
 
   /* ---------- Picking a player ---------- */
@@ -362,7 +356,7 @@
   };
   // A puzzle without intel or a still starts with the next clue it has.
   const available = [(puzzle.agent || puzzle.map) && "intel", puzzle.still && "frame", "video"].filter(Boolean);
-  const unlocked = () => rules.clues(available, misses(), over());
+  const unlocked = () => rules.clues(available, misses(), solved());
   let opened = 0; // how many are unlocked on the page
   let clue; // the one on screen
   let video; // made once the clip is unlocked, so that it can't load before then
@@ -394,10 +388,10 @@
     if (name !== "video") video?.pause();
     clue = name;
     for (const id of Object.keys(CLUES)) $(id).hidden = id !== name;
-    // A local video can use the authored censors. YouTube playback is opt-in.
+    // Only local video can show the authored masks while a puzzle is in progress.
     if (name === "video" && !video) {
       video = window.createPlayer($("video"), {
-        clip: puzzle.clip, blurs: puzzle.blurs, tags: puzzle.tags, hide: puzzle.hide, canUnmute: canUnmute(),
+        clip: puzzle.clip, blurs: puzzle.blurs, tags: puzzle.tags, hide: puzzle.hide, ...videoAccess(),
       });
     }
     renderClues();
@@ -409,15 +403,13 @@
       button.setAttribute("aria-pressed", String(button.dataset.clue === clue));
     }
     const next = available[unlocked().length];
-    $("names").hidden = !video?.canReveal;
+    $("names").hidden = !solved() || !video?.canReveal;
     $("names").textContent = namesShown ? "Hide names" : "Show names";
     $("hint").textContent = clue !== "video"
       ? next ? `A wrong guess or a skip unlocks ${CLUES[next].what}.` : ""
-      : !video?.canReveal
-        ? "Use a local copy to mask names; YouTube embeds may reveal the answer."
-        : canUnmute()
-          ? "Sound is unlocked — click Unmute if you want audio."
-          : "Sound stays muted until your last guess because casters may say who it is.";
+      : canUnmute()
+        ? solved() ? "You can now watch with sound." : "You can unmute the clip. Commentary may give away the answer."
+        : `Sound unlocks after ${rules.SOUND_AFTER} wrong guesses or skips.`;
   }
 
   if (available.includes("intel")) drawIntel();
@@ -436,6 +428,7 @@
     renderClues();
   });
   $("names").addEventListener("click", () => {
+    if (!solved() || !video?.canReveal) return;
     showClue("video");
     namesShown = !namesShown;
     video.showNames(namesShown);
@@ -445,14 +438,17 @@
   /* ---------- After the game ---------- */
 
   function shareText() {
-    const rows = game.guesses.map(g => g
+    const n = game.guesses.length;
+    const rows = game.guesses.slice(-10).map(g => g
       ? rules.results(g, solution).map(result => result.share).join("") : "Skipped");
+    if (n > rows.length) rows.unshift(`… ${n - rows.length} earlier ${n - rows.length === 1 ? "turn" : "turns"}`);
     const link = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname)
       ? [] : [location.origin + location.pathname + "#" + puzzle.id];
-    return [`VCTdle #${puzzle.id} · ${puzzle.date} · ${won() ? game.guesses.length : "X"}/${MAX}`, ...rows, ...link].join("\n");
+    return [`VCTdle #${puzzle.id} · ${puzzle.date} · Solved in ${n} ${n === 1 ? "guess" : "guesses"}`, ...rows, ...link].join("\n");
   }
 
   async function share(where) {
+    if (!solved()) return;
     const text = shareText();
     try {
       await navigator.clipboard.writeText(text);
@@ -499,8 +495,8 @@
     isDaily ? "Today" : released[0].date < today && !location.hash ? "Latest puzzle" : "Archive",
     "Puzzle #" + puzzle.id, formatDate(puzzle.date),
   ].join(" · ");
-  $("intro").textContent = `${puzzle.title}. You get ${MAX} guesses.`;
-  $("help-guesses").textContent = `Guess the player. You have ${MAX} guesses.`;
+  $("intro").textContent = `${puzzle.title}. You have unlimited guesses.`;
+  $("help-sound").textContent = `You can unmute the clip after ${rules.SOUND_AFTER} wrong guesses or skips, or when you solve the puzzle. Commentary may give away the answer.`;
   $("as-of").textContent = window.PLAYERS_AS_OF ? ` · ${window.PLAYERS_AS_OF}` : "";
   render();
 })();

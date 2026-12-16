@@ -39,17 +39,53 @@ test("an answer missing from the list can still be guessed", () => {
   assert.deepEqual(solution.values.team, ["Sentinels"]);
 });
 
-test("each miss unlocks the next clue, and sound comes with the last guess", () => {
+test("the first two misses unlock clues, then optional sound unlocks after six", () => {
   const all = ["intel", "frame", "video"];
   const shown = misses => rules.clues(all, misses, false).join(" ");
   assert.deepEqual([0, 1, 2, 3, 6].map(shown), ["intel", "intel frame", "intel frame video", "intel frame video", "intel frame video"]);
-  assert.equal(rules.GUESSES, 7);
-  assert.deepEqual([0, 5, 6].map(misses => rules.hasSound(misses, false)), [false, false, true]);
+  assert.equal(rules.SOUND_AFTER, 6);
+  assert.deepEqual([0, 5, 6, 7, 32].map(misses => rules.hasSound(misses, false)), [false, false, true, true, true]);
   // A finished game has everything.
   assert.deepEqual(rules.clues(all, 0, true), all);
   assert.equal(rules.hasSound(0, true), true);
   // A puzzle with only a clip starts with it.
   assert.deepEqual(rules.clues(["video"], 0, false), ["video"]);
+});
+
+test("wrong guesses and skips never end the game, and a long solve counts once", () => {
+  const solution = { key: "vlr:123" };
+  let game = { guesses: [] };
+  for (let i = 0; i < 27; i++) {
+    game = rules.takeTurn(game, i % 2 ? null : { key: "vlr:" + i }, solution, true);
+    assert.equal(game.finished, undefined);
+    assert.equal(game.dailyResult, undefined);
+    assert.equal(game.guesses.length, i + 1);
+  }
+  game = rules.takeTurn(game, solution, solution, true);
+  assert.equal(game.finished, "Solved");
+  assert.equal(game.dailyResult, "won");
+  assert.equal(rules.takeTurn(game, null, solution, true), game);
+  const date = "2026-12-16";
+  assert.deepEqual(rules.stats([{ date }], date, () => game),
+    { played: 1, wins: 1, best: 1, streak: 1, spread: { 28: 1 } });
+});
+
+test("old misses resume without erasing the original daily result in the archive", () => {
+  const solution = { key: "vlr:123" };
+  const missed = { guesses: Array(7).fill(null), finished: "Missed", dailyResult: "lost" };
+  const game = rules.resume(missed, solution);
+  assert.equal(game.finished, undefined);
+  assert.equal(game.guesses.length, 7);
+  const archive = rules.takeTurn(game, solution, solution, false);
+  assert.equal(archive.finished, "Solved");
+  assert.equal(archive.dailyResult, "lost");
+  assert.deepEqual(rules.resume(archive, solution), archive);
+  const today = rules.takeTurn(game, solution, solution, true);
+  assert.equal(today.dailyResult, "won");
+  assert.equal(today.guesses.length, 8);
+  assert.deepEqual(rules.resume(today, solution), today);
+  assert.equal(rules.resume({ guesses: [solution] }, solution).finished, "Solved");
+  assert.equal(rules.resume({ guesses: [null], finished: "Missed" }).finished, undefined);
 });
 
 test("every puzzle's agent, map, event and still can be shown", () => {

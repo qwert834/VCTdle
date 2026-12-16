@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Prepare clips · Guess the Pro</title>
+  <title>Prepare clips · VCTdle</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="prepare.css">
 </head>
 <body>
   <header class="top">
-    <a class="site-name" href="index.html">Guess the Pro</a>
+    <a class="site-name" href="index.html">VCTdle</a>
     <a class="pill" href="index.html">Back to game</a>
   </header>
   <main class="prepare">
@@ -27,7 +27,7 @@
         <div class="controls">
           <label>Start (s)<input id="manualStart" type="number" step="0.001" min="0" value="0"></label>
           <label>End (s)<input id="manualEnd" type="number" step="0.001" min="0"></label>
-          <button class="pill" id="range">Download unmasked range</button>
+          <button class="pill" id="range">Download unreviewed draft</button>
         </div>
       </div>
     </details>
@@ -42,9 +42,11 @@
       <div class="controls draft-actions">
         <label>Load ranges <input id="import" type="file" accept=".json,application/json"></label>
         <button id="draft" class="pill">Download all drafts</button>
+        <button id="exclude" class="pill" hidden>Exclude scheduled footage</button>
+        <button id="save" class="pill filled" disabled>Download reviewed clips</button>
       </div>
       <div class="editor">
-        <section>
+        <section class="monitor">
           <div id="preview">
             <video id="media" playsinline muted preload="auto"></video>
             <div id="overlay"></div>
@@ -57,7 +59,27 @@
             <output id="time"></output>
             <label><input id="show" type="checkbox" checked> Show masks</label>
           </div>
-          <p>Drag on the video to add a mask. Review for spectator switches, floating names and other spoilers. A camera cut can also be part of the same play.</p>
+          <p>Drag to cover names, faces, logos and the kill feed. Check camera cuts for moving labels. Jump to either side of a mask change to catch brief leaks.</p>
+          <div class="controls checkpoints" id="checkpoints" aria-label="Mask timing checks"></div>
+          <section class="panel review">
+            <h2>Check the play</h2>
+            <div class="times">
+              <label>VLR match ID or link<input id="matchId" placeholder="vlr.gg/348462" autocomplete="off"></label>
+              <label>Round on this map<input type="number" id="round" min="1" step="1"></label>
+              <label>Map<select id="map"></select></label>
+              <label>Agent<select id="agent"></select></label>
+              <label>Player<input id="pro" list="roster" placeholder="Name or VLR player ID" autocomplete="off"></label>
+              <label>Event<input id="event" list="events" placeholder="Exact event name" autocomplete="off"></label>
+            </div>
+            <datalist id="roster"></datalist>
+            <datalist id="events"></datalist>
+            <div class="controls">
+              <a id="match-link" target="_blank" rel="noopener" hidden>Check match on VLR</a>
+              <a id="pro-link" target="_blank" rel="noopener" hidden></a>
+            </div>
+            <ul id="issues" aria-live="polite"></ul>
+            <label><input type="checkbox" id="reviewed" disabled> I verified the player and round on VLR and watched the whole masked play and first frame for spoilers.</label>
+          </section>
         </section>
         <section class="panel">
           <h2>Clip timing</h2>
@@ -80,13 +102,20 @@
             <button class="pill" id="blackout">Add blackout</button>
             <button class="pill" id="remove">Remove mask</button>
           </div>
-          <label><input type="checkbox" id="reviewed"> I checked this clip and its masks</label>
-          <button id="save" class="pill filled" disabled>Download reviewed clips</button>
+          <h2>First frame</h2>
+          <button id="capture" class="pill">Preview masked still</button>
+          <img id="still-preview" alt="First frame with the current masks" hidden>
+          <a id="still-download" class="pill" hidden>Save masked JPEG</a>
         </section>
       </div>
-      <p>Keep the video beside <code>index.html</code>. Downloads contain JSON with ranges and masks only. Open the same video and load your drafts to continue. Add player, date and event details in <code>puzzles.js</code> before release.</p>
+      <p>Save the JPEG in <code>stills/</code> and keep the video beside <code>index.html</code>. Reviewed JSON includes the play identity and masks. Add the match-time player details, title, summary, stats and release date in <code>puzzles.js</code>. Download drafts to resume later.</p>
     </fieldset>
   </main>
+  <script src="players.js"></script>
+  <script src="intel.js"></script>
+  <script src="puzzles.js"></script>
+  <script src="clip-checks.js"></script>
+  <script src="still.js"></script>
   <script src="prepare.js"></script>
 </body>
 </html>

@@ -463,8 +463,9 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 .numbers li { display: flex; flex-direction: column-reverse; align-items: center; justify-content: flex-end; gap: 4px; padding: 10px 4px; background: var(--row); text-align: center; }
 .numbers span { color: var(--label); font-size: 0.75rem; }
 #spread { display: grid; gap: 2px; margin-top: 8px; padding: 0; list-style: none; }
-#spread li { display: grid; grid-template-columns: 1em minmax(0, 1fr); align-items: center; gap: 8px; font-weight: 700; }
-#spread .bar { padding: 2px 8px; background: var(--row-hover); text-align: end; }
+#spread li { display: grid; grid-template-columns: 5ch minmax(0, 1fr); align-items: center; gap: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#spread .bar { min-width: max-content; padding: 2px 8px; background: var(--row-hover); text-align: end; }
+#no-solves { margin-top: 8px; color: var(--muted); }
 
 /* Player card, after a win: a player intro with the verdict in the green of a correct tile */
 #reward-verdict { margin-bottom: 0; border-color: var(--green); background: #18806a; color: #fff; }

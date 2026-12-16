@@ -209,11 +209,15 @@
 
   window.createPlayer = (host, options) => {
     const { clip } = options;
-    let current, objectURL, revealed = false, unmuteAllowed = Boolean(options.canUnmute);
+    let current, objectURL, revealed = false;
+    let solved = Boolean(options.solved), unmuteAllowed = solved || Boolean(options.canUnmute);
 
     function select(player) {
       current?.dispose();
-      if (objectURL) URL.revokeObjectURL(objectURL);
+      if (objectURL) {
+        URL.revokeObjectURL(objectURL);
+        objectURL = undefined;
+      }
       current = player();
       current?.showNames?.(revealed);
       current?.setCanUnmute?.(unmuteAllowed);
@@ -223,7 +227,10 @@
     function sources(message) {
       select(() => {
         const panel = make("div", { className: "clip-message" });
-        const text = make("p", { textContent: message || "Use the original video file to hide names. YouTube may reveal the answer." });
+        const prompt = solved && clip.youtube
+          ? "Use your own copy or watch the original on YouTube."
+          : "Choose the original video file to watch with names hidden, or keep guessing without the clip.";
+        const text = make("p", { textContent: message || prompt });
         text.setAttribute("role", "status");
         const picker = make("input", { type: "file", accept: "video/*", hidden: true });
         picker.onchange = () => {
@@ -237,7 +244,7 @@
         const local = button("Use local copy", () => picker.click());
         local.classList.add("filled");
         panel.append(text, picker, local);
-        if (clip.youtube) {
+        if (solved && clip.youtube) {
           panel.append(button("Load YouTube clip", () => select(() => youtubePlayer(host, clip, sources))));
         }
         host.replaceChildren(panel);
@@ -247,14 +254,20 @@
     if (clip.file) select(() => localPlayer(host, clip.file, { ...options, canUnmute: unmuteAllowed }, sources));
     else sources();
     return {
-      get canReveal() { return Boolean(current?.canReveal); },
+      get canReveal() { return solved && Boolean(current?.canReveal); },
       showNames(on) {
+        if (!solved) return;
         revealed = on;
         current?.showNames?.(on);
       },
-      setCanUnmute(allowed) {
-        unmuteAllowed = Boolean(allowed);
+      setAccess(access) {
+        const newlySolved = !solved && access.solved;
+        solved = Boolean(access.solved);
+        unmuteAllowed = solved || Boolean(access.canUnmute);
         current?.setCanUnmute?.(unmuteAllowed);
+        // A YouTube iframe can't apply our name masks. Only offer it once the
+        // answer is known, even if sound became available several turns ago.
+        if (newlySolved && !current && clip.youtube) sources();
       },
       pause() { current?.pause?.(); },
       reset() {
