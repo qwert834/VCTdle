@@ -14,18 +14,19 @@ VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from t
 3. Run `python play.py` with Python 3.9+ or `py play.py` on Windows. The server opens [the game](http://127.0.0.1:8765/) and supports seeking into the full recording using HTTP byte ranges. Use `--no-browser` to start quietly and Ctrl+C to stop.
 4. Open [puzzle #2](http://127.0.0.1:8765/#2) for the Icebox demo. It plays seconds 388–401.15. You can also open `index.html` directly for a local smoke test.
 
-Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by default. If a local video is missing, choose **Use local copy** or opt into the YouTube embed. **The embed can show names and spoil the answer.** Only the local video goes through the masking canvas. Even with masks, unmuting may reveal the player through commentary.
+Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by default. If a local video is missing, choose **Use local copy** or keep guessing from the other clues. Only local playback supports masks. The original YouTube embed becomes available after solving when a local copy is missing.
 
 ## What is playable
 
 | Puzzle | Local release date | Source |
 | --- | --- | --- |
-| [#1](http://127.0.0.1:8765/#1) · Split | 2026-12-14 | Original YouTube example with optional local copy |
-| [#2](http://127.0.0.1:8765/#2) · Icebox | 2026-12-15 | Masked local compilation with a YouTube fallback |
+| [#1](http://127.0.0.1:8765/#1) · Split | 2026-12-14 | Bring your own local copy to watch before solving |
+| [#2](http://127.0.0.1:8765/#2) · Icebox | 2026-12-15 | Masked local compilation in Git LFS |
 
 These are the only scheduled puzzles. Each becomes available at local midnight. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<id>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is August 23, 2026. Days without a puzzle are greyed out.
 
-- You get seven guesses. The first is made from the **intel** screen: the agent, the map, and the event with its logo, place and coordinates. A wrong guess or skip unlocks the **first frame** of the clip, and the next one unlocks the **clip**. Sound unlocks for the last guess, because casters may say who it is. The buttons under the screen go back to earlier clues. The number of guesses is `GUESSES` in `rules.js`.
+- **Guesses are unlimited.** Start with the agent, map and event. A wrong guess or skip unlocks the masked **first frame**, then a second unlocks the muted **clip**. Use the tabs to revisit clues. After six misses or skips (`SOUND_AFTER` in `rules.js`), you can unmute. The masks stay on while guessing. Solving also unlocks optional audio and name reveal.
+- Games previously closed as missed can be resumed. A later archive solve leaves the original daily outcome intact. Shares report the exact total and show up to the last ten turns.
 - The board compares **team, country, region and main roles**. Green ✓ means the same, gold ≈ means some overlap, and red × means none.
 - A player’s whole Tier 1 career counts, so a tile lists every team they have been on and every region they have played in. The player card shows the team, country and role from the time of the play, which come from the puzzle.
 - A correct guess opens the player card with the pro’s headshot, their stats from the event, and share and archive buttons. **Player card** in the result panel reopens it. It also shows a [difficulty rank and a fun fact](#difficulty-and-fun-facts). A player without a fact shows **Coming soon**.
@@ -40,7 +41,7 @@ These are the only scheduled puzzles. Each becomes available at local midnight. 
 | [theme.js](theme.js), [icons/](icons) | The light and night switch in the top bar, which remembers the choice |
 | [arena.jpg](arena.jpg), [crowd.jpg](crowd.jpg) | The backgrounds of night and light mode. `body::before` in `style.css` blurs and dims them. |
 | [fonts/](fonts) | Anton and DINish, with their licenses |
-| [rules.js](rules.js) | Number of guesses, what each one unlocks, release selection, roster merging, comparisons and streak calculations |
+| [rules.js](rules.js) | Turn progression, audio unlock, release selection, roster merging, comparisons and streaks |
 | [game.js](game.js) | Search, turns, clues, archive, persistence, sharing and UI events |
 | [player.js](player.js), [player.css](player.css) | Clip playback, masking, seek controls and post-game name reveal |
 | [puzzles.js](puzzles.js) | Live puzzle schedule, answers and source timestamps |
@@ -51,6 +52,7 @@ These are the only scheduled puzzles. Each becomes available at local midnight. 
 | [popularity.js](popularity.js), [facts.js](facts.js) | Public numbers for the difficulty model, and one fun fact per player |
 | [update_popularity.py](update_popularity.py), [popularity_sources.json](popularity_sources.json), [update_facts.py](update_facts.py) | Scripts that refresh those two files, and the accounts and posts to look up |
 | [prepare.html](prepare.html), [prepare.js](prepare.js), [prepare.css](prepare.css) | Local clip editor and scan heuristics |
+| [clip-checks.js](clip-checks.js), [still.js](still.js) | Duplicate and mask checks shared with tests, plus masked first-frame export |
 | [play.py](play.py) | Optional loopback server for development |
 | [player-demo.html](player-demo.html) | Standalone YouTube embed experiment, separate from the game |
 
@@ -63,18 +65,25 @@ Two sets of unfinished work are checked in. Neither is loaded by the game.
 - [clip-drafts.json](clip-drafts.json) holds 33 automatically suggested ranges from the havens8 compilation. Camera switches can split one play into several ranges. A range can also contain multiple plays.
 - [part2.js](part2.js) holds six manually drafted candidates from the same compilation with answers and estimated masks. They still need visual review, source fields, permanent IDs, release dates, and an agent, map and first frame. The game doesn’t use their `clues`.
 
-1. Open [the clip editor](http://127.0.0.1:8765/prepare.html), choose the original MP4, then use **Load ranges** to open `clip-drafts.json`. Confirm replacement to resume without rescanning. For a different local compilation use **Scan video**. A YouTube URL alone supports manual timestamps only.
-2. Trim, split or merge ranges. Check the scoreboard, kill feed, nameplates, face camera, replays and POV switches. Draw or remove masks and adjust their times. Preview the sequence at normal speed and seek across each cut.
-3. Mark checked clips as reviewed and download the reviewed JSON. This exports timestamps and masks, leaving the original recording intact. **Download all drafts** saves unfinished work. The editor cannot import moving tag tracks. Edit those directly in the puzzle data.
-4. Copy a complete object in `puzzles.js` and replace its clip and mask data with the reviewed values. Give it a unique permanent `id` and an unused local `date` in `YYYY-MM-DD` format. Changing either later changes the saved-game key.
-5. Set a spoiler-free title, the exact event label, the player’s match-time details and a post-game summary. Include the VLR player ID if known, and the player’s `stats` from the event’s VLR stats page. Then add the difficulty and fun fact as described [below](#difficulty-and-fun-facts). For a `part2.js` candidate, copy the `file`, `youtube` and `credit` fields from puzzle #2 while keeping the candidate’s own start and end.
-6. Set the `agent` and `map`, spelled as in `intel.js`. If the event isn’t in `intel.js` yet, add its logo, place and coordinates under the exact event label. Save the clip’s first frame as a 16:9 picture in `stills/`, with every name, team tag and face camera covered, and set `still` to its path. The masks in `blurs` don’t apply to the picture. A puzzle without these skips that round.
-7. Test the new entry with a past date in a local working copy, then restore its intended release date before committing. Check the first and last frames, playback after seeking, and **Show names** after finishing.
+1. Open [the clip editor](http://127.0.0.1:8765/prepare.html), choose the original MP4, then **Load ranges** from `clip-drafts.json`. For a new compilation use **Scan video**. The scanner samples every half second to suggest cuts and kill-feed masks. A YouTube link alone supports timing drafts only.
+2. Look for **Overlaps** in the clip list. **Exclude scheduled footage** subtracts used intervals and drops resulting fragments under one second. It leaves the source video untouched. Check both edges of the remaining ranges. For example, two of the original drafts contain portions of puzzle #2.
+3. Under **Check the play**, enter the VLR match URL or ID, round on that map, player name or VLR player ID, map, agent and event. Follow the match and profile links. Verify the score, player POV, agent and decisive action against the broadcast. A valid roster ID alone cannot prove who made a play.
+4. Trim, split or merge ranges. Watch the full masked cut. Check the scoreboard, kill feed, names, faces, replays and spectator switches. Use the jump buttons to inspect both sides of mask changes. Automatic checks catch invalid rectangles, time gaps with no masks, and full-clip blackouts. They cannot tell if a rectangle covers the right text. Edit moving tracks directly in puzzle data.
+5. **Preview masked still** creates a JPEG from the first frame with masks baked in. Inspect it and save it in `stills/` using the suggested filename. Mark the clip reviewed and download the reviewed JSON. Changes to timing, masks or play details require another review. Use **Download all drafts** to save unfinished work.
+6. Add the reviewed fields to a complete puzzle in `puzzles.js`. Give it a permanent unique `id`, unused local `date` in `YYYY-MM-DD` format, spoiler-free title, match-time team, region, country and role, summary and event stats. Add missing event art and location in `intel.js`, then [difficulty and fun facts](#difficulty-and-fun-facts).
+7. Run the tests below. Preview with a past date locally and restore the intended release date before committing. Check playback after seeking and **Show names** after solving.
+
+### How repeats are detected
+
+The editor compares each candidate with all scheduled puzzles, including future dates, and the other approved clips in the open batch. It blocks overlapping ranges from the same filename or YouTube ID and the same **VLR match + map + round + player ID** across uploads. Different players in one round are allowed with distinct footage. Add approved batches to `puzzles.js` before starting another batch. Files sitting in Downloads are invisible to the editor.
+
+The two examples use [Apeks vs. Natus Vincere](https://www.vlr.gg/459833/apeks-vs-natus-vincere-champions-tour-2025-emea-stage-1-w2/) on Split, round 5, and [FunPlus Phoenix vs. Team Heretics](https://www.vlr.gg/348462/funplus-phoenix-vs-team-heretics-champions-tour-2024-masters-shanghai-r3/) on Icebox, round 30. Count overtime by adding the scores before the play and adding one.
 
 All times are in **seconds from the start of the original recording**. Coordinates are percentages of the full frame, measured from the top left.
 
 | Field | Format |
 | --- | --- |
+| `matchId`, `round` | Numeric VLR match ID as a string, and the one-based round number on the map including overtime |
 | `clip` | Source `file` and/or `youtube` video ID, `credit`, `start` and `end` |
 | `blurs` | Array of opaque rectangles `[left, top, width, height]`. Append `from, to` for a timed mask. |
 | `hide` | Array of `[from, to]` intervals that black out the whole frame |
@@ -129,12 +138,14 @@ With Python and Node.js 20+ installed, run these offline tests from the reposito
 
 ```sh
 python -B -m unittest discover -s tests
-node --test tests/difficulty.test.js tests/prepare.test.js tests/rules.test.js
+node --test
 ```
 
-The suites cover roster parsing, the game rules, the difficulty model, the popularity and fun fact scripts, and preparation helpers. For a gameplay smoke test, open #2 in a fresh browser session, guess **paTiTek**, and check for four tiles: a partial match for team and role, the same region, and the wrong country. The first frame should appear. Skip once, check that the clip appears, reload and verify five guesses remain. Finish the puzzle, check the share grid and open the archive. Playing an older day should leave daily stats unchanged. Switch between light and night mode, and reload to check that the choice stays.
+For a gameplay smoke test, open #2 in a fresh browser session and guess **paTiTek**. Check for partial team and role matches, the same region, a different country and the first frame. Skip once for the clip. Verify that turn seven offers optional sound, the masks remain and turn eight still accepts guesses. Reload, solve, check the share grid and open the archive. Playing an older day should leave daily stats unchanged. Switch themes and reload to check that the choice stays.
 
 ## Suggested next work
+
+**Future goal for the still clue.** Show the moment of the first elimination in each clip. The editor currently captures the opening frame. When implementing this change, let the reviewer verify the elimination timestamp, preview the masks active at that moment and confirm the saved image hides player names. Keep the full clip’s playback start unchanged.
 
 1. Review the six candidates in `part2.js`, then schedule one verified clip per day. Keep the VCT broadcast style.
 2. Add automated tests for midnight rollover and streaks.

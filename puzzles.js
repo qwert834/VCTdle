@@ -3,6 +3,8 @@
 //
 // date     Unique release date (YYYY-MM-DD), at local midnight. Use a permanent, unique id.
 // event    Same label as the corresponding entry in roster_events.json.
+// matchId  Numeric VLR match ID. Together with map, round and player.id it identifies the play.
+// round    One-based round on this map, including overtime.
 // player   The answer, with the team they were on when they made the play.
 // agent    The agent they played and the map, spelled as in intel.js. Both show in the first round,
 // map      with the event's logo and place, which are in intel.js too.
@@ -24,6 +26,7 @@ window.FIRST_DAY = "2026-08-23";
 window.PUZZLES = [
   {
     id: 2,
+    matchId: "348462", round: 30,
     date: "2026-12-15",
     title: "Overtime on Icebox",
     event: "VCT 2024 Masters Shanghai",
@@ -45,6 +48,7 @@ window.PUZZLES = [
   },
   {
     id: 1,
+    matchId: "459833", round: 5,
     date: "2026-12-14",
     event: "VCT 2025 EMEA Stage 1",
     title: "An Operator ace on Split",

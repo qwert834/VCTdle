@@ -11,11 +11,30 @@ globalThis.VCTRules = (() => {
     miss: { label: "wrong", mark: "×", share: "🟥" },
   };
 
-  // Every wrong guess or skip unlocks the next clue: the intel, then the first frame, then the clip.
-  // Sound comes with the last guess, because casters may say who it is.
-  const GUESSES = 7;
-  const clues = (available, misses, done) => done ? available : available.slice(0, misses + 1);
-  const hasSound = (misses, done) => done || misses >= GUESSES - 1;
+  // Wrong guesses and skips unlock the first frame, then the clip, then optional audio.
+  const SOUND_AFTER = 6;
+  const clues = (available, misses, solved) => solved ? available : available.slice(0, misses + 1);
+  const hasSound = (misses, solved) => solved || misses >= SOUND_AFTER;
+
+  // Previous versions closed a puzzle after a fixed number of tries. Keep those
+  // turns and the historical daily result, but allow a missed puzzle to resume.
+  function resume({ finished, ...game }, solution) {
+    if (finished === "Solved" || game.dailyResult === "won" ||
+        (solution && game.guesses.some(g => g?.key === solution.key))) {
+      game.finished = "Solved";
+    }
+    return game;
+  }
+
+  function takeTurn(game, guess, solution, daily) {
+    if (game.finished) return game;
+    const next = { ...game, guesses: [...game.guesses, guess] };
+    if (guess?.key === solution.key) {
+      next.finished = "Solved";
+      if (daily) next.dailyResult = "won";
+    }
+    return next;
+  }
 
   // Date strings sort in calendar order. Avoid turning local midnight into a UTC date.
   function dayKey(now = new Date()) {
@@ -121,5 +140,5 @@ globalThis.VCTRules = (() => {
     return totals;
   }
 
-  return { GUESSES, clues, hasSound, dayKey, schedule, calendar, normalize, names, searchNames, compare, roster, results, stats };
+  return { SOUND_AFTER, clues, hasSound, resume, takeTurn, dayKey, schedule, calendar, normalize, names, searchNames, compare, roster, results, stats };
 })();

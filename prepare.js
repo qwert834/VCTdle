@@ -78,19 +78,58 @@
     } catch { return ""; }
   }
 
-  function entry({ start, end, masks }, source) {
+  // Subtract already scheduled footage without joining the two sides of a cut.
+  // Leave untouched edits intact. Any new boundary needs a fresh review.
+  function excludeUsed(clips, used) {
+    return used.reduce((remaining, cut) => remaining.flatMap(c => {
+      if (c.end <= cut.start || c.start >= cut.end) return [c];
+      const parts = [];
+      if (c.start < cut.start) parts.push(slice(c.start, cut.start, c.masks));
+      if (c.end > cut.end) parts.push(slice(cut.end, c.end, c.masks));
+      // Dropping a reserved interval can leave a few frames of a replay.
+      return parts.filter(part => part.end - part.start >= 1);
+    }), clips);
+  }
+
+  function matchNumber(value) {
+    return String(value ?? "").trim().match(/^(?:(?:https?:\/\/)?(?:www\.)?vlr\.gg\/)?([1-9]\d*)(?:[/?#].*)?$/i)?.[1] || "";
+  }
+
+  // Check the start and end, plus both sides of every timed mask or POV change.
+  function checkpoints({ start, end, masks }) {
+    const times = new Set([start, Math.max(start, round(end - 0.04))]);
+    for (const box of masks) {
+      for (const t of box.slice(4)) {
+        if (t <= start || t >= end) continue;
+        times.add(Math.max(start, round(t - 0.04)));
+        times.add(Math.min(round(end - 0.001), round(t + 0.04)));
+      }
+    }
+    return [...times].sort((a, b) => a - b);
+  }
+
+  function findPlayer(input, players) {
+    const value = input.trim().toLowerCase();
+    if (!value) return;
+    const byId = players.find(p => p.id === value);
+    if (byId) return byId;
+    const matches = players.filter(p => [p.name, ...(p.aliases || [])].some(n => n.toLowerCase() === value));
+    if (matches.length === 1) return matches[0];
+  }
+
+  function entry({ start, end, masks, info }, source) {
     const blurs = [], hide = [];
     for (const m of masks) {
       if (m[2] === 100 && m[3] === 100) hide.push(m.slice(4));
       else blurs.push(m);
     }
-    return { clip: { ...source, start, end }, blurs, hide, tags: [] };
+    return { ...info, clip: { ...source, start, end }, blurs, hide, tags: [] };
   }
 
   function parseDrafts(rows, duration) {
     if (!Array.isArray(rows) || !rows.length) throw new Error("Expected a list of clips.");
     let previous = 0;
-    return rows.map(({ clip, blurs = [], hide = [], tags = [], reviewed }) => {
+    return rows.map(({ clip, blurs = [], hide = [], tags = [], reviewed, matchId, round, map, agent, event, player }) => {
       const { start, end } = clip;
       if (![start, end].every(Number.isFinite) || start < previous || end <= start || end > duration) {
         throw new Error("Clip times must be ordered, non-overlapping and inside the selected video.");
@@ -107,12 +146,18 @@
         }
         return [x, y, w, h, from, to];
       });
-      return { ...slice(start, end, boxes), reviewed: reviewed === true };
+      const result = { ...slice(start, end, boxes), reviewed: reviewed === true };
+      if (matchId || round || map || agent || event || player) {
+        result.info = { matchId: matchNumber(matchId), round: Number(round) || null,
+          map: String(map || ""), agent: String(agent || ""), event: String(event || ""),
+          player: { id: String(player?.id || ""), name: String(player?.name || "") } };
+      }
+      return result;
     });
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { summarize, difference, drafts, slice, youtubeId, entry, parseDrafts };
+    module.exports = { summarize, difference, drafts, slice, youtubeId, entry, parseDrafts, excludeUsed, matchNumber, findPlayer, checkpoints };
     return;
   }
 
@@ -123,6 +168,106 @@
   const current = () => clips[index];
   const mask = () => current().masks[maskIndex];
   const duration = () => round(media.duration);
+  const checks = window.ClipChecks;
+  const source = () => {
+    const credit = $("credit").value.trim();
+    const youtube = youtubeId($("youtube").value.trim());
+    return { credit, ...(youtube && { youtube }), ...(file && { file: encodeURIComponent(file.name) }) };
+  };
+  const scheduled = () => window.PUZZLES.filter(p => checks.sameSource(source(), p.clip));
+  const overlaps = (c, p) => c.start < p.clip.end && p.clip.start < c.end;
+  const fields = ["matchId", "round", "map", "agent", "event", "pro"];
+  for (const kind of ["map", "agent"]) {
+    $(kind).append(new Option("Select…", ""), ...Object.keys(window.INTEL[kind + "s"]).map(name => new Option(name, name)));
+  }
+  $("events").append(...Object.keys(window.INTEL.events).map(name => new Option(name, name)));
+  $("roster").append(...window.PLAYERS.map(p => new Option(p.name + " · " + p.teams.at(-1), p.id)));
+
+  function problems(c) {
+    const candidate = entry(c, source());
+    const others = clips.filter(other => other !== c && other.reviewed).map(other => entry(other, source()));
+    const errors = checks.issues(candidate, [...window.PUZZLES, ...others]);
+    const player = window.PLAYERS.find(p => p.id === candidate.player?.id);
+    if (candidate.player?.id && player?.name !== candidate.player.name) errors.push("Select a player from the roster.");
+    if (!Object.hasOwn(window.INTEL.agents, candidate.agent) || !Object.hasOwn(window.INTEL.maps, candidate.map)
+        || !candidate.event) errors.push("Confirm the agent, map and event.");
+    if ($("youtube").value.trim() && !candidate.clip.youtube) errors.push("Check the YouTube URL.");
+    if (!c.masks.some(m => m[4] <= c.start && c.start < m[5]) ||
+        c.masks.some(m => m[2] === 100 && m[3] === 100 && m[4] <= c.start && c.start < m[5])) {
+      errors.push("Start on a visible, masked frame.");
+    }
+    return errors;
+  }
+
+  let stillURL, version = 0;
+  function resetStill() {
+    version++;
+    if (stillURL) URL.revokeObjectURL(stillURL);
+    stillURL = null;
+    $("still-preview").hidden = $("still-download").hidden = true;
+    $("capture").disabled = false;
+  }
+
+  function review() {
+    const c = current(), info = c.info || {};
+    const issues = problems(c);
+    const match = $("match-link"), profile = $("pro-link");
+    match.hidden = !info.matchId;
+    match.href = "https://www.vlr.gg/" + info.matchId;
+    profile.hidden = !info.player?.id;
+    profile.href = "https://www.vlr.gg/player/" + info.player?.id;
+    profile.textContent = "Check " + (info.player?.name || "player") + " on VLR";
+    if (!stillURL && !c.reviewed) issues.push("Preview the masked first frame before approving.");
+    $("issues").replaceChildren(...issues.map(textContent => Object.assign(document.createElement("li"), { textContent })));
+    $("reviewed").disabled = issues.length > 0 && !c.reviewed;
+    $("reviewed").checked = c.reviewed;
+    $("still-download").download = stillName(c);
+  }
+
+  function stillName(c) {
+    const { matchId, map, round, player } = c.info || {};
+    return matchId && Object.hasOwn(window.INTEL.maps, map) && round && player?.id
+      ? `${matchId}-${map}-${round}-${player.id}.jpg` : `frame-${c.start}.jpg`;
+  }
+
+  $("capture").onclick = async () => {
+    const requested = version;
+    $("capture").disabled = true;
+    try {
+      const still = await window.captureStill(file, entry(current(), source()));
+      if (version !== requested) return;
+      resetStill();
+      stillURL = URL.createObjectURL(still);
+      $("still-preview").src = $("still-download").href = stillURL;
+      $("still-preview").hidden = $("still-download").hidden = false;
+      review();
+      status("Check the masked still and save the JPEG for this puzzle.");
+    } catch (error) {
+      if (version === requested) status(error.message);
+    } finally {
+      if (version === requested) $("capture").disabled = false;
+    }
+  };
+
+  for (const id of fields) $(id).oninput = () => {
+    const p = findPlayer($("pro").value, window.PLAYERS);
+    current().info = {
+      matchId: matchNumber($("matchId").value), round: $("round").valueAsNumber || null,
+      map: $("map").value, agent: $("agent").value, event: $("event").value.trim(),
+      player: { id: p?.id || "", name: p?.name || $("pro").value.trim() },
+    };
+    current().reviewed = false;
+    render();
+  };
+
+  $("exclude").onclick = () => {
+    const next = excludeUsed(clips, scheduled().map(p => p.clip));
+    if (!next.length) return status("No unused ranges of at least one second remain.");
+    if (!confirm("Remove scheduled footage and leftover fragments under one second? Changed ranges will need their play details and review again.")) return;
+    clips = next;
+    select(0);
+    status("Scheduled footage excluded. Check the new clip boundaries.");
+  };
 
   function draw(box, selected) {
     const rect = document.createElement("div");
@@ -153,12 +298,31 @@
 
   function render() {
     const c = current();
-    $("clips").replaceChildren(...clips.map((item, i) =>
-      new Option(`${item.reviewed ? "✓ " : ""}#${i + 1} · ${item.start}–${item.end}s`, i)));
+    const used = scheduled();
+    let conflicts = 0;
+    $("clips").replaceChildren(...clips.map((item, i) => {
+      const conflict = used.find(p => overlaps(item, p));
+      if (conflict) conflicts++;
+      const marker = conflict ? "Overlaps #" + conflict.id + " · " : item.reviewed ? "✓ " : "";
+      return new Option(`${marker}#${i + 1} · ${item.start}–${item.end}s`, i);
+    }));
+    $("exclude").hidden = !conflicts;
+    $("exclude").textContent = `Exclude scheduled footage (${conflicts} affected)`;
     $("clips").value = index;
     $("start").value = $("seek").min = c.start;
     $("end").value = $("seek").max = c.end;
     $("merge").disabled = index === clips.length - 1;
+    $("checkpoints").replaceChildren(...checkpoints(c).map((time, i, all) => {
+      const button = document.createElement("button");
+      button.className = "pill";
+      const label = i === 0 ? "Start · " : i === all.length - 1 ? "End · " : "";
+      button.textContent = label + time + "s";
+      button.onclick = () => {
+        $("show").checked = true;
+        seek(time);
+      };
+      return button;
+    }));
     $("masks").replaceChildren(...c.masks.map((m, i) => {
       const title = m[2] === 100 && m[3] === 100 ? "Blackout" : `Mask ${i + 1}`;
       return new Option(`${title} · ${m[4]}–${m[5]}s`, i);
@@ -167,7 +331,7 @@
     $("from").value = mask()?.[4] ?? "";
     $("until").value = mask()?.[5] ?? "";
     for (const id of ["masks", "from", "until", "remove"]) $(id).disabled = !mask();
-    $("reviewed").checked = c.reviewed;
+    review();
     const count = clips.filter(c => c.reviewed).length;
     $("save").disabled = !count;
     $("save").textContent = count ? `Download reviewed (${count})` : "Download reviewed clips";
@@ -175,8 +339,15 @@
   }
 
   function select(i) {
+    resetStill();
     index = i;
     maskIndex = 0;
+    const info = current().info || {};
+    for (const id of fields) $(id).value = info[id] ?? "";
+    $("pro").value = info.player?.name || "";
+    if (info.player?.id && findPlayer($("pro").value, window.PLAYERS)?.id !== info.player.id) {
+      $("pro").value = info.player.id;
+    }
     seek(current().start);
     render();
   }
@@ -184,6 +355,10 @@
   $("source").onchange = () => {
     const selected = $("source").files[0];
     if (!selected) return;
+    if (file) {
+      $("youtube").value = $("credit").value = "";
+    }
+    resetStill();
     file = selected;
     $("workspace").disabled = $("workspace").hidden = $("scan").disabled = true;
     if (media.src) URL.revokeObjectURL(media.src);
@@ -305,11 +480,12 @@
     }
     const c = current();
     const masks = c.masks.map(m => [...m.slice(0, 4), m[4] === c.start ? start : m[4], m[5] === c.end ? end : m[5]]);
-    clips[index] = slice(start, end, masks);
+    clips[index] = { ...slice(start, end, masks), info: c.info };
     select(index);
   };
 
   function editMask(i) {
+    resetStill();
     current().reviewed = false;
     maskIndex = i;
     $("show").checked = true;
@@ -367,17 +543,19 @@
   };
   overlay.onpointercancel = () => { drawing = null; showFrame(); };
   $("reviewed").onchange = () => {
-    current().reviewed = $("reviewed").checked;
+    current().reviewed = $("reviewed").checked && Boolean(stillURL) && !problems(current()).length;
     render();
   };
 
-  function download(items, local, draft = false) {
+  function download(items, draft = false) {
     const input = $("youtube").value.trim(), youtube = youtubeId(input);
-    if ((!local || input) && !youtube) return status("Enter a valid YouTube video link.");
-    const source = { credit: $("credit").value.trim() };
-    if (youtube) source.youtube = youtube;
-    if (local) source.file = encodeURIComponent(file.name);
-    const rows = items.map(c => draft ? { ...entry(c, source), reviewed: c.reviewed } : entry(c, source));
+    if ((!file || input) && !youtube) return status("Enter a valid YouTube video link.");
+    if (!draft) {
+      const invalid = items.find(c => !c.reviewed || problems(c).length);
+      if (invalid) return status(`Recheck clip #${clips.indexOf(invalid) + 1} before exporting.`);
+    }
+    const rows = items.map(c => draft ? { ...entry(c, source()), reviewed: c.reviewed }
+      : { ...entry(c, source()), still: "stills/" + stillName(c) });
     const json = JSON.stringify(rows, null, 2);
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
@@ -394,23 +572,40 @@
       if (file !== original || $("workspace").disabled) return;
       const rows = json.rows ?? json;
       const imported = parseDrafts(rows, duration());
+      const selected = { file: encodeURIComponent(file.name) };
+      if (rows.some(row => row.clip.file && !checks.sameSource(row.clip, selected))) {
+        throw new Error("The draft names a different video. Open the matching file.");
+      }
+      if (json.duration && Math.abs(json.duration - duration()) > 0.01) {
+        throw new Error("The video duration differs from this scan.");
+      }
       if (!confirm("Replace the current ranges and masks with the selected drafts?")) return;
       const source = rows[0].clip;
       $("youtube").value = /^[\w-]{11}$/.test(source.youtube) ? "https://www.youtube.com/watch?v=" + source.youtube : "";
       $("credit").value = source.credit || "";
       clips = imported;
+      // A play may have been scheduled since the draft was saved.
+      for (const c of clips) if (c.reviewed && problems(c).length) c.reviewed = false;
       select(0);
       status(`Loaded ${clips.length} clip(s). Check the timing against the selected video.`);
     } catch (error) {
       status("Could not load drafts. " + error.message);
     } finally { $("import").value = ""; }
   };
-  $("draft").onclick = () => download(clips, true, true);
-  $("save").onclick = () => download(clips.filter(c => c.reviewed), true);
-  $("compilation").onclick = () => { $("youtube").value = "https://www.youtube.com/watch?v=RIk9HWTy_9w"; };
+  $("draft").onclick = () => download(clips, true);
+  $("save").onclick = () => download(clips.filter(c => c.reviewed));
+  $("youtube").oninput = () => {
+    if (!current() || $("workspace").disabled) return;
+    for (const c of clips) c.reviewed = false;
+    render();
+  };
+  $("compilation").onclick = () => {
+    $("youtube").value = "https://www.youtube.com/watch?v=RIk9HWTy_9w";
+    $("youtube").oninput();
+  };
   $("range").onclick = () => {
     const a = round($("manualStart").valueAsNumber), b = round($("manualEnd").valueAsNumber);
     if (!(a >= 0 && b > a)) return status("Choose a valid start and end time.");
-    download([slice(a, b, [])], false);
+    download([slice(a, b, [])], true);
   };
 })();

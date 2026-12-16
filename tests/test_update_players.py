@@ -1,4 +1,4 @@
-"""Run with python -m unittest discover -s tests. All inputs are local."""
+"""Offline integration tests for the VLR roster importer."""
 import json
 import tempfile
 import unittest
@@ -7,81 +7,116 @@ from pathlib import Path
 import update_players
 
 
-def row(profile, name, tag, *agents, flag="ca"):
-    images = "".join(f'<img src="/img/vlr/game/agents/{agent}.png">' for agent in agents)
+STAGE = '<input name="stage[]" value="7" data-n="Playoffs">'
+
+
+def row(profile, name, tag, maps, flag="ca"):
     return f"""
-        <tr class="mod-entry"><td class="mod-player">
-          <a href="/player/{profile}/player">
-            <i class="flag mod-{flag}"></i>
+        <tr><td class="mod-player">
+          <a href="/player/{profile}/player"><i class="flag mod-{flag}"></i>
             <div class="st-pl-name mod-show">{name}</div>
             <div class="st-pl-country">{tag}</div>
-          </a></td><td>{images}</td></tr>"""
+          </a></td><td data-col="maps">{maps}</td></tr>"""
+
+
+def team(number, name, player):
+    return f"""
+        <div class="wf-card event-team">
+          <a class="event-team-name" href="/team/{number}/team">{name}</a>
+          <a href="/player/{player}/player">Player</a>
+        </div>"""
+
+
+class FakeSite(dict):
+    """Unexpected requests fail immediately, including unnecessary profile lookups."""
+
+    def get(self, path, keep=True):
+        return self[path]
+
+    def event(self, number, year, teams, rows, **roles):
+        self[f"/event/{number}/"] = f"""
+            <div>Dates</div><div class="value">May 1 – 5, {year}</div>
+            <a href="/event/{number}/test/playoffs" class="wf-subnav-item mod-active">Playoffs</a>
+            {teams}"""
+        stats = f"/event/stats/{number}/"
+        self[stats] = STAGE + '<tr><th class="mod-player">Player</th></tr>' + rows
+        for role in ("duelist", "initiator", "controller", "sentinel"):
+            self[stats + "?role%5B%5D=" + role] = "<table>" + roles.get(role, "") + "</table>"
 
 
 class RosterTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
-        self.config = self.root / "events.json"
-        self.output = self.root / "players.js"
-        self.early = self.root / "early.html"
-        self.late = self.root / "late.html"
-        self.config.write_text(json.dumps({
-            "asOf": "Test 2021–25",
+        self.output = Path(tmp.name) / "players.js"
+        self.config_path = Path(tmp.name) / "events.json"
+        self.config = {
             "events": [
-                {"event": "Test 2021", "regions": {"ABC": "Pacific"},
-                 "teams": {"ABC": "First Team"}, "file": self.early.name},
-                {"event": "VCT 2025 EMEA Stage 1", "region": "EMEA", "file": self.late.name},
+                {"event": "First event", "url": "https://www.vlr.gg/event/stats/1/first", "region": "Pacific"},
+                {"event": "Next event", "url": "https://www.vlr.gg/event/stats/2/next", "region": "EMEA"},
             ],
-        }), encoding="utf-8")
-        self.early.write_text('<tr><th class="mod-player">Player</th></tr>'
-                              + row(10, "Former", "ABC", "jett", "raze", "omen"), encoding="utf-8")
-        self.late.write_text(row(10, "New", "APK", "sova"), encoding="utf-8")
+            "teams": {"100": "First Team"},
+        }
+        self.config_path.write_text(json.dumps(self.config), encoding="utf-8")
+        self.site = FakeSite()
+        self.site.event(1, 2021, team(100, "Team ABC", 10), row(10, "Former", "ABC", 6),
+                        duelist=row(10, "Former", "ABC", 5), sentinel=row(10, "Former", "ABC", 1))
+        self.site.event(2, 2025, team(200, "Apeks", 10) + team(300, "FNATIC", 20),
+                        row(20, "New", "FNC", 3, "gb") + row(10, "New", "APK", 2),
+                        initiator=row(10, "New", "APK", 2), controller=row(20, "New", "FNC", 3, "gb"))
+        self.site["/player/10/"] = '<div class="player-header"></div>'
+        self.site["/player/20/"] = (
+            '<div class="player-header"><div class="wf-avatar mod-player">'
+            '<div><img src="//owcdn.net/img/20.png"></div></div></div>')
 
-    def test_stable_id_transfer_alias_and_multiple_roles(self):
-        update_players.write_roster(self.config, self.output)
-        script = self.output.read_text(encoding="utf-8")
-        label = script.split("window.PLAYERS_AS_OF = ")[1].split(";")[0]
-        self.assertEqual(json.loads(label), "Test 2021–25")
-        players = json.loads(script.split("window.PLAYERS = ")[1].strip().rstrip(";"))
-        self.assertEqual(players, [{
-            "id": "10", "name": "New", "aliases": ["Former"], "team": "Apeks",
-            "region": "EMEA", "country": "Canada", "role": "Initiator",
-            "history": [
-                {"team": "First Team", "region": "Pacific", "country": "Canada",
-                 "event": "Test 2021", "roles": ["Duelist", "Controller"]},
-                {"team": "Apeks", "region": "EMEA", "country": "Canada",
-                 "event": "VCT 2025 EMEA Stage 1", "roles": ["Initiator"]},
-            ],
-        }])
-
-    def test_duplicate_rows_merge_but_namesakes_do_not(self):
-        self.late.write_text(
-            row(10, "New", "APK", "sova") + row(10, "New", "APK", "fade", "cypher")
-            + row(20, "New", "FNC", "jett"), encoding="utf-8")
-        _, players, warnings = update_players.build_roster(self.config)
-        self.assertEqual([p["id"] for p in players], ["10", "20"])
-        self.assertEqual(len(players[0]["history"]), 2)
-        self.assertEqual(players[0]["history"][-1]["roles"], ["Initiator", "Sentinel"])
+    def test_transfer_and_rename_keep_identity_even_when_another_player_has_the_same_name(self):
+        del self.site["/player/10/"]
+        known = [{"id": "10", "name": "Former", "aliases": ["Earlier"], "teams": ["First Team"],
+                  "photo": "https://owcdn.net/img/10.png"}]
+        players, warnings = update_players.build_roster(self.config, self.site, known)
         self.assertFalse(warnings)
+        self.assertEqual([(p["id"], p["name"]) for p in players], [("10", "New"), ("20", "New")])
+        self.assertEqual(players[0]["aliases"], ["Earlier", "Former"])
+        self.assertEqual(players[0]["teams"], ["First Team", "Apeks"])
+        self.assertEqual(players[0]["regions"], ["Pacific", "EMEA"])
+        self.assertEqual(players[0]["photo"], known[0]["photo"])
+        self.assertEqual(players[1]["teams"], ["FNATIC"])
+        self.assertEqual(players[1]["country"], "United Kingdom")
+        self.assertNotIn("aliases", players[1])
 
-    def test_unmapped_agents_and_flags_are_reported(self):
-        self.late.write_text(row(10, "Other", "XYZ", "unmapped", flag="xx"), encoding="utf-8")
-        _, players, warnings = update_players.build_roster(self.config)
-        self.assertEqual(players[0]["history"][-1]["roles"], [])
-        self.assertEqual(players[0]["role"], "Unknown")
-        self.assertEqual(players[0]["country"], "Unknown")
-        self.assertEqual(warnings, {"agent unmapped": 1, "flag xx": 1, "team XYZ": 1})
+    def test_main_roles_use_at_least_a_quarter_of_all_maps_across_events(self):
+        players, _ = update_players.build_roster(self.config, self.site)
+        # Five duelists, two initiators and one sentinel in eight maps.
+        self.assertEqual(players[0]["roles"], ["Duelist", "Initiator"])
+        self.assertEqual(players[1]["roles"], ["Controller"])
+
+    def test_unknown_flag_is_reported_for_the_correct_player(self):
+        stats = "/event/stats/2/"
+        self.site[stats] = self.site[stats].replace("flag mod-gb", "flag mod-xx")
+        players, warnings = update_players.build_roster(self.config, self.site)
+        self.assertEqual([p["country"] for p in players], ["Canada", "Unknown"])
+        self.assertEqual(warnings, {"flag xx of New": 1})
+
+    def test_write_roster_uses_latest_event_and_reuses_existing_profiles(self):
+        update_players.write_roster(self.config_path, self.output, self.site)
+        first = self.output.read_text(encoding="utf-8")
+        self.assertIn('window.PLAYERS_AS_OF = "Next event";', first)
+        players = update_players.read_roster(self.output)
+        self.assertNotIn("photo", players[0])
+        self.assertEqual(players[1]["photo"], "https://owcdn.net/img/20.png")
+        del self.site["/player/10/"], self.site["/player/20/"]
+        update_players.write_roster(self.config_path, self.output, self.site)
+        self.assertEqual(self.output.read_text(encoding="utf-8"), first)
 
     def test_bad_final_event_leaves_previous_output_untouched(self):
-        self.output.write_text("existing", encoding="utf-8")
-        for page in ("<p>No data</p>", row("missing", "Test", "APK", "jett")):
-            with self.subTest(page=page):
-                self.late.write_text(page, encoding="utf-8")
-                with self.assertRaises(ValueError):
-                    update_players.write_roster(self.config, self.output)
-                self.assertEqual(self.output.read_text(encoding="utf-8"), "existing")
+        original = 'window.PLAYERS = [{"id":"10","name":"Former","teams":["First Team"]}];'
+        self.output.write_text(original, encoding="utf-8")
+        for bad in ("", row("missing", "Test", "APK", 1), row(10, "", "APK", 1)):
+            with self.subTest(row=bad):
+                self.site["/event/stats/2/"] = STAGE + bad
+                with self.assertRaisesRegex(ValueError, "Next event: no players"):
+                    update_players.write_roster(self.config_path, self.output, self.site)
+                self.assertEqual(self.output.read_text(encoding="utf-8"), original)
 
 
 if __name__ == "__main__":
