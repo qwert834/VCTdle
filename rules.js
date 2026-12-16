@@ -4,7 +4,7 @@ globalThis.VCTRules = (() => {
 
   const facts = [
     ["team", "Team"], ["region", "Region"], ["country", "Nationality"],
-    ["event", "Event"], ["roles", "Main roles"],
+    ["roles", "Main roles"],
   ];
   const states = {
     hit: { label: "Accurate", mark: "✓", share: "⬜" },
@@ -60,7 +60,6 @@ globalThis.VCTRules = (() => {
         team: unique(records.map(r => r.team)),
         region: unique([atEvent.region]),
         country: unique([atEvent.country]),
-        event: unique(records.map(r => r.event)),
         roles: unique(records.flatMap(r => r.roles || [r.role])),
       };
       return {

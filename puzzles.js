@@ -11,7 +11,6 @@
 //          Give every name in a list the same width, so a long name doesn't stand out.
 // tags     Name tags that move: a list of [time, left, top, width, height] per appearance.
 //          Positions in between are filled in.
-// clues    What each miss unlocks, in order. Players get one more guess than there are clues.
 // summary  Shown once the game is over.
 
 window.PUZZLES = [
@@ -31,13 +30,6 @@ window.PUZZLES = [
       [62, 8, 38, 6, 389.05, 391],
       [62, 8, 38, 6, 392, 395.3],
       [62, 8, 38, 19, 395.3, 401.15],
-    ],
-    clues: [
-      ["Region", "EMEA"],
-      ["Event", "VCT 2024 Masters Shanghai"],
-      ["Opponent", "FunPlus Phoenix"],
-      ["Nationality", "Turkey"],
-      ["Team", "Team Heretics"],
     ],
     summary: "Wo0t kept Team Heretics in the match against FunPlus Phoenix on Icebox at Masters Shanghai 2024.",
   },
@@ -95,13 +87,6 @@ window.PUZZLES = [
       [82, 54.6, 16.2, 28.2, 35.2, 38],
     ],
     tags: [],
-    clues: [
-      ["Region", "EMEA"],
-      ["Event", "VCT 2025 EMEA Stage 1"],
-      ["Opponent", "Natus Vincere"],
-      ["Nationality", "Canada"],
-      ["Team", "Apeks"],
-    ],
     summary: "Apeks vs Natus Vincere on Split, VCT 2025 EMEA Stage 1.",
   },
 ];

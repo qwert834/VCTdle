@@ -28,7 +28,7 @@
     return;
   }
   const isDaily = puzzle.date === today;
-  const MAX = puzzle.clues.length + 1;
+  const MAX = 6;
   const { players, solution } = rules.roster(window.PLAYERS, puzzle, window.PLAYERS_AS_OF, window.EXTRA_HISTORY);
   const isAnswer = guess => guess?.key === solution.key;
   const answer = puzzle.player;
@@ -38,8 +38,9 @@
   const gameKey = p => `guess-the-pro:daily:${p.date}:${p.id}`;
   const readGame = p => load(gameKey(p), { guesses: [] });
   let game = readGame(puzzle);
-  const misses = () => game.guesses.filter(g => !isAnswer(g)).length;
   const won = () => game.guesses.some(isAnswer);
+  const misses = () => game.guesses.filter(g => !isAnswer(g)).length;
+  const canUnmute = () => won() || misses() >= 5;
   const over = () => won() || game.guesses.length >= MAX;
 
   function renderArchive() {
@@ -85,8 +86,7 @@
       say("");
       $("answer").focus();
     } else {
-      const [label, value] = puzzle.clues[misses() - 1];
-      say(`${guess ? `Not ${guess.name}.` : "Skipped."} New clue: ${label.toLowerCase()}, ${value}.`);
+      say(guess ? `Not ${guess.name}.` : "Skipped.");
     }
   }
 
@@ -120,17 +120,6 @@
 
   function render(fresh = false) {
     const done = over();
-    const open = done ? puzzle.clues.length : misses();
-
-    $("clues").replaceChildren(...puzzle.clues.map(([label, value], i) => {
-      const shown = i < open;
-      const item = el("li", { className: shown ? "clue" : "clue locked" },
-        el("span", { className: "clue-label", textContent: label }),
-        el("span", { className: "clue-value", textContent: shown ? value : `After ${i + 1} ${i ? "misses" : "miss"}` }));
-      if (fresh && !done && i === open - 1) item.classList.add("fresh");
-      return item;
-    }));
-
     const last = game.guesses.length - 1;
     $("guesses").replaceChildren(...game.guesses.map((g, i) => guessRow(g, fresh && i === last)).reverse());
     $("empty").hidden = game.guesses.length > 0;
@@ -139,6 +128,8 @@
     $("left").textContent = `${left} ${left === 1 ? "guess" : "guesses"} left`;
     $("form").hidden = done;
     $("result").hidden = !done;
+    video?.setCanUnmute?.(canUnmute());
+    updateVideoHint();
     if (done) renderResult();
   }
 
@@ -161,7 +152,7 @@
     $("numbers").replaceChildren(...[["Played", s.played], ["Solved", `${rate}%`], ["Streak", s.streak], ["Best streak", s.best]]
       .map(([label, value]) => el("li", {}, el("strong", { textContent: value }), el("span", { textContent: label }))));
     const most = Math.max(1, ...Object.values(s.spread));
-    $("spread").replaceChildren(...Array.from({ length: Math.max(...released.map(p => p.clues.length + 1)) }, (_, i) => {
+    $("spread").replaceChildren(...Array.from({ length: MAX }, (_, i) => {
       const n = s.spread[i + 1] || 0;
       const bar = el("span", { className: "bar", textContent: n });
       bar.style.width = `${Math.max(9, (n / most) * 100)}%`;
@@ -283,14 +274,17 @@
     blurs: puzzle.blurs,
     tags: puzzle.tags,
     hide: puzzle.hide,
+    canUnmute: canUnmute(),
   });
   let namesShown = false;
 
   function updateVideoHint() {
     $("names").hidden = !video?.canReveal;
-    $("hint").textContent = video?.canReveal
-      ? "Sound starts off because casters may say who it is."
-      : "You can also play using just the clues.";
+    $("hint").textContent = !video?.canReveal
+      ? "Use a local copy to mask names; YouTube embeds may reveal the answer."
+      : canUnmute()
+        ? "Sound is unlocked — click Unmute if you want audio."
+        : "Sound stays muted until 5 misses because casters may say who it is.";
     $("names").textContent = namesShown ? "Hide names" : "Show names";
   }
   $("video").addEventListener("maskchange", () => {
@@ -348,14 +342,12 @@
 
   /* ---------- Start ---------- */
 
-  const clueNames = puzzle.clues.map(([label]) => label.toLowerCase());
   $("edition").textContent = [
     isDaily ? "Today" : released[0].date < today && !location.hash ? "Latest puzzle" : "Archive",
     "Puzzle #" + puzzle.id, formatDate(puzzle.date),
   ].join(" · ");
-  $("intro").textContent = `${puzzle.title}. You get ${MAX} guesses, and every miss unlocks a clue.`;
+  $("intro").textContent = `${puzzle.title}. You get ${MAX} guesses.`;
   $("help-guesses").textContent = `Guess the player. You have ${MAX} guesses.`;
-  $("help-clues").textContent = `Every miss unlocks a clue, in this order: ${clueNames.join(", ")}.`;
-  $("as-of").textContent = window.PLAYERS_AS_OF ? ` · ${window.PLAYERS_AS_OF} and selected historical events` : "";
+  $("as-of").textContent = window.PLAYERS_AS_OF ? ` · ${window.PLAYERS_AS_OF}` : "";
   render();
 })();
