@@ -4,8 +4,8 @@ VCTdle is a daily VALORANT Champions Tour guessing game. Watch a muted highlight
 
 ## Run the demo
 
-1. Clone this repository and open its root directory.
-2. For masked playback, place your local copy of [the havens8 compilation](https://www.youtube.com/watch?v=RIk9HWTy_9w) beside `index.html` with the exact filename below. The original edit is about 9 minutes 39 seconds long. Different cuts will throw off the timestamps.
+1. Install [Git LFS](https://git-lfs.com/) and run `git lfs install`. Clone the repository and open its root directory. For an existing clone, run `git pull` followed by `git lfs pull`.
+2. Check that [the havens8 compilation](https://www.youtube.com/watch?v=RIk9HWTy_9w) is beside `index.html` under the filename below. The full MP4 is 299,072,614 bytes. If you see a small text pointer instead, run `git lfs pull`. Keep the original edit because the timestamps depend on it.
 
    ```text
    Most Iconic Clips in VCT History - havens8 (1080p).mp4
@@ -14,7 +14,7 @@ VCTdle is a daily VALORANT Champions Tour guessing game. Watch a muted highlight
 3. Run `python play.py` with Python 3.9+ or `py play.py` on Windows. The server opens [the game](http://127.0.0.1:8765/) and supports seeking into the full recording using HTTP byte ranges. Use `--no-browser` to start quietly and Ctrl+C to stop.
 4. Open [puzzle #2](http://127.0.0.1:8765/#2) for the Icebox demo. It plays seconds 388–401.15. You can also open `index.html` directly for a local smoke test.
 
-Video files are ignored by Git. A fresh clone still supports guessing, skipping and clues. If a local video is missing, choose **Use local copy** or opt into the YouTube embed. **The embed can show names and spoil the answer.** Only the local video goes through the masking canvas. Even with masks, unmuting may reveal the player through commentary.
+Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by default. If a local video is missing, choose **Use local copy** or opt into the YouTube embed. **The embed can show names and spoil the answer.** Only the local video goes through the masking canvas. Even with masks, unmuting may reveal the player through commentary.
 
 ## What is playable
 
