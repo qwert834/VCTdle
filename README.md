@@ -28,6 +28,7 @@ These are the only scheduled puzzles. Each becomes available at local midnight. 
 - Each wrong guess or skip costs a turn and reveals the next clue. Five clues give six turns. Only the correct player wins.
 - The board compares **team, region, nationality, event and main roles**. A check means identical known values, ≈ means some overlap, and × means no overlap. Expand a tile with multiple values to see the full list.
 - Teams, events and roles use recorded history. Region and nationality prefer the clip’s event and fall back to the latest roster entry. The player attached to a puzzle supplies the answer’s match-time details.
+- A correct guess opens the player card with the pro’s headshot, their stats from the event, and share and archive buttons. **Player card** in the result panel reopens it. Difficulty and Fun fact are placeholders.
 - Progress lives in `localStorage` under `guess-the-pro:daily:<date>:<id>`. Only games finished on their release date count toward daily stats. A missed day breaks a streak. For a fresh test, use a private browser window or clear just that puzzle’s key and reload.
 
 ## Where to make changes
@@ -57,7 +58,7 @@ Two sets of unfinished work are checked in. Neither is loaded by the game.
 2. Trim, split or merge ranges. Check the scoreboard, kill feed, nameplates, face camera, replays and POV switches. Draw or remove masks and adjust their times. Preview the sequence at normal speed and seek across each cut.
 3. Mark checked clips as reviewed and download the reviewed JSON. This exports timestamps and masks, leaving the original recording intact. **Download all drafts** saves unfinished work. The editor cannot import moving tag tracks. Edit those directly in the puzzle data.
 4. Copy a complete object in `puzzles.js` and replace its clip and mask data with the reviewed values. Give it a unique permanent `id` and an unused local `date` in `YYYY-MM-DD` format. Changing either later changes the saved-game key.
-5. Set a spoiler-free title, the exact event label, the player’s match-time details, ordered clues and a post-game summary. Include the VLR player ID if known. For a `part2.js` candidate, copy the `file`, `youtube` and `credit` fields from puzzle #2 while keeping the candidate’s own start and end.
+5. Set a spoiler-free title, the exact event label, the player’s match-time details, ordered clues and a post-game summary. Include the VLR player ID if known, and the player’s `stats` from the event’s VLR stats page. For a `part2.js` candidate, copy the `file`, `youtube` and `credit` fields from puzzle #2 while keeping the candidate’s own start and end.
 6. Test the new entry with a past date in a local working copy, then restore its intended release date before committing. Check the first and last frames, playback after seeking, and **Show names** after finishing.
 
 All times are in **seconds from the start of the original recording**. Coordinates are percentages of the full frame, measured from the top left.
@@ -69,6 +70,7 @@ All times are in **seconds from the start of the original recording**. Coordinat
 | `hide` | Array of `[from, to]` intervals that black out the whole frame |
 | `tags` | One track per moving name. Each track contains ordered `[time, left, top, width, height]` keyframes. The player interpolates between them. |
 | `clues` | Ordered pairs of `[label, value]` |
+| `stats` | Pairs of `[label, value]` for the player card. Four fit in a row. Without them the card leaves the stats out. |
 
 ## Roster and history
 
