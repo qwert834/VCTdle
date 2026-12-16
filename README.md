@@ -1,6 +1,6 @@
 # VCTdle
 
-VCTdle is a daily VALORANT Champions Tour guessing game. Watch a muted highlight, identify the pro, and compare each guess against the mystery player. The web app currently uses the title **Guess the Pro**. It runs in the browser with plain HTML, CSS and JavaScript. There is no build step, backend, account system or hosted deployment.
+VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from the agent, map and event, then from the first frame of the clip, then from the muted clip itself, and compare each guess against the mystery player. The web app currently uses the title **Guess the Pro**. It runs in the browser with plain HTML, CSS and JavaScript. There is no build step, backend, account system or hosted deployment.
 
 ## Run the demo
 
@@ -23,9 +23,9 @@ Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by
 | [#1](http://127.0.0.1:8765/#1) · Split | 2026-12-14 | Original YouTube example with optional local copy |
 | [#2](http://127.0.0.1:8765/#2) · Icebox | 2026-12-15 | Masked local compilation with a YouTube fallback |
 
-These are the only scheduled puzzles. Each becomes available at local midnight. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<id>` links only open released puzzles.
+These are the only scheduled puzzles. Each becomes available at local midnight. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<id>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is August 23, 2026. Days without a puzzle are greyed out.
 
-- Each wrong guess or skip costs a turn and reveals the next clue. Five clues give six turns. Only the correct player wins.
+- You get seven guesses. The first is made from the **intel** screen: the agent, the map, and the event with its logo, place and coordinates. A wrong guess or skip unlocks the **first frame** of the clip, and the next one unlocks the **clip**. Sound unlocks for the last guess, because casters may say who it is. The buttons under the screen go back to earlier clues. The number of guesses is `GUESSES` in `rules.js`.
 - The board compares **team, region, nationality, event and main roles**. A check means identical known values, ≈ means some overlap, and × means no overlap. Expand a tile with multiple values to see the full list.
 - Teams, events and roles use recorded history. Region and nationality prefer the clip’s event and fall back to the latest roster entry. The player attached to a puzzle supplies the answer’s match-time details.
 - A correct guess opens the player card with the pro’s headshot, their stats from the event, and share and archive buttons. **Player card** in the result panel reopens it. It also shows a [difficulty rating and a fun fact](#difficulty-and-fun-facts). A player without a fact shows **Coming soon**.
@@ -35,11 +35,13 @@ These are the only scheduled puzzles. Each becomes available at local midnight. 
 
 | Files | Responsibility |
 | --- | --- |
-| [index.html](index.html), [style.css](style.css) | Page layout, dialogs, responsive monochrome styling and feedback legend |
-| [rules.js](rules.js) | Release selection, roster merging, comparisons and streak calculations |
+| [index.html](index.html), [style.css](style.css) | Page layout, dialogs, responsive styling and feedback legend. The colors of night and light mode are at the top of `style.css`. |
+| [theme.js](theme.js), [icons/](icons) | The night and light switch in the top bar, which remembers the choice |
+| [rules.js](rules.js) | Number of guesses, what each one unlocks, release selection, roster merging, comparisons and streak calculations |
 | [game.js](game.js) | Search, turns, clues, archive, persistence, sharing and UI events |
 | [player.js](player.js), [player.css](player.css) | Clip playback, masking, seek controls and post-game name reveal |
-| [puzzles.js](puzzles.js) | Live puzzle schedule, answers, clues and source timestamps |
+| [puzzles.js](puzzles.js) | Live puzzle schedule, answers and source timestamps |
+| [intel.js](intel.js), [stills/](stills) | Agent and map art, event logos and places, and the first frame of each clip |
 | [players.js](players.js), [history.js](history.js) | Generated roster snapshot and manually verified historical appearances |
 | [difficulty.js](difficulty.js) | The difficulty model, with every weight in `MODEL` at the top |
 | [popularity.js](popularity.js), [facts.js](facts.js) | Public numbers for the difficulty model, and one fun fact per player |
@@ -48,7 +50,7 @@ These are the only scheduled puzzles. Each becomes available at local midnight. 
 | [play.py](play.py) | Optional loopback server for development |
 | [player-demo.html](player-demo.html) | Standalone YouTube embed experiment, separate from the game |
 
-The browser loads classic scripts in the order at the bottom of `index.html`. The data scripts populate `window.PLAYERS`, `window.EXTRA_HISTORY`, `window.PUZZLES`, `window.POPULARITY` and `window.FACTS`. The game calls `VCTRules`, `VCTDifficulty` and `window.createPlayer` after those scripts load.
+The browser loads classic scripts in the order at the bottom of `index.html`. The data scripts populate `window.PLAYERS`, `window.EXTRA_HISTORY`, `window.PUZZLES`, `window.INTEL`, `window.POPULARITY` and `window.FACTS`. The game calls `VCTRules`, `VCTDifficulty` and `window.createPlayer` after those scripts load.
 
 ## Prepare the next daily puzzle
 
@@ -62,7 +64,8 @@ Two sets of unfinished work are checked in. Neither is loaded by the game.
 3. Mark checked clips as reviewed and download the reviewed JSON. This exports timestamps and masks, leaving the original recording intact. **Download all drafts** saves unfinished work. The editor cannot import moving tag tracks. Edit those directly in the puzzle data.
 4. Copy a complete object in `puzzles.js` and replace its clip and mask data with the reviewed values. Give it a unique permanent `id` and an unused local `date` in `YYYY-MM-DD` format. Changing either later changes the saved-game key.
 5. Set a spoiler-free title, the exact event label, the player’s match-time details, ordered clues and a post-game summary. Include the VLR player ID if known, and the player’s `stats` from the event’s VLR stats page. Then add the difficulty and fun fact as described [below](#difficulty-and-fun-facts). For a `part2.js` candidate, copy the `file`, `youtube` and `credit` fields from puzzle #2 while keeping the candidate’s own start and end.
-6. Test the new entry with a past date in a local working copy, then restore its intended release date before committing. Check the first and last frames, playback after seeking, and **Show names** after finishing.
+6. Set the `agent` and `map`, spelled as in `intel.js`. If the event isn’t in `intel.js` yet, add its logo, place and coordinates under the exact event label. Save the clip’s first frame as a 16:9 picture in `stills/`, with every name, team tag and face camera covered, and set `still` to its path. The masks in `blurs` don’t apply to the picture. A puzzle without these skips that round.
+7. Test the new entry with a past date in a local working copy, then restore its intended release date before committing. Check the first and last frames, playback after seeking, and **Show names** after finishing.
 
 All times are in **seconds from the start of the original recording**. Coordinates are percentages of the full frame, measured from the top left.
 
@@ -73,6 +76,8 @@ All times are in **seconds from the start of the original recording**. Coordinat
 | `hide` | Array of `[from, to]` intervals that black out the whole frame |
 | `tags` | One track per moving name. Each track contains ordered `[time, left, top, width, height]` keyframes. The player interpolates between them. |
 | `clues` | Ordered pairs of `[label, value]` |
+| `agent`, `map` | Names from `intel.js`, for the intel screen |
+| `still` | Path of the first frame, with the names already covered |
 | `stats` | Pairs of `[label, value]` for the player card. Four fit in a row. Without them the card leaves the stats out. |
 
 ## Roster and history
@@ -91,12 +96,12 @@ The importer uses Python’s standard library and `curl` for live pages. It merg
 
 Both work for any player with a VLR.gg profile. The number in the profile’s address is the player’s ID.
 
-**Difficulty** runs from 1 (very easy) to 5 (very hard). A famous clip of a famous player is easy. The model combines two scores:
+**Difficulty** uses VALORANT’s nine ranks, from **Iron** (easiest) to **Radiant** (hardest). The card shows all nine icons in a line, with the puzzle’s rank big. A famous clip of a famous player is easy. The model combines two scores:
 
 - The clip: views, likes, comments, reposts, shares and saves on YouTube, Twitch, X and TikTok.
 - The player: followers on those four and Instagram.
 
-A clip with no numbers from any post counts as **Very hard** until you add one. Puzzle #2 is like this now. A clip with numbers also needs the player’s followers on Twitch, X or Instagram, or it says **Not rated yet**. List the biggest posts of the clip, such as the official ones. A small repost on its own makes the clip look unknown. In `popularity.js`, `null` means unknown and is estimated from the other numbers. `0` means zero. The weights are in `MODEL` in `difficulty.js`.
+A clip with no numbers from any post counts as **Radiant** until you add one. Puzzle #2 is like this now. A clip with numbers also needs the player’s followers on Twitch, X or Instagram, or it says **Not rated yet**. List the biggest posts of the clip, such as the official ones. A small repost on its own makes the clip look unknown. In `popularity.js`, `null` means unknown and is estimated from the other numbers. `0` means zero. The weights are in `MODEL` in `difficulty.js`.
 
 ```sh
 python update_popularity.py --discover 21328
@@ -122,7 +127,7 @@ python -B -m unittest discover -s tests
 node --test tests/difficulty.test.js tests/prepare.test.js tests/rules.test.js
 ```
 
-The suites cover roster parsing, the game rules, the difficulty model, the popularity and fun fact scripts, and preparation helpers. For a gameplay smoke test, open #2 in a fresh browser session, guess **paTiTek**, and check for five tiles including a partial Event match. Skip once, reload and verify four guesses remain. Finish the puzzle, check the share grid and open the archive. Playing an older day should leave daily stats unchanged.
+The suites cover roster parsing, the game rules, the difficulty model, the popularity and fun fact scripts, and preparation helpers. For a gameplay smoke test, open #2 in a fresh browser session, guess **paTiTek**, and check for five tiles including a partial Event match. The first frame should appear. Skip once, check that the clip appears, reload and verify five guesses remain. Finish the puzzle, check the share grid and open the archive. Playing an older day should leave daily stats unchanged.
 
 ## Suggested next work
 
@@ -130,4 +135,4 @@ The suites cover roster parsing, the game rules, the difficulty model, the popul
 2. Expand historical event coverage and add automated tests for comparisons, archive access, midnight rollover and streaks.
 3. Before publishing, choose hosting for approved video files that supports byte ranges. The current static client exposes answers and future puzzle data in source. If spoiler resistance matters, serve only released puzzles and validate guesses on a server.
 
-Fan project. Unaffiliated with Riot Games. Player data comes from [VLR.gg](https://www.vlr.gg/). Clip credits are stored with each puzzle.
+Fan project. Unaffiliated with Riot Games. Player data comes from [VLR.gg](https://www.vlr.gg/). The two ability icons in `icons/`, the rank icons, agent art, map art and event logos belong to Riot Games. The event logos load from VLR.gg and the rest from [valorant-api.com](https://valorant-api.com/). Clip credits are stored with each puzzle.

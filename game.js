@@ -38,7 +38,7 @@
     return;
   }
   const isDaily = puzzle.date === today;
-  const MAX = 6;
+  const MAX = rules.GUESSES;
   const { players, solution } = rules.roster(window.PLAYERS, puzzle.player);
   const isAnswer = guess => guess?.key === solution.key;
   const answer = puzzle.player;
@@ -60,14 +60,19 @@
   let game = openGame();
   const won = () => game.guesses.some(isAnswer);
   const misses = () => game.guesses.filter(g => !isAnswer(g)).length;
-  const canUnmute = () => won() || misses() >= 5;
-  const over = () => won() || game.guesses.length >= MAX;
+  // A finished game stays finished, even if it was played when there were fewer guesses.
+  const over = () => Boolean(game.finished) || won() || game.guesses.length >= MAX;
+  const canUnmute = () => rules.hasSound(misses(), over());
 
   function renderArchive() {
-    const rows = released.map(p => {
+    const rows = rules.calendar(released, today, window.FIRST_DAY).map(({ date: day, puzzle: p }) => {
+      const date = day === today ? "Today" : formatDate(day);
+      if (!p) {
+        return el("li", {}, el("div", {},
+          el("span", { textContent: date }), el("small", { textContent: "No puzzle" })));
+      }
       const saved = p === puzzle ? game : readGame(p);
       const status = saved.finished || (saved.guesses.length ? "In progress" : "Unplayed");
-      const date = p.date === today ? "Today" : formatDate(p.date);
       const link = el("a", { href: "#" + p.id },
         el("span", { textContent: `#${p.id} · ${date}` }),
         el("small", { textContent: status }));
@@ -94,6 +99,7 @@
       say("Your progress was updated in another tab.");
       return;
     }
+    const before = unlocked().length;
     game.guesses.push(guess);
     const done = over();
     if (done) {
@@ -107,7 +113,9 @@
       $("answer").focus();
       if (won()) openReward();
     } else {
-      say(guess ? `Not ${guess.name}.` : "Skipped.");
+      const news = canUnmute() ? "Sound is unlocked for your last guess."
+        : unlocked().length > before ? `Here’s ${CLUES[unlocked().at(-1)].what}.` : "";
+      say(`${guess ? `Not ${guess.name}.` : "Skipped."} ${news}`.trim());
     }
   }
 
@@ -143,8 +151,14 @@
     $("left").textContent = `${left} ${left === 1 ? "guess" : "guesses"} left`;
     $("form").hidden = done;
     $("result").hidden = !done;
-    video?.setCanUnmute?.(canUnmute());
-    updateVideoHint();
+    video?.setCanUnmute(canUnmute());
+    // Something new goes on screen right away. Otherwise the clue being looked at stays.
+    if (unlocked().length !== opened) {
+      opened = unlocked().length;
+      showClue(unlocked().at(-1));
+    } else {
+      renderClues();
+    }
     if (done) renderResult();
   }
 
@@ -161,11 +175,25 @@
     $("card").hidden = !won();
   }
 
-  function showDifficulty({ level, label } = {}) {
+  // Every rank's icon in a line, with this puzzle's big. If that one doesn't load, its name shows instead.
+  // The site numbers the icons by division, from 3 for Iron 1 to 27 for Radiant. These are the third
+  // divisions, which have the clearest outline.
+  const RANK_ICONS = "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04";
+  function showDifficulty({ level } = {}) {
     if (!level) return;
-    $("reward-level").textContent = label;
-    $("reward-meter").dataset.level = level;
-    [...$("reward-meter").children].forEach((bar, i) => bar.classList.toggle("on", i < level));
+    $("reward-level").textContent = "";
+    $("reward-ranks").replaceChildren(...window.VCTDifficulty.MODEL.levels.map(({ label }, i) => {
+      const on = i + 1 === level;
+      const icon = el("img", {
+        alt: on ? label : "", title: label, className: on ? "on" : "",
+        src: `${RANK_ICONS}/${Math.min(3 * i + 5, 27)}/largeicon.png`,
+      });
+      icon.addEventListener("error", () => {
+        icon.remove();
+        if (on) $("reward-level").textContent = label;
+      });
+      return icon;
+    }));
   }
 
   // Facts can be written by hand, so any part may be missing. A source without a web address is shown as text.
@@ -325,37 +353,94 @@
     takeTurn(null);
   });
 
-  /* ---------- The clip ---------- */
+  /* ---------- The clues: intel, first frame, clip ---------- */
 
-  // A local video can use the authored censors. YouTube playback is opt-in.
-  const video = window.createPlayer?.($("video"), {
-    clip: puzzle.clip,
-    blurs: puzzle.blurs,
-    tags: puzzle.tags,
-    hide: puzzle.hide,
-    canUnmute: canUnmute(),
-  });
+  const CLUES = {
+    intel: { label: "Intel" },
+    frame: { label: "First frame", what: "the first frame" },
+    video: { label: "Clip", what: "the clip" },
+  };
+  // A puzzle without intel or a still starts with the next clue it has.
+  const available = [(puzzle.agent || puzzle.map) && "intel", puzzle.still && "frame", "video"].filter(Boolean);
+  const unlocked = () => rules.clues(available, misses(), over());
+  let opened = 0; // how many are unlocked on the page
+  let clue; // the one on screen
+  let video; // made once the clip is unlocked, so that it can't load before then
   let namesShown = false;
 
-  function updateVideoHint() {
-    $("names").hidden = !video?.canReveal;
-    $("hint").textContent = !video?.canReveal
-      ? "Use a local copy to mask names; YouTube embeds may reveal the answer."
-      : canUnmute()
-        ? "Sound is unlocked — click Unmute if you want audio."
-        : "Sound stays muted until 5 misses because casters may say who it is.";
-    $("names").textContent = namesShown ? "Hide names" : "Show names";
+  function drawIntel() {
+    const { agents = {}, maps = {}, events = {} } = window.INTEL || {};
+    const { agent, map, event } = puzzle;
+    const { logo, darkLogo, place, coordinates } = events[event] || {};
+    const art = (kind, id, file) => `https://media.valorant-api.com/${kind}/${id}/${file}.png`;
+    const line = (className, textContent) => textContent ? [el("p", { className, textContent })] : [];
+    // Anything that has no picture, or whose picture doesn't load, is written out or left out.
+    const picture = (className, src, alt, instead = []) => {
+      if (!src) return instead;
+      const img = el("img", { className, src, alt });
+      img.addEventListener("error", () => img.replaceWith(...instead));
+      return [img];
+    };
+    $("intel").replaceChildren(
+      ...picture("intel-map", maps[map] && art("maps", maps[map], "splash"), ""),
+      ...picture("intel-agent", agents[agent] && art("agents", agents[agent], "fullportrait"), agent, line("intel-agent intel-name", agent)),
+      el("div", { className: "intel-text" },
+        ...line("intel-name", map),
+        ...picture(darkLogo ? "intel-logo dark" : "intel-logo", logo, ""),
+        ...line("intel-event", event), ...line("", place), ...line("intel-coordinates", coordinates)));
   }
+
+  function showClue(name) {
+    if (name !== "video") video?.pause();
+    clue = name;
+    for (const id of Object.keys(CLUES)) $(id).hidden = id !== name;
+    // A local video can use the authored censors. YouTube playback is opt-in.
+    if (name === "video" && !video) {
+      video = window.createPlayer($("video"), {
+        clip: puzzle.clip, blurs: puzzle.blurs, tags: puzzle.tags, hide: puzzle.hide, canUnmute: canUnmute(),
+      });
+    }
+    renderClues();
+  }
+
+  function renderClues() {
+    for (const button of $("clues").children) {
+      button.disabled = !unlocked().includes(button.dataset.clue);
+      button.setAttribute("aria-pressed", String(button.dataset.clue === clue));
+    }
+    const next = available[unlocked().length];
+    $("names").hidden = !video?.canReveal;
+    $("names").textContent = namesShown ? "Hide names" : "Show names";
+    $("hint").textContent = clue !== "video"
+      ? next ? `A wrong guess or a skip unlocks ${CLUES[next].what}.` : ""
+      : !video?.canReveal
+        ? "Use a local copy to mask names; YouTube embeds may reveal the answer."
+        : canUnmute()
+          ? "Sound is unlocked — click Unmute if you want audio."
+          : "Sound stays muted until your last guess because casters may say who it is.";
+  }
+
+  if (available.includes("intel")) drawIntel();
+  if (puzzle.still) {
+    $("frame").append(el("img", { src: puzzle.still, alt: "The first frame of the clip, with the names covered" }));
+  }
+  $("clues").hidden = available.length < 2;
+  $("clues").append(...available.map(name => {
+    const button = el("button", { type: "button", textContent: CLUES[name].label });
+    button.dataset.clue = name;
+    button.addEventListener("click", () => showClue(name));
+    return button;
+  }));
   $("video").addEventListener("maskchange", () => {
     namesShown = false;
-    updateVideoHint();
+    renderClues();
   });
   $("names").addEventListener("click", () => {
+    showClue("video");
     namesShown = !namesShown;
     video.showNames(namesShown);
-    updateVideoHint();
+    renderClues();
   });
-  updateVideoHint();
 
   /* ---------- After the game ---------- */
 

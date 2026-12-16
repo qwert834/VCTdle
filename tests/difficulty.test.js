@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../difficulty.js");
 const { MODEL, rate } = globalThis.VCTDifficulty;
+const hardest = MODEL.levels.length;
 
 // Inputs are built from the model, so these tests still hold after its numbers are updated.
 const sites = Object.keys(MODEL.clip.platforms);
@@ -39,8 +40,10 @@ test("the model's numbers make sense together", () => {
   assert.equal(MODEL.blend.clip + MODEL.blend.player, 1);
   const cuts = MODEL.levels.map(level => level.from);
   assert.deepEqual(cuts, [...cuts].sort((a, b) => b - a));
-  assert.equal(cuts.length, 5);
   assert.equal(cuts.at(-1), 0);
+  // The card finds each rank's icon by its place in this list.
+  assert.deepEqual(MODEL.levels.map(level => level.label),
+    ["Iron", "Bronze", "Silver", "Gold", "Platinum", "Diamond", "Ascendant", "Immortal", "Radiant"]);
   for (const part of [MODEL.clip, MODEL.player]) {
     assert.ok(part.low > 0 && part.high > part.low);
     assert.ok(part.fill >= 0 && part.fill < 1);
@@ -54,22 +57,22 @@ test("the model's numbers make sense together", () => {
   }
 });
 
-test("a famous clip of a famous player is level 1, and the opposite is level 5", () => {
+test("a famous clip of a famous player is Iron, and the opposite is Radiant", () => {
   const easy = rate({ posts: famousClip, followers: famousPlayer });
-  assert.deepEqual(easy, { level: 1, label: "Very easy", fame: 100, parts: { clip: 100, player: 100 }, coverage: 1 });
+  assert.deepEqual(easy, { level: 1, label: "Iron", fame: 100, parts: { clip: 100, player: 100 }, coverage: 1 });
   const hard = rate({ posts: obscureClip, followers: obscurePlayer });
-  assert.deepEqual(hard, { level: 5, label: "Very hard", fame: 0, parts: { clip: 0, player: 0 }, coverage: 1 });
+  assert.deepEqual(hard, { level: hardest, label: "Radiant", fame: 0, parts: { clip: 0, player: 0 }, coverage: 1 });
 });
 
 test("the score is halfway at the middle of the scale", () => {
   const { level, parts } = rate(ordinary);
-  assert.equal(level, 3);
+  assert.equal(level, (hardest + 1) / 2);
   assert.ok(Math.abs(parts.clip - 50) < 0.5 && Math.abs(parts.player - 50) < 0.5);
 });
 
 test("a famous clip or a famous player is enough to make a puzzle easier", () => {
-  assert.ok(rate({ posts: famousClip, followers: obscurePlayer }).level < 5);
-  assert.ok(rate({ posts: obscureClip, followers: famousPlayer }).level < 5);
+  assert.ok(rate({ posts: famousClip, followers: obscurePlayer }).level < hardest);
+  assert.ok(rate({ posts: obscureClip, followers: famousPlayer }).level < hardest);
   assert.ok(fame({ posts: famousClip }) > fame(ordinary));
   assert.ok(fame({ followers: famousPlayer }) > fame(ordinary));
   const clipOnly = fame({ posts: famousClip, followers: obscurePlayer });
@@ -97,11 +100,11 @@ test("signals that disagree are averaged on a log scale, by their weights", () =
 
 test("every level can be reached", () => {
   const levels = new Set();
-  for (let step = 0; step <= 1; step += 0.05) {
+  for (let step = 0; step <= 1; step += 0.02) {
     const at = ({ low, high }) => low * (high / low) ** step;
     levels.add(rate({ posts: posts(at(MODEL.clip)), followers: followers(at(MODEL.player)) }).level);
   }
-  assert.deepEqual([...levels], [5, 4, 3, 2, 1]);
+  assert.deepEqual([...levels], MODEL.levels.map((_, i) => hardest - i));
 });
 
 test("more of any signal never makes a puzzle harder", () => {
@@ -202,7 +205,7 @@ test("coverage grows as numbers are filled in", () => {
 });
 
 test("a clip we found no post of gets the hardest level", () => {
-  const empty = { level: 5, label: "Very hard", fame: null, parts: { clip: null, player: null }, coverage: 0 };
+  const empty = { level: hardest, label: "Radiant", fame: null, parts: { clip: null, player: null }, coverage: 0 };
   assert.deepEqual(rate({ posts: [], followers: {} }), empty);
   // A link without any numbers is no better, and neither is a famous player.
   for (const posts of [[], [{ platform: "youtube", url: "a", views: null }]]) {
@@ -210,7 +213,7 @@ test("a clip we found no post of gets the hardest level", () => {
       { ...empty, parts: { clip: null, player: 100 }, coverage: MODEL.blend.player });
   }
   // One number from a post is enough for a real rating.
-  assert.ok(rate({ posts: [{ platform: "youtube", views: MODEL.clip.high }], followers: famousPlayer }).level < 5);
+  assert.ok(rate({ posts: [{ platform: "youtube", views: MODEL.clip.high }], followers: famousPlayer }).level < hardest);
 });
 
 test("a player we know too little about isn't rated", () => {

@@ -12,6 +12,7 @@
   <link rel="preload" href="fonts/Anton-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/DINish-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="player.css">
 </head>
@@ -19,6 +20,9 @@
   <header class="top">
     <a class="site-name" href="index.html">VCTdle</a>
     <nav aria-label="Game">
+      <button type="button" class="pill" id="theme" role="switch" aria-checked="true" aria-label="Night mode" title="Light or night mode">
+        <span class="switch"><img src="icons/light.png" alt=""><img src="icons/night.png" alt=""></span>
+      </button>
       <button type="button" class="pill" data-opens="archive">Archive</button>
       <button type="button" class="pill" data-opens="help">How to play</button>
       <button type="button" class="pill" data-opens="stats">Stats</button>
@@ -27,7 +31,10 @@
 
   <main class="game">
     <section class="screen" aria-label="The play">
-      <div id="video"></div>
+      <div id="intel" class="stage" hidden></div>
+      <div id="frame" class="stage" hidden></div>
+      <div id="video" class="stage" hidden></div>
+      <div id="clues" role="group" aria-label="Clues"></div>
     </section>
 
     <section class="side" aria-labelledby="side-title">
@@ -90,7 +97,7 @@
     </section>
 
     <footer>
-      <p>Fan project, not affiliated with or endorsed by Riot Games.</p>
+      <p>Fan project, not affiliated with or endorsed by Riot Games. VALORANT art and icons belong to Riot Games.</p>
       <p>Player details from <a href="https://www.vlr.gg" target="_blank" rel="noopener">VLR.gg</a><span id="as-of"></span>.</p>
     </footer>
   </main>
@@ -98,8 +105,9 @@
   <dialog id="help" aria-labelledby="help-title">
     <h2 id="help-title">How to play</h2>
     <ol>
-      <li>Watch the play. Commentary and unmasked clips may give away the answer.</li>
       <li id="help-guesses"></li>
+      <li>You start with the agent, the map and the event. A wrong guess or a skip unlocks the first frame of the clip, and another one unlocks the clip.</li>
+      <li>Sound unlocks for your last guess. Commentary and unmasked clips may give away the answer.</li>
       <li>Compare your guess with the answer. Team lists every Tier 1 team a player has been on, and Region every region they have played in.</li>
       <li>Green <b class="mark hit">✓</b> means the same, gold <b class="mark partial">≈</b> means some overlap, and red <b class="mark miss">×</b> means none.</li>
       <li>Only today’s puzzle counts toward your streak. Use the archive to play earlier days.</li>
@@ -145,7 +153,7 @@
         <h3>Difficulty</h3>
         <p id="reward-level">Not rated yet</p>
       </div>
-      <div class="meter" id="reward-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="reward-ranks"></div>
     </section>
     <section class="slot" id="reward-fact">
       <div class="heading">
@@ -164,6 +172,7 @@
 
   <script src="players.js"></script>
   <script src="puzzles.js"></script>
+  <script src="intel.js"></script>
   <script src="popularity.js"></script>
   <script src="facts.js"></script>
   <script src="rules.js"></script>
