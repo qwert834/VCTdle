@@ -52,7 +52,7 @@
           </div>
           <div class="actions">
             <button type="submit" class="pill filled">Guess</button>
-            <button type="button" class="pill" id="skip">Skip for a clue</button>
+            <button type="button" class="pill" id="skip">Skip</button>
           </div>
         </form>
 
@@ -70,9 +70,6 @@
       </div>
 
       <p id="note" role="status"></p>
-
-      <h2>Clues</h2>
-      <ol id="clues"></ol>
     </section>
 
     <section class="board" aria-labelledby="board-title">
@@ -95,11 +92,10 @@
   <dialog id="help" aria-labelledby="help-title">
     <h2 id="help-title">How to play</h2>
     <ol>
-      <li>Watch the play or start with the clues. Commentary and unmasked clips may give away the answer.</li>
+      <li>Watch the play. Commentary and unmasked clips may give away the answer.</li>
       <li id="help-guesses"></li>
-      <li id="help-clues"></li>
-      <li>Compare team, region, nationality, event and main roles. ✓ means the same values, ≈ means some overlap, and × means no overlap.</li>
-      <li>Teams, events and roles include the player’s recorded history. Region and nationality use the clip’s event when available, otherwise the player’s latest entry.</li>
+      <li>Compare team, region, nationality and main roles. ✓ means the same values, ≈ means some overlap, and × means no overlap.</li>
+      <li>Teams and roles include the player’s recorded history. Region and nationality use the player’s match-time or latest entry.</li>
       <li>Only today’s puzzle counts toward your streak. Use the archive to play earlier days.</li>
     </ol>
     <form method="dialog"><button class="pill filled">Got it</button></form>

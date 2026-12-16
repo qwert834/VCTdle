@@ -16,20 +16,22 @@
     return a.slice(1).map((value, j) => value + (b[j + 1] - value) * fraction);
   }
 
-  function localPlayer(host, src, { clip, blurs = [], tags = [], hide = [] }, fail) {
+  function localPlayer(host, src, { clip, blurs = [], tags = [], hide = [], canUnmute = false }, fail) {
     // Only the composited frame is visible. The original cannot flash through on a seek.
     const video = make("video", { muted: true, playsInline: true, preload: "auto" });
     const frame = make("canvas", { className: "clip-frame" });
     frame.setAttribute("aria-label", "Tournament clip");
     const ctx = frame.getContext("2d", { alpha: false });
     const start = clip.start ?? 0;
-    let end, finished = false, revealed = false, animation;
+    let end, finished = false, revealed = false, unmuteAllowed = Boolean(canUnmute), animation;
 
     const play = button("Play", toggle);
     const sound = button("Unmute", () => {
+      if (!unmuteAllowed) return;
       video.muted = !video.muted;
       sound.textContent = video.muted ? "Unmute" : "Mute";
     });
+    sound.hidden = !unmuteAllowed;
     const seek = make("input", { type: "range", min: 0, step: 0.01, value: 0 });
     seek.setAttribute("aria-label", "Clip position");
     const time = make("span", { textContent: "Loading…" });
@@ -123,6 +125,10 @@
       else cancelAnimationFrame(animation);
       if (!finished) play.textContent = "Play";
     };
+    video.onvolumechange = () => {
+      if (!unmuteAllowed && !video.muted) video.muted = true;
+      sound.textContent = video.muted ? "Unmute" : "Mute";
+    };
     video.onended = finish;
     video.onerror = () => fail("Couldn’t play this file. Choose a local copy of the original video.");
     video.src = src;
@@ -133,6 +139,14 @@
         revealed = on;
         ctx.clearRect(0, 0, frame.width, frame.height);
         draw(video.currentTime);
+      },
+      setCanUnmute(allowed) {
+        unmuteAllowed = Boolean(allowed);
+        sound.hidden = !unmuteAllowed;
+        if (!unmuteAllowed) {
+          video.muted = true;
+          sound.textContent = "Unmute";
+        }
       },
       reset() {
         video.pause();
@@ -184,13 +198,14 @@
 
   window.createPlayer = (host, options) => {
     const { clip } = options;
-    let current, objectURL, revealed = false;
+    let current, objectURL, revealed = false, unmuteAllowed = Boolean(options.canUnmute);
 
     function select(player) {
       current?.dispose();
       if (objectURL) URL.revokeObjectURL(objectURL);
       current = player();
       current?.showNames?.(revealed);
+      current?.setCanUnmute?.(unmuteAllowed);
       host.dispatchEvent(new Event("maskchange"));
     }
 
@@ -205,7 +220,7 @@
           if (!file) return;
           select(() => {
             objectURL = URL.createObjectURL(file);
-            return localPlayer(host, objectURL, options, sources);
+            return localPlayer(host, objectURL, { ...options, canUnmute: unmuteAllowed }, sources);
           });
         };
         const local = button("Use local copy", () => picker.click());
@@ -218,13 +233,17 @@
       });
     }
 
-    if (clip.file) select(() => localPlayer(host, clip.file, options, sources));
+    if (clip.file) select(() => localPlayer(host, clip.file, { ...options, canUnmute: unmuteAllowed }, sources));
     else sources();
     return {
       get canReveal() { return Boolean(current?.canReveal); },
       showNames(on) {
         revealed = on;
         current?.showNames?.(on);
+      },
+      setCanUnmute(allowed) {
+        unmuteAllowed = Boolean(allowed);
+        current?.setCanUnmute?.(unmuteAllowed);
       },
       reset() {
         if (current?.reset) current.reset();

@@ -185,15 +185,8 @@ main {
 #summary { text-wrap: pretty; }
 #credit a { color: inherit; }
 
-/* Always keeps a line free, so a one-line message doesn't push the clues down */
-#note { min-height: 1.43em; margin: 8px 0 12px; white-space: pre-line; }
-
-/* Clues */
-#clues { padding: 0; list-style: none; }
-.clue { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 40px; padding: 4px 0; }
-.clue-label { color: var(--muted); }
-.clue-value { font-weight: 500; }
-.locked .clue-value { color: var(--muted); font-weight: 400; }
+/* Always keeps a line free, so a one-line message doesn't push the layout down */
+#note { min-height: 1.43em; margin: 8px 0 0; white-space: pre-line; }
 
 /* Guesses */
 #empty { margin-top: 8px; color: var(--muted); }
@@ -215,14 +208,11 @@ main {
 .tile summary { cursor: pointer; }
 .tile summary:focus-visible { outline-color: currentColor; }
 .tile-value > div { margin-top: 4px; }
-@container (max-width: 599px) {
-  .tile:nth-child(5) { grid-column: 1 / -1; grid-row: 4; }
-}
 @container (min-width: 600px) {
-  .guess { grid-template-columns: 1fr 0.9fr 1.1fr 1.4fr 1fr; }
+  .guess { grid-template-columns: 1.2fr 0.9fr 1.1fr 1fr; }
 }
 @container (min-width: 800px) {
-  .guess { grid-template-columns: 0.9fr 1fr 0.9fr 1.1fr 1.4fr 1fr; }
+  .guess { grid-template-columns: 0.9fr 1.2fr 0.9fr 1.1fr 1fr; }
   .guess:not(.skipped) .who { grid-column: auto; align-self: center; }
   .who { font-size: 1rem; }
 }
@@ -249,8 +239,6 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 24px; }
   .new .tile:nth-child(3) { animation-delay: 0.1s; }
   .new .tile:nth-child(4) { animation-delay: 0.2s; }
   .new .tile:nth-child(5) { animation-delay: 0.3s; }
-  .new .tile:nth-child(6) { animation-delay: 0.4s; }
-  .fresh .clue-value { animation: appear 0.6s ease-out both; }
 }
 @keyframes appear { from { opacity: 0; } }
 
