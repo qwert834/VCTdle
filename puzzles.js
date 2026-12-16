@@ -19,7 +19,7 @@ window.PUZZLES = [
     date: "2026-12-15",
     title: "Overtime on Icebox",
     event: "VCT 2024 Masters Shanghai",
-    player: { name: "Wo0t", team: "Team Heretics", region: "EMEA", country: "Turkey", role: "Duelist" },
+    player: { id: "21328", name: "Wo0t", team: "Team Heretics", region: "EMEA", country: "Turkey", role: "Duelist" },
     clip: {
       file: "Most Iconic Clips in VCT History - havens8 (1080p).mp4",
       youtube: "RIk9HWTy_9w", credit: "havens8", start: 388, end: 401.15,
