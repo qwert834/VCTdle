@@ -13,14 +13,19 @@ globalThis.VCTDifficulty = (() => {
     // lean above 1 makes the more famous of the two count extra, because either can be enough. 1 is a plain average.
     blend: { clip: 0.6, player: 0.4, lean: 1.5 },
 
-    // Lowest fame for each level, easiest first. The middle bands are narrower because
+    // Lowest fame for each level, easiest first, named after VALORANT's ranks. game.js picks
+    // the icon by place in this list, so keep all nine in order. The middle bands are narrower because
     // combining two scores pulls most puzzles towards 50.
     levels: [
-      { label: "Very easy", from: 72 },
-      { label: "Easy", from: 57 },
-      { label: "Medium", from: 43 },
-      { label: "Hard", from: 28 },
-      { label: "Very hard", from: 0 },
+      { label: "Iron", from: 80 },
+      { label: "Bronze", from: 71 },
+      { label: "Silver", from: 62 },
+      { label: "Gold", from: 54 },
+      { label: "Platinum", from: 46 },
+      { label: "Diamond", from: 38 },
+      { label: "Ascendant", from: 29 },
+      { label: "Immortal", from: 20 },
+      { label: "Radiant", from: 0 },
     ],
 
     // How far to trust each signal as a measure of audience. Views count it directly, likes follow
@@ -168,7 +173,7 @@ globalThis.VCTDifficulty = (() => {
     return { score: enough ? score(audience(found, MODEL.player, true), MODEL.player) : null, coverage };
   }
 
-  // Level 1 is the easiest and 5 the hardest. A clip we found no post of gets the hardest level for now,
+  // Level 1 (Iron) is the easiest and 9 (Radiant) the hardest. A clip we found no post of gets the hardest level for now,
   // with no fame because nothing was measured. The level is null if only the player's numbers are missing.
   function rate(puzzle) {
     const { posts, followers } = puzzle || {};

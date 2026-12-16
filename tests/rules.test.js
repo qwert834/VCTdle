@@ -2,6 +2,8 @@
 // Run with node --test tests/rules.test.js
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 require("../rules.js");
 const rules = globalThis.VCTRules;
 
@@ -35,6 +37,46 @@ test("an answer missing from the list can still be guessed", () => {
   const { players: all, solution } = rules.roster(players, { name: "New", team: "Sentinels", region: "Americas", country: "Canada", role: "Duelist" });
   assert.equal(all.length, 5);
   assert.deepEqual(solution.values.team, ["Sentinels"]);
+});
+
+test("each miss unlocks the next clue, and sound comes with the last guess", () => {
+  const all = ["intel", "frame", "video"];
+  const shown = misses => rules.clues(all, misses, false).join(" ");
+  assert.deepEqual([0, 1, 2, 3, 6].map(shown), ["intel", "intel frame", "intel frame video", "intel frame video", "intel frame video"]);
+  assert.equal(rules.GUESSES, 7);
+  assert.deepEqual([0, 5, 6].map(misses => rules.hasSound(misses, false)), [false, false, true]);
+  // A finished game has everything.
+  assert.deepEqual(rules.clues(all, 0, true), all);
+  assert.equal(rules.hasSound(0, true), true);
+  // A puzzle with only a clip starts with it.
+  assert.deepEqual(rules.clues(["video"], 0, false), ["video"]);
+});
+
+test("every puzzle's agent, map, event and still can be shown", () => {
+  globalThis.window = {};
+  require("../puzzles.js");
+  require("../intel.js");
+  const { PUZZLES, INTEL } = globalThis.window;
+  delete globalThis.window;
+  for (const puzzle of PUZZLES) {
+    if (puzzle.agent) assert.ok(INTEL.agents[puzzle.agent], `${puzzle.id}: ${puzzle.agent}`);
+    if (puzzle.map) assert.ok(INTEL.maps[puzzle.map], `${puzzle.id}: ${puzzle.map}`);
+    if (puzzle.agent || puzzle.map) assert.ok(INTEL.events[puzzle.event], `${puzzle.id}: ${puzzle.event}`);
+    if (puzzle.still) assert.ok(fs.existsSync(path.join(__dirname, "..", puzzle.still)), `${puzzle.id}: ${puzzle.still}`);
+  }
+});
+
+test("the archive has every day back to the first, newest first", () => {
+  const released = [{ id: 2, date: "2026-12-15" }, { id: 1, date: "2026-12-14" }];
+  const days = rules.calendar(released, "2026-12-16", "2026-08-23");
+  assert.equal(days.length, 116);
+  assert.equal(days[0].date, "2026-12-16");
+  assert.equal(days.at(-1).date, "2026-08-23");
+  assert.equal(new Set(days.map(day => day.date)).size, 116);
+  assert.deepEqual(days.filter(day => day.puzzle).map(day => [day.date, day.puzzle.id]), [["2026-12-15", 2], ["2026-12-14", 1]]);
+  // A puzzle from before the first day still shows, and so does one when there is no first day.
+  assert.equal(rules.calendar([{ date: "2026-08-01" }], "2026-12-16", "2026-08-23").at(-1).date, "2026-08-01");
+  assert.equal(rules.calendar(released, "2026-12-16").length, 3);
 });
 
 test("search ignores accents and finds earlier names", () => {

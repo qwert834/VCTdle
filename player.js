@@ -155,6 +155,7 @@
           sound.textContent = "Unmute";
         }
       },
+      pause() { video.pause(); },
       reset() {
         video.pause();
         video.muted = true;
@@ -200,7 +201,10 @@
         onerror: () => { if (slot.isConnected) fail(message); },
       }));
     }
-    return { dispose() { clearTimeout(timeout); player?.destroy(); } };
+    return {
+      pause() { player?.pauseVideo?.(); },
+      dispose() { clearTimeout(timeout); player?.destroy(); },
+    };
   }
 
   window.createPlayer = (host, options) => {
@@ -252,6 +256,7 @@
         unmuteAllowed = Boolean(allowed);
         current?.setCanUnmute?.(unmuteAllowed);
       },
+      pause() { current?.pause?.(); },
       reset() {
         if (current?.reset) current.reset();
         else sources();

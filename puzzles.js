@@ -4,6 +4,9 @@
 // date     Unique release date (YYYY-MM-DD), at local midnight. Use a permanent, unique id.
 // event    Same label as the corresponding entry in roster_events.json.
 // player   The answer, with the team they were on when they made the play.
+// agent    The agent they played and the map, spelled as in intel.js. Both show in the first round,
+// map      with the event's logo and place, which are in intel.js too.
+// still    The first frame of the clip, shown in the second round. Cover the names in the picture itself.
 // clip     { youtube: "VIDEO_ID" } or { file: "clips/name.mp4" }, plus start and end.
 // hide     Stretches to black out: [from, to], for when the view is another player's.
 // blurs    Names that stay in one place: [left, top, width, height] in percent of the frame.
@@ -15,6 +18,9 @@
 // stats    For the player card after a win: [label, value] pairs from the event's VLR stats page.
 //          Four fit in a row. The headshot and profile link come from the player's id.
 
+// The archive lists every day back to this one. Days without a puzzle are greyed out.
+window.FIRST_DAY = "2026-08-23";
+
 window.PUZZLES = [
   {
     id: 2,
@@ -22,6 +28,7 @@ window.PUZZLES = [
     title: "Overtime on Icebox",
     event: "VCT 2024 Masters Shanghai",
     player: { id: "21328", name: "Wo0t", team: "Team Heretics", region: "EMEA", country: "Turkey", role: "Duelist" },
+    agent: "Jett", map: "Icebox", still: "stills/2.jpg",
     clip: {
       file: "Most Iconic Clips in VCT History - havens8 (1080p).mp4",
       youtube: "RIk9HWTy_9w", credit: "havens8", start: 388, end: 401.15,
@@ -42,6 +49,7 @@ window.PUZZLES = [
     event: "VCT 2025 EMEA Stage 1",
     title: "An Operator ace on Split",
     player: { id: "17976", name: "florescent", team: "Apeks", region: "EMEA", country: "Canada", role: "Duelist" },
+    agent: "Yoru", map: "Split", still: "stills/1.jpg",
     clip: { youtube: "K9yJrZrUoRI", start: 5.9, end: 36.9, credit: "Flash & Frags | VALORANT" },
     hide: [[0, 5.717], [24.366, 26.95]], // teammates' views, where florescent's name tag floats past
     blurs: [

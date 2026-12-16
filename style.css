@@ -24,10 +24,10 @@
   font-display: swap;
 }
 
-:root {
+/* Night mode. The screen with the clues stays like this in light mode too, because its pictures are dark.
+   player.css uses some of these. */
+:root, .stage {
   color-scheme: dark;
-
-  /* player.css uses these too */
   --text: #f4f7f9;
   --muted: rgb(255 255 255 / 0.55);
   --panel: rgb(18 27 35 / 0.94);
@@ -35,9 +35,7 @@
   --green: #4be9c3;
   --red: #f5495d;
   --gold: #ecd08a;
-  --font-display: Anton, Impact, "Arial Narrow", sans-serif;
-  --font-text: DINish, "Arial Narrow", Arial, sans-serif;
-
+  --accent: var(--green);
   --bar: rgb(15 25 32 / 0.98);
   --label: rgb(255 255 255 / 0.5);
   --row: rgb(255 255 255 / 0.12);
@@ -45,7 +43,51 @@
   --ink: #0f1920;
   --page: #0c1318;
   --edge: rgb(255 255 255 / 0.45);
-
+  --corner: rgb(255 255 255 / 0.55);
+  --field: #0c1318;
+  --list: #0f1920;
+  --solid: #1b262e;
+  --solid-hover: #26323b;
+  --solid-off: #121b23;
+  --text-off: rgb(255 255 255 / 0.3);
+  --filled-hover: #cfd6db;
+  --plate: rgb(255 255 255 / 0.14); /* behind a headshot */
+  --fade: rgb(8 13 17 / 0.92); /* behind the name under it */
+  --wrong: #7b2f3c;
+  --logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='8 7 20 18'%3E%3Cpath fill='%23fff' d='M8 7h6.4L18 19.5 21.6 7H28l-6.6 18h-6.8z'/%3E%3C/svg%3E");
+}
+/* Light mode, in the colours of playvalorant.com: cream #ece8e1, off-white #f9f9f9, navy #0f1923 and red #ff4655 */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --text: #0f1923;
+  --muted: rgb(15 25 35 / 0.68);
+  --panel: rgb(236 232 225 / 0.97);
+  --line: rgb(15 25 35 / 0.22);
+  --accent: #ff4655;
+  --bar: rgb(236 232 225 / 0.98);
+  --label: rgb(15 25 35 / 0.66);
+  --row: rgb(15 25 35 / 0.07);
+  --row-hover: rgb(15 25 35 / 0.15);
+  --ink: #ece8e1;
+  --page: #ece8e1;
+  --edge: rgb(15 25 35 / 0.45);
+  --corner: rgb(15 25 35 / 0.5);
+  --field: #fff;
+  --list: #f9f9f9;
+  --solid: #f9f9f9;
+  --solid-hover: #fff;
+  --solid-off: #d3cec5;
+  --text-off: rgb(15 25 35 / 0.45);
+  --filled-hover: #2c3945;
+  --plate: rgb(15 25 35 / 0.09);
+  --fade: rgb(236 232 225 / 0.96);
+  --fade-by: 48%; /* sooner, because many jerseys are dark */
+  --wrong: #b5374a;
+  --logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='8 7 20 18'%3E%3Cpath fill='%230f1923' d='M8 7h6.4L18 19.5 21.6 7H28l-6.6 18h-6.8z'/%3E%3C/svg%3E");
+}
+:root {
+  --font-display: Anton, Impact, "Arial Narrow", sans-serif;
+  --font-text: DINish, "Arial Narrow", Arial, sans-serif;
   --gutter: 8px;
   --top: 46px; /* height of the top bar */
   --gap: 8px;
@@ -69,17 +111,22 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Bind, barely lit. It reaches past the window so that the logos and caption along its edges are cropped. */
+/* A VCT arena, blurred and dimmed so that its lights don't compete with the text, and more so behind the footer.
+   It reaches past the window, because a blur fades out at the edges. */
 body::before {
   content: "";
   position: fixed;
-  inset: -3% -12% -12% -3%;
+  inset: -16px;
   z-index: -1;
-  background: linear-gradient(rgb(12 19 24 / 0.67), rgb(12 19 24 / 0.67)), url(bind.jpg) center / cover;
-  filter: saturate(0.7);
+  filter: blur(5px);
+  background: linear-gradient(rgb(12 19 24 / var(--dim, 0.4)) 60%, rgb(12 19 24 / var(--dim, 0.65)) 88%), url(arena.jpg) center / cover;
 }
-/* Small text straight on the picture is a little brighter, to stay readable */
-.table .legend, .game footer { color: rgb(255 255 255 / 0.75); }
+/* Light mode has a full house, with the lights further up */
+[data-theme="light"] body::before { background-image: linear-gradient(rgb(12 19 24 / var(--dim, 0.25)) 45%, rgb(12 19 24 / var(--dim, 0.78)) 88%), url(crowd.jpg); }
+/* On a phone the question sits straight on the picture, without a panel */
+@media (max-width: 639px) { body::before { --dim: 0.75; } }
+/* Small text straight on the picture is a little brighter, to stay readable. The picture is dark in light mode too. */
+.table .legend, .game footer { --text: #f4f7f9; --line: rgb(255 255 255 / 0.3); color: rgb(255 255 255 / 0.75); }
 
 h1, h2, .site-name, .numbers strong, #reward-name {
   font: 400 1.75rem/1.15 var(--font-display);
@@ -104,8 +151,8 @@ h1, h2 { text-transform: uppercase; }
 
 /* Panels have a hairline along the top and bottom, brighter at the corners */
 .panel, .table, dialog {
-  --tip: rgb(255 255 255 / 0.55) 5px;
-  --rim: linear-gradient(90deg, var(--tip), var(--line) 0 calc(100% - 5px), rgb(255 255 255 / 0.55) 0);
+  --tip: var(--corner) 5px;
+  --rim: linear-gradient(90deg, var(--tip), var(--line) 0 calc(100% - 5px), var(--corner) 0);
   background: var(--rim) top / 100% 1px no-repeat, var(--rim) bottom / 100% 1px no-repeat, var(--panel);
 }
 .panel { padding: 16px; }
@@ -126,7 +173,7 @@ h1, h2 { text-transform: uppercase; }
 }
 .pill:hover { background: var(--row-hover); }
 .filled { background: var(--text); color: var(--ink); }
-.filled:hover { background: #cfd6db; }
+.filled:hover { background: var(--filled-hover); }
 
 /* Top bar */
 /* Edge to edge, and it stays on screen */
@@ -139,13 +186,34 @@ h1, h2 { text-transform: uppercase; }
   align-self: stretch;
   width: 47px;
   min-height: 44px;
-  border-right: 3px solid var(--green);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='8 7 20 18'%3E%3Cpath fill='%23fff' d='M8 7h6.4L18 19.5 21.6 7H28l-6.6 18h-6.8z'/%3E%3C/svg%3E") center / 20px no-repeat;
+  border-right: 3px solid var(--accent);
+  background: var(--logo) center / 20px no-repeat;
 }
-@media (max-width: 460px) {
+@media (max-width: 500px) {
   .top .pill { padding-inline: 9px; }
   .site-name { gap: 10px; font-size: 1.375rem; }
-  .site-name::before { width: 3px; border: 0; background: var(--green); }
+  .site-name::before { width: 3px; border: 0; background: var(--accent); }
+}
+/* The switch between light and night mode. The one that is on is filled in. */
+.switch { display: flex; border: 1px solid var(--edge); }
+/* The icons are white. On anything light they are turned black. */
+.switch img { width: 27px; height: 23px; padding: 2px 4px; object-fit: contain; }
+:root:not([data-theme="light"]) .switch img:first-child { opacity: 0.55; }
+:root:not([data-theme="light"]) .switch img:last-child { background: #5638b8; }
+[data-theme="light"] .switch img:first-child { background: #ff9a3d; }
+[data-theme="light"] .switch img:last-child { filter: brightness(0); opacity: 0.55; }
+/* Pointing at the switch lights up one icon's box, not the whole button */
+#theme:hover { background: var(--row); }
+@media (hover: hover) {
+  :root:not([data-theme="light"]) .switch img:first-child:hover, [data-theme="light"] .switch img:last-child:hover { background: var(--row-hover); opacity: 1; }
+  :root:not([data-theme="light"]) .switch img:last-child:hover { background: #6f4ee0; }
+  [data-theme="light"] .switch img:first-child:hover { background: #ea7a17; }
+}
+/* The smallest phones only have room for that one */
+@media (max-width: 374px) {
+  .top .pill { padding-inline: 6px; }
+  .site-name { gap: 8px; padding-right: 6px; }
+  :root:not([data-theme="light"]) .switch img:first-child, [data-theme="light"] .switch img:last-child { display: none; }
 }
 
 main {
@@ -160,7 +228,9 @@ main {
 }
 @media (min-width: 600px) {
   :root { --gutter: 12px; --top: 62px; }
-  .top .pill { padding-inline: 22px; font-size: 1.0625rem; }
+  .top .pill { padding-inline: min(22px, 2.4vw); font-size: 1.0625rem; }
+  .top #theme { padding-inline: 14px; }
+  .switch img { width: min(36px, 5vw); height: 30px; padding: 4px 5px; }
   .site-name { gap: 16px; font-size: 2.375rem; }
   .site-name::before { width: 66px; background-size: 30px; }
 }
@@ -207,10 +277,33 @@ main {
 /* Too short to hold the panel: it scrolls with the page */
 @media (min-width: 640px) and (max-height: 600px) { .side { position: static; } }
 
-/* Video: on black, and never so tall that the latest guess is out of view */
+/* The intel, first frame and video: on black, and never so tall that the latest guess is out of view */
 .screen { background: #000; }
-#video { position: relative; isolation: isolate; width: min(100%, (100svh - var(--top) - 190px) * 16 / 9); aspect-ratio: 16 / 9; margin-inline: auto; overflow: hidden; background: #000; }
-@media (max-width: 639px) { #video { width: 100%; } }
+.stage { position: relative; color: var(--text); isolation: isolate; width: min(100%, (100svh - var(--top) - 226px) * 16 / 9); aspect-ratio: 16 / 9; margin-inline: auto; overflow: hidden; background: #000; }
+@media (max-width: 639px) { .stage { width: 100%; } }
+#frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+/* Under the screen, one button per clue. The ones that aren't unlocked yet are faint. */
+#clues { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 1px; background: var(--page); counter-reset: clue; }
+#clues button { min-height: 36px; border: 0; background: var(--solid); color: var(--muted); font: 700 0.8125rem/1.3 var(--font-text); text-transform: uppercase; cursor: pointer; counter-increment: clue; }
+#clues button::before { content: counter(clue) "\00a0\00b7\00a0"; }
+#clues button:focus-visible { outline-offset: -4px; }
+#clues button:hover { background: var(--solid-hover); }
+#clues [aria-pressed="true"] { box-shadow: inset 0 2px var(--accent); color: var(--text); }
+#clues button:disabled { background: var(--solid-off); color: var(--text-off); cursor: not-allowed; }
+
+/* Intel: the agent on the left, the map and event on the right, over a dark picture of the map.
+   Sizes follow the width of the screen it is on. */
+#intel { container-type: inline-size; background: #0f1920; }
+.intel-map { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.32) saturate(0.7); }
+img.intel-agent { position: absolute; top: -2%; left: 24cqw; height: 104%; transform: translateX(-50%); }
+p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(-50%, -50%); }
+.intel-text { position: absolute; inset: 0 4cqw 0 50cqw; display: flex; flex-direction: column; justify-content: center; color: rgb(255 255 255 / 0.75); font-size: max(0.75rem, 2.5cqw); line-height: 1.35; }
+.intel-name { color: var(--text); font: 400 11cqw/1.05 var(--font-display); text-transform: uppercase; }
+.intel-logo { width: 11cqw; height: 11cqw; margin-block: 2.4cqw; object-fit: contain; object-position: left; }
+.intel-logo.dark { filter: invert(1); }
+.intel-event { color: var(--text); font-weight: 700; font-size: 1.15em; }
+.intel-coordinates { font-variant-numeric: tabular-nums; }
 
 /* Question */
 .about { display: grid; gap: 12px; padding: 16px 12px; }
@@ -221,7 +314,7 @@ main {
 /* Guess box */
 .side .panel { position: relative; z-index: 1; padding: 12px 12px 0; background: none; }
 #form { display: grid; grid-template: "left left" auto "field field" auto "enter skip" auto / minmax(0, 1fr) auto; }
-#left { grid-area: left; padding: 7px 12px; border: solid var(--edge); border-width: 1px 1px 0; background: #1b262e; font-weight: 700; }
+#left { grid-area: left; padding: 7px 12px; border: solid var(--edge); border-width: 1px 1px 0; background: var(--solid); font-weight: 700; }
 .field { position: relative; grid-area: field; }
 .enter { grid-area: enter; min-height: 44px; margin: 8px 8px 0 0; }
 .enter svg { width: 26px; }
@@ -233,7 +326,7 @@ main {
   padding: 0 12px;
   border: 1px solid var(--edge);
   border-radius: 0;
-  background: var(--page);
+  background: var(--field);
   color: inherit;
   font: inherit;
   font-size: 1rem;
@@ -246,6 +339,8 @@ main {
   #left { padding: 0 2px; border: 0; background: none; }
   .enter, #skip { margin: 0; }
   .enter { height: 50px; }
+  /* Dark text needs something light behind it */
+  [data-theme="light"] :is(.about, .side .panel) { background: var(--panel); }
 }
 
 #options {
@@ -254,7 +349,7 @@ main {
   overflow-y: auto;
   padding: 0;
   border: 1px solid var(--edge);
-  background: #0f1920;
+  background: var(--list);
   list-style: none;
   scrollbar-color: var(--edge) transparent;
 }
@@ -292,7 +387,7 @@ main {
 /* The headshot fills its box, in front of a slanted plate and with the name across the bottom. Without a photo
    there is a silhouette. In very tall rows it stops growing, so that the face still fits. */
 .face { position: relative; grid-area: 1 / 1; overflow: hidden; background: linear-gradient(var(--row), var(--row)), var(--panel); }
-.face::before { content: ""; position: absolute; inset: 0; background: rgb(255 255 255 / 0.14); clip-path: polygon(0 0, calc(100% - 4px) 0, calc(100% - 22px) 100%, 0 100%); }
+.face::before { content: ""; position: absolute; inset: 0; background: var(--plate); clip-path: polygon(0 0, calc(100% - 4px) 0, calc(100% - 22px) 100%, 0 100%); }
 .face img, .face:empty::after {
   position: absolute;
   top: 0;
@@ -303,13 +398,13 @@ main {
   object-position: top;
 }
 .face:empty::after { content: ""; background: top / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23727b83' d='M50 6c11 0 18 8 18 20 0 9-3 16-8 20v5l20 8c9 4 12 10 12 22v19H8V81c0-12 3-18 12-22l20-8v-5c-5-4-8-11-8-20C32 14 39 6 50 6z'/%3E%3C/svg%3E"); }
-.guess > .who { grid-area: 1 / 1; z-index: 1; align-self: end; min-height: 0; padding: 22px 8px 6px 12px; background: linear-gradient(transparent, rgb(8 13 17 / 0.92) 65%); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.guess > .who { grid-area: 1 / 1; z-index: 1; align-self: end; min-height: 0; padding: 22px 8px 6px 12px; background: linear-gradient(transparent, var(--fade) var(--fade-by, 65%)); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 .guess.skipped > .who { grid-column: 1 / -1; padding: 10px 12px; background: linear-gradient(var(--row), var(--row)), var(--panel); color: var(--muted); font-weight: 500; }
 
 /* Right and wrong: a fill and a brighter edge, like the score blocks */
 .hit { --fill: #18806a; --side-line: var(--green); color: #fff; }
-.partial { --fill: #d9bf7d; --side-line: #fff0c0; color: var(--ink); }
-.miss { --fill: #7b2f3c; --side-line: var(--red); color: #fff; }
+.partial { --fill: #d9bf7d; --side-line: #fff0c0; color: #0f1920; }
+.miss { --fill: var(--wrong); --side-line: var(--red); color: #fff; }
 .tile { position: relative; display: grid; align-content: center; padding: 10px 8px 10px 12px; background: var(--fill, var(--panel)); box-shadow: inset 3px 0 var(--side-line, var(--row)); font-weight: 700; line-height: 1.3; }
 .tile-value { overflow-wrap: anywhere; }
 .tile-mark + .tile-value:not(:last-child) { padding-right: 20px; } /* clear of the mark in tall boxes */
@@ -351,15 +446,16 @@ footer a { color: inherit; }
 /* Dialogs */
 dialog { width: min(460px, 100% - 24px); margin: auto; padding: 0 20px 20px; border: 0; background-color: var(--bar); color: inherit; }
 dialog::backdrop { background: rgb(8 13 17 / 0.75); }
-dialog h2 { margin: 1px -20px 16px; padding: 12px 20px; border-left: 3px solid var(--green); background: var(--row); font-size: 1.5rem; }
+dialog h2 { margin: 1px -20px 16px; padding: 12px 20px; border-left: 3px solid var(--accent); background: var(--row); font-size: 1.5rem; }
 dialog h3 { margin-top: 20px; color: var(--label); }
 dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 #help ol { display: grid; gap: 10px; padding-inline-start: 1.4em; }
 #help ol::marker, #help li::marker { color: var(--muted); font-weight: 700; }
 #archive > p { color: var(--muted); }
 #days { max-height: 56svh; overflow: auto; margin-top: 14px; padding: 0; list-style: none; }
-#days a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 6px 12px; color: inherit; font-weight: 700; text-decoration: none; }
-#days li:nth-child(odd) a { background: var(--row); }
+#days :is(a, div) { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 6px 12px; color: inherit; font-weight: 700; text-decoration: none; }
+#days div { min-height: 34px; color: var(--muted); font-weight: 500; }
+#days li:nth-child(odd) :is(a, div) { background: var(--row); }
 #days a:hover { background: var(--row-hover); }
 #days [aria-current] { box-shadow: inset 3px 0 var(--text); }
 #days small { color: var(--muted); font-size: 0.8125rem; font-weight: 500; }
@@ -371,7 +467,7 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 #spread .bar { padding: 2px 8px; background: var(--row-hover); text-align: end; }
 
 /* Player card, after a win: a player intro with the verdict in the green of a correct tile */
-#reward-verdict { margin-bottom: 0; background: #18806a; }
+#reward-verdict { margin-bottom: 0; border-color: var(--green); background: #18806a; color: #fff; }
 #reward-verdict:focus { outline: none; }
 .pro { display: grid; grid-template-columns: clamp(112px, 36%, 160px) minmax(0, 1fr); align-items: center; gap: 14px; margin-inline: -20px; padding-right: 20px; border-bottom: 1px solid var(--line); background: var(--row); }
 .pro .face { grid-area: auto; aspect-ratio: 1; background: none; }
@@ -386,12 +482,12 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 #reward-form { margin-block: 16px 8px; }
 #reward-form .numbers { margin-top: 8px; }
 .slot { margin-top: 8px; padding: 10px 12px 12px 14px; background: var(--row); box-shadow: inset 3px 0 var(--row-hover); }
-.meter { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; margin-top: 8px; }
-.meter i { height: 10px; background: var(--row-hover); clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
-/* Easy is green, medium gold and hard red, like the tiles */
-.meter .on { background: var(--red); }
-.meter:is([data-level="1"], [data-level="2"]) .on { background: var(--green); }
-.meter[data-level="3"] .on { background: var(--gold); }
+#reward-ranks { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
+#reward-ranks img { flex: 0 1 34px; min-width: 0; aspect-ratio: 1; filter: brightness(0.6); }
+#reward-ranks .on { flex-basis: 72px; filter: none; }
+/* On a light card, faded ones step back and dark ones don't. The outline is for Radiant, which is nearly white. */
+[data-theme="light"] #reward-ranks img { filter: none; opacity: 0.45; }
+[data-theme="light"] #reward-ranks .on { filter: drop-shadow(0 0 1px #0f1923) drop-shadow(0 1px 3px rgb(15 25 35 / 0.5)); opacity: 1; }
 #reward-text { min-height: 2.8em; margin-top: 4px; color: var(--text); font-size: 0.9375rem; text-wrap: pretty; }
 #reward-note { min-height: 1.4em; margin-top: 10px; white-space: pre-line; }
 #reward .actions { margin-top: 10px; }
@@ -399,6 +495,7 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 
 /* prepare.html */
 :root:has(.prepare) { --wide: 1200px; }
+body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the picture */
 .prepare * { border-radius: 0 !important; }
 
 /* Something new on the page fades in */
@@ -416,6 +513,5 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 
 /* High contrast settings drop background colours, which would make a match look like a miss */
 @media (forced-colors: active) {
-  .tile, .mark, .bar, .meter i, #options li { forced-color-adjust: none; }
-  .meter i { border: 1px solid CanvasText; }
+  .tile, .mark, .bar, #options li { forced-color-adjust: none; }
 }

@@ -11,6 +11,12 @@ globalThis.VCTRules = (() => {
     miss: { label: "wrong", mark: "×", share: "🟥" },
   };
 
+  // Every wrong guess or skip unlocks the next clue: the intel, then the first frame, then the clip.
+  // Sound comes with the last guess, because casters may say who it is.
+  const GUESSES = 7;
+  const clues = (available, misses, done) => done ? available : available.slice(0, misses + 1);
+  const hasSound = (misses, done) => done || misses >= GUESSES - 1;
+
   // Date strings sort in calendar order. Avoid turning local midnight into a UTC date.
   function dayKey(now = new Date()) {
     return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"),
@@ -21,6 +27,18 @@ globalThis.VCTRules = (() => {
     const released = puzzles.filter(p => p.date <= today).sort((a, b) => b.date.localeCompare(a.date));
     const puzzle = released.find(p => "#" + p.id === hash) || released[0];
     return { released, puzzle };
+  }
+
+  // Every day from today back to the first one, with its puzzle if it has one. Older puzzles are included too.
+  // These dates are read and written as UTC, so that a clock change can't skip or repeat a day.
+  function calendar(released, today, firstDay = today) {
+    const first = [firstDay, ...released.map(p => p.date)].sort()[0];
+    const days = [];
+    for (let time = Date.parse(today); time >= Date.parse(first); time -= 86400000) {
+      const date = new Date(time).toISOString().slice(0, 10);
+      days.push({ date, puzzle: released.find(p => p.date === date) });
+    }
+    return days;
   }
 
   // Accents are dropped so that "kru" finds KRÜ Esports.
@@ -103,5 +121,5 @@ globalThis.VCTRules = (() => {
     return totals;
   }
 
-  return { dayKey, schedule, normalize, names, searchNames, compare, roster, results, stats };
+  return { GUESSES, clues, hasSound, dayKey, schedule, calendar, normalize, names, searchNames, compare, roster, results, stats };
 })();
