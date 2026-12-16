@@ -111,7 +111,7 @@ python update_facts.py 438 17976
 python update_facts.py --show 438
 ```
 
-**Fun facts** come from the player’s VLR.gg profile. The script finds everything it can say, scores each fact by how interesting and how rare it is, and keeps the best one. Without IDs it covers the players in `puzzles.js`. `--show` prints every candidate and saves nothing. A player with nothing interesting enough is left out. To use a fact from an interview, write it in `facts.js` with its source and the kind `interview`, and remove the player’s automatic one. The script never overwrites those. [fact-drafts.json](fact-drafts.json) has checked interview facts for eight players in the right format.
+**Fun facts** come from the player’s VLR.gg profile. The script finds everything it can say, scores each fact by how interesting and how rare it is, and keeps the best one. Without IDs it covers the players in `puzzles.js`. `--show` prints every candidate and saves nothing. A player with nothing interesting enough is left out. To use a fact from an interview, write it in `facts.js` with its source and the kind `interview`, and remove the player’s automatic one. The script never overwrites those.
 
 ## Verify changes
 
