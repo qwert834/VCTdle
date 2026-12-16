@@ -1,6 +1,6 @@
 # VCTdle
 
-VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from the agent, map and event, then from the first frame of the clip, then from the muted clip itself, and compare each guess against the mystery player. The web app currently uses the title **Guess the Pro**. It runs in the browser with plain HTML, CSS and JavaScript. There is no build step, backend, account system or hosted deployment.
+VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from the agent, map and event, then from the first frame of the clip, then from the muted clip itself, and compare each guess against the mystery player. It runs in the browser with plain HTML, CSS and JavaScript. There is no build step, backend, account system or hosted deployment.
 
 ## Run the demo
 
@@ -26,23 +26,27 @@ Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by
 These are the only scheduled puzzles. Each becomes available at local midnight. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<id>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is August 23, 2026. Days without a puzzle are greyed out.
 
 - You get seven guesses. The first is made from the **intel** screen: the agent, the map, and the event with its logo, place and coordinates. A wrong guess or skip unlocks the **first frame** of the clip, and the next one unlocks the **clip**. Sound unlocks for the last guess, because casters may say who it is. The buttons under the screen go back to earlier clues. The number of guesses is `GUESSES` in `rules.js`.
-- The board compares **team, region, nationality, event and main roles**. A check means identical known values, ≈ means some overlap, and × means no overlap. Expand a tile with multiple values to see the full list.
-- Teams, events and roles use recorded history. Region and nationality prefer the clip’s event and fall back to the latest roster entry. The player attached to a puzzle supplies the answer’s match-time details.
-- A correct guess opens the player card with the pro’s headshot, their stats from the event, and share and archive buttons. **Player card** in the result panel reopens it. It also shows a [difficulty rating and a fun fact](#difficulty-and-fun-facts). A player without a fact shows **Coming soon**.
-- Progress lives in `localStorage` under `guess-the-pro:daily:<date>:<id>`. Only games finished on their release date count toward daily stats. A missed day breaks a streak. For a fresh test, use a private browser window or clear just that puzzle’s key and reload.
+- The board compares **team, country, region and main roles**. Green ✓ means the same, gold ≈ means some overlap, and red × means none.
+- A player’s whole Tier 1 career counts, so a tile lists every team they have been on and every region they have played in. The player card shows the team, country and role from the time of the play, which come from the puzzle.
+- A correct guess opens the player card with the pro’s headshot, their stats from the event, and share and archive buttons. **Player card** in the result panel reopens it. It also shows a [difficulty rank and a fun fact](#difficulty-and-fun-facts). A player without a fact shows **Coming soon**.
+- The switch to the left of **Archive** changes between light and night mode. Each has its own colors and arena photo. The game starts in night mode and remembers the choice.
+- Progress lives in `localStorage` under `guess-the-pro:daily:<date>:<id>`, after the game’s old name. Only games finished on their release date count toward daily stats. A missed day breaks a streak. For a fresh test, use a private browser window or clear just that puzzle’s key and reload.
 
 ## Where to make changes
 
 | Files | Responsibility |
 | --- | --- |
 | [index.html](index.html), [style.css](style.css) | Page layout, dialogs, responsive styling and feedback legend. The colors of night and light mode are at the top of `style.css`. |
-| [theme.js](theme.js), [icons/](icons) | The night and light switch in the top bar, which remembers the choice |
+| [theme.js](theme.js), [icons/](icons) | The light and night switch in the top bar, which remembers the choice |
+| [arena.jpg](arena.jpg), [crowd.jpg](crowd.jpg) | The backgrounds of night and light mode. `body::before` in `style.css` blurs and dims them. |
+| [fonts/](fonts) | Anton and DINish, with their licenses |
 | [rules.js](rules.js) | Number of guesses, what each one unlocks, release selection, roster merging, comparisons and streak calculations |
 | [game.js](game.js) | Search, turns, clues, archive, persistence, sharing and UI events |
 | [player.js](player.js), [player.css](player.css) | Clip playback, masking, seek controls and post-game name reveal |
 | [puzzles.js](puzzles.js) | Live puzzle schedule, answers and source timestamps |
 | [intel.js](intel.js), [stills/](stills) | Agent and map art, event logos and places, and the first frame of each clip |
-| [players.js](players.js), [history.js](history.js) | Generated roster snapshot and manually verified historical appearances |
+| [players.js](players.js) | Generated list of every player who can be guessed |
+| [update_players.py](update_players.py), [roster_events.json](roster_events.json) | The script that builds that list, and the events it reads |
 | [difficulty.js](difficulty.js) | The difficulty model, with every weight in `MODEL` at the top |
 | [popularity.js](popularity.js), [facts.js](facts.js) | Public numbers for the difficulty model, and one fun fact per player |
 | [update_popularity.py](update_popularity.py), [popularity_sources.json](popularity_sources.json), [update_facts.py](update_facts.py) | Scripts that refresh those two files, and the accounts and posts to look up |
@@ -50,20 +54,20 @@ These are the only scheduled puzzles. Each becomes available at local midnight. 
 | [play.py](play.py) | Optional loopback server for development |
 | [player-demo.html](player-demo.html) | Standalone YouTube embed experiment, separate from the game |
 
-The browser loads classic scripts in the order at the bottom of `index.html`. The data scripts populate `window.PLAYERS`, `window.EXTRA_HISTORY`, `window.PUZZLES`, `window.INTEL`, `window.POPULARITY` and `window.FACTS`. The game calls `VCTRules`, `VCTDifficulty` and `window.createPlayer` after those scripts load.
+The browser loads classic scripts in the order at the bottom of `index.html`, except `theme.js`, which comes first so that the page never shows in the wrong mode. The data scripts populate `window.PLAYERS`, `window.PUZZLES`, `window.INTEL`, `window.POPULARITY` and `window.FACTS`. The game calls `VCTRules`, `VCTDifficulty` and `window.createPlayer` after those scripts load.
 
 ## Prepare the next daily puzzle
 
 Two sets of unfinished work are checked in. Neither is loaded by the game.
 
 - [clip-drafts.json](clip-drafts.json) holds 33 automatically suggested ranges from the havens8 compilation. Camera switches can split one play into several ranges. A range can also contain multiple plays.
-- [part2.js](part2.js) holds six manually drafted candidates from the same compilation with clues, answers and estimated masks. They still need visual review, source fields, permanent IDs and release dates.
+- [part2.js](part2.js) holds six manually drafted candidates from the same compilation with answers and estimated masks. They still need visual review, source fields, permanent IDs, release dates, and an agent, map and first frame. The game doesn’t use their `clues`.
 
 1. Open [the clip editor](http://127.0.0.1:8765/prepare.html), choose the original MP4, then use **Load ranges** to open `clip-drafts.json`. Confirm replacement to resume without rescanning. For a different local compilation use **Scan video**. A YouTube URL alone supports manual timestamps only.
 2. Trim, split or merge ranges. Check the scoreboard, kill feed, nameplates, face camera, replays and POV switches. Draw or remove masks and adjust their times. Preview the sequence at normal speed and seek across each cut.
 3. Mark checked clips as reviewed and download the reviewed JSON. This exports timestamps and masks, leaving the original recording intact. **Download all drafts** saves unfinished work. The editor cannot import moving tag tracks. Edit those directly in the puzzle data.
 4. Copy a complete object in `puzzles.js` and replace its clip and mask data with the reviewed values. Give it a unique permanent `id` and an unused local `date` in `YYYY-MM-DD` format. Changing either later changes the saved-game key.
-5. Set a spoiler-free title, the exact event label, the player’s match-time details, ordered clues and a post-game summary. Include the VLR player ID if known, and the player’s `stats` from the event’s VLR stats page. Then add the difficulty and fun fact as described [below](#difficulty-and-fun-facts). For a `part2.js` candidate, copy the `file`, `youtube` and `credit` fields from puzzle #2 while keeping the candidate’s own start and end.
+5. Set a spoiler-free title, the exact event label, the player’s match-time details and a post-game summary. Include the VLR player ID if known, and the player’s `stats` from the event’s VLR stats page. Then add the difficulty and fun fact as described [below](#difficulty-and-fun-facts). For a `part2.js` candidate, copy the `file`, `youtube` and `credit` fields from puzzle #2 while keeping the candidate’s own start and end.
 6. Set the `agent` and `map`, spelled as in `intel.js`. If the event isn’t in `intel.js` yet, add its logo, place and coordinates under the exact event label. Save the clip’s first frame as a 16:9 picture in `stills/`, with every name, team tag and face camera covered, and set `still` to its path. The masks in `blurs` don’t apply to the picture. A puzzle without these skips that round.
 7. Test the new entry with a past date in a local working copy, then restore its intended release date before committing. Check the first and last frames, playback after seeking, and **Show names** after finishing.
 
@@ -75,22 +79,23 @@ All times are in **seconds from the start of the original recording**. Coordinat
 | `blurs` | Array of opaque rectangles `[left, top, width, height]`. Append `from, to` for a timed mask. |
 | `hide` | Array of `[from, to]` intervals that black out the whole frame |
 | `tags` | One track per moving name. Each track contains ordered `[time, left, top, width, height]` keyframes. The player interpolates between them. |
-| `clues` | Ordered pairs of `[label, value]` |
 | `agent`, `map` | Names from `intel.js`, for the intel screen |
 | `still` | Path of the first frame, with the names already covered |
 | `stats` | Pairs of `[label, value]` for the player card. Four fit in a row. Without them the card leaves the stats out. |
 
-## Roster and history
+## Player list
 
-The checked-in snapshot has 254 players from VCT 2025 Stage 1. `history.js` adds 16 appearances for 15 players, including some from 2021. Historical coverage is incomplete. Comparisons reflect only the recorded appearances. The active answer is added to search even if absent from the snapshot.
+`players.js` has the 1,576 players who have played in VCT Tier 1, from 2021 to Valorant Champions 2026. It comes from the VLR.gg stats pages of 171 events. Each player has their teams, regions, country and main roles, plus a photo and earlier names if there are any. A role is a main one if it makes up at least a quarter of their maps. If a puzzle’s answer isn’t in the list, the game adds them.
 
-[roster_events.json](roster_events.json) lists events oldest first. Add an exact `event` label and either a VLR stats `url` or a saved HTML `file` relative to the config. Use `region` for a regional league or `regions` keyed by team tag for an international event. Optional `teams` mappings expand team tags.
+[roster_events.json](roster_events.json) lists the events, oldest first. To add one, put it at the end with the label used in `puzzles.js`, its VLR.gg stats page as `url`, and a `region` unless it is international. Then run:
 
 ```sh
-python update_players.py --config roster_events.json --output players.js
+python update_players.py
 ```
 
-The importer uses Python’s standard library and `curl` for live pages. It merges VLR profile IDs, retains aliases and infers roles from listed agents. Review the generated diff and any unknown teams, flags or agents. Keep curated additions in `history.js` so a refresh preserves them. Check for duplicate appearances as the importer’s coverage grows.
+The script uses Python’s standard library and `curl`. The first run reads every page, which takes about an hour, and can be stopped and started again. Pages of finished events are kept in `.vlr-cache`, so later runs only read what is new. Don’t commit that folder. Check the changes to `players.js` before committing them. `python update_players.py --help` describes the other event settings.
+
+[history.js](history.js) is left over from an earlier, smaller list. The game no longer loads it.
 
 ## Difficulty and fun facts
 
@@ -127,12 +132,12 @@ python -B -m unittest discover -s tests
 node --test tests/difficulty.test.js tests/prepare.test.js tests/rules.test.js
 ```
 
-The suites cover roster parsing, the game rules, the difficulty model, the popularity and fun fact scripts, and preparation helpers. For a gameplay smoke test, open #2 in a fresh browser session, guess **paTiTek**, and check for five tiles including a partial Event match. The first frame should appear. Skip once, check that the clip appears, reload and verify five guesses remain. Finish the puzzle, check the share grid and open the archive. Playing an older day should leave daily stats unchanged.
+The suites cover roster parsing, the game rules, the difficulty model, the popularity and fun fact scripts, and preparation helpers. For a gameplay smoke test, open #2 in a fresh browser session, guess **paTiTek**, and check for four tiles: a partial match for team and role, the same region, and the wrong country. The first frame should appear. Skip once, check that the clip appears, reload and verify five guesses remain. Finish the puzzle, check the share grid and open the archive. Playing an older day should leave daily stats unchanged. Switch between light and night mode, and reload to check that the choice stays.
 
 ## Suggested next work
 
-1. Review the six candidates in `part2.js`, then schedule one verified clip per day. Keep the existing understated visual style.
-2. Expand historical event coverage and add automated tests for comparisons, archive access, midnight rollover and streaks.
+1. Review the six candidates in `part2.js`, then schedule one verified clip per day. Keep the VCT broadcast style.
+2. Add automated tests for midnight rollover and streaks.
 3. Before publishing, choose hosting for approved video files that supports byte ranges. The current static client exposes answers and future puzzle data in source. If spoiler resistance matters, serve only released puzzles and validate guesses on a server.
 
 Fan project. Unaffiliated with Riot Games. Player data comes from [VLR.gg](https://www.vlr.gg/). The two ability icons in `icons/`, the rank icons, agent art, map art and event logos belong to Riot Games. The event logos load from VLR.gg and the rest from [valorant-api.com](https://valorant-api.com/). Clip credits are stored with each puzzle.
