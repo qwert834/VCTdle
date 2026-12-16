@@ -1,5 +1,6 @@
-# Local media is kept out of the Git history.
+# Only the demo compilation is tracked with Git LFS.
 *.mp4
 *.webm
 *.mov
+!/Most Iconic Clips in VCT History - havens8 (1080p).mp4
 __pycache__/
