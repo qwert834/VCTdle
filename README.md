@@ -16,9 +16,11 @@ VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from t
 
 ## Cloudflare
 
-Every push to `main` deploys the site as the Cloudflare Worker `vlaorandailygame`. [wrangler.jsonc](wrangler.jsonc) runs `node build.mjs` and publishes `dist`, so the dashboard needs no build command. On Cloudflare Pages, set the build command to `node build.mjs` and the build output directory to `dist`. The build copies the site files while excluding the demo video.
+Every push to `main` deploys the site as the Cloudflare Worker `vlaorandailygame`. [wrangler.jsonc](wrangler.jsonc) runs `node build.mjs` and publishes `dist`, so the dashboard needs no build command. On Cloudflare Pages, set the build command to `node build.mjs` and the build output directory to `dist`. The build copies the site files while excluding the demo video and `clips/`.
 
-Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by default. If a local video is missing, choose **Use local copy** or keep guessing from the other clues. Only local playback supports masks. The original YouTube embed becomes available after solving when a local copy is missing. Clips marked `censored` play from YouTube during the game.
+The website reads `clips/` from the private R2 bucket `vctdle-clips` through [worker.js](worker.js). To add a clip, upload it to the bucket as `clip-NNN.mp4`. Each file is public to anyone who has its address on the site.
+
+Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by default. If a local video is missing, choose **Use local copy** or keep guessing from the other clues. Only local playback supports masks. The original YouTube embed becomes available after solving when a local copy is missing. Clips marked `censored` need no masks. Git ignores `clips/`, so copy the files there to play them locally.
 
 ## What is playable
 
@@ -26,8 +28,8 @@ Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by
 | --- | --- | --- |
 | [#1](http://127.0.0.1:8765/#1) · Split | 2026-12-14 | Bring your own local copy to watch before solving |
 | [#2](http://127.0.0.1:8765/#2) · Icebox | 2026-12-15 | Masked local compilation in Git LFS |
-| #3 to #11 | 2026-12-05 to 2026-12-13 | Unlisted YouTube clips with the names covered in the video |
-| [#12](http://127.0.0.1:8765/#12) · Summit | 2026-12-16 | Unlisted YouTube clip with the names covered in the video |
+| #3 to #11 | 2026-12-05 to 2026-12-13 | `clips/clip-001.mp4` to `clip-009.mp4`, with the names covered in the video |
+| [#12](http://127.0.0.1:8765/#12) · Summit | 2026-12-16 | `clips/clip-010.mp4`, with the names covered in the video |
 
 These are the only scheduled puzzles. Each becomes available at local midnight. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<id>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is August 23, 2026. Days without a puzzle are greyed out.
 

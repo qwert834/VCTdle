@@ -4,7 +4,9 @@
   "name": "vlaorandailygame",
   "compatibility_date": "2026-12-17",
   "build": { "command": "node build.mjs" },
-  "assets": { "directory": "./dist" },
+  "main": "worker.js",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/clips/*"] },
+  "r2_buckets": [{ "binding": "CLIPS", "bucket_name": "vctdle-clips" }],
   // Private for now. Set workers_dev to true to put the site back online.
   "workers_dev": false,
   "preview_urls": false
