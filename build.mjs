@@ -16,7 +16,7 @@ async function copySite(source, target) {
     const to = join(target, entry.name);
     const pathFromRoot = relative(root, from).replaceAll("\\", "/");
 
-    if (pathFromRoot === "dist" || pathFromRoot === ".git" || pathFromRoot.startsWith(".git/")) continue;
+    if (pathFromRoot === "dist" || pathFromRoot === "clips" || pathFromRoot === ".git" || pathFromRoot.startsWith(".git/")) continue;
     if (entry.isDirectory()) {
       await mkdir(to, { recursive: true });
       await copySite(from, to);
