@@ -14,9 +14,9 @@ VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from t
 3. Run `python play.py` with Python 3.9+ or `py play.py` on Windows. The server opens [the game](http://127.0.0.1:8765/) and supports seeking into the full recording using HTTP byte ranges. Use `--no-browser` to start quietly and Ctrl+C to stop.
 4. Open [puzzle #2](http://127.0.0.1:8765/#2) for the Icebox demo. It plays seconds 388–401.15. You can also open `index.html` directly for a local smoke test.
 
-## Cloudflare Pages
+## Cloudflare
 
-To keep the 299 MB demo compilation out of the Pages deployment, set the build command to `node build.mjs` and the build output directory to `dist`. The build copies the site files while excluding the demo video.
+Every push to `main` deploys the site as the Cloudflare Worker `vlaorandailygame`. [wrangler.jsonc](wrangler.jsonc) runs `node build.mjs` and publishes `dist`, so the dashboard needs no build command. On Cloudflare Pages, set the build command to `node build.mjs` and the build output directory to `dist`. The build copies the site files while excluding the demo video.
 
 Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by default. If a local video is missing, choose **Use local copy** or keep guessing from the other clues. Only local playback supports masks. The original YouTube embed becomes available after solving when a local copy is missing. Clips marked `censored` play from YouTube during the game.
 

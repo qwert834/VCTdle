@@ -1,0 +1,9 @@
+{
+  // Cloudflare runs the build, then publishes only dist, which leaves out the 299 MB demo video.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vlaorandailygame",
+  "compatibility_date": "2026-12-17",
+  "build": { "command": "node build.mjs" },
+  "assets": { "directory": "./dist" },
+  "workers_dev": true
+}
