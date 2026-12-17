@@ -23,7 +23,7 @@
 //          Four fit in a row. The headshot and profile link come from the player's id.
 
 // The archive lists every day back to this one. Days without a puzzle are greyed out.
-window.FIRST_DAY = "2026-08-23";
+window.FIRST_DAY = "2026-12-05";
 
 window.PUZZLES = [
   {

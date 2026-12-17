@@ -31,7 +31,7 @@ Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by
 | #3 to #11 | 2026-12-05 to 2026-12-13 | `clips/clip-001.mp4` to `clip-009.mp4`, with the names covered in the video |
 | [#12](http://127.0.0.1:8765/#12) · Summit | 2026-12-16 | `clips/clip-010.mp4`, with the names covered in the video |
 
-These are the only scheduled puzzles. Each becomes available at local midnight. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<id>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is August 23, 2026. Days without a puzzle are greyed out.
+These are the only scheduled puzzles. Each becomes available at local midnight. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<id>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is December 5, 2026, the first day with a puzzle. Days without a puzzle are greyed out.
 
 - **Guesses are unlimited.** Start with the agent, map and event. A wrong guess or skip unlocks the masked **first frame**, then a second unlocks the muted **clip**. Use the tabs to revisit clues. After six misses or skips (`SOUND_AFTER` in `rules.js`), you can unmute. The masks stay on while guessing. Solving also unlocks optional audio and name reveal.
 - Games previously closed as missed can be resumed. A later archive solve leaves the original daily outcome intact. Shares report the exact total and show up to the last ten turns.
