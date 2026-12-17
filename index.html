@@ -5,8 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0c1318">
-  <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>VCTdle</title>
+  <meta name="referrer" content="no-referrer">
+  <title>VCTdle · Guess the VALORANT pro</title>
+  <meta property="og:title" content="VCTdle · Guess the VALORANT pro">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="One pro, three clues. Start with the agent, map and event, then unlock a still and a clip.">
+  <meta name="twitter:card" content="summary">
   <meta name="description" content="Watch a play from a VALORANT tournament and guess which pro made it.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23121b23' d='M0 0h32v32H0z'/%3E%3Cpath fill='%234be9c3' d='M0 0h4v32H0z'/%3E%3Cpath fill='%23fff' d='M8 7h6.4L18 19.5 21.6 7H28l-6.6 18h-6.8z'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/Anton-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -56,7 +60,7 @@
           <p id="left"></p>
           <label for="player" class="sr">Your guess</label>
           <div class="field">
-            <input id="player" type="text" role="combobox" aria-expanded="false" aria-controls="options" aria-autocomplete="list" placeholder="Type a player or team" spellcheck="false" autocapitalize="off">
+            <input id="player" type="text" maxlength="80" role="combobox" aria-expanded="false" aria-controls="options" aria-autocomplete="list" placeholder="Type a player or team" spellcheck="false" autocapitalize="off">
             <ul id="options" role="listbox" aria-label="Players" hidden></ul>
           </div>
           <button type="submit" class="pill filled enter" aria-label="Guess" title="Guess">
@@ -79,6 +83,7 @@
         </div>
 
         <p id="note" role="status"></p>
+        <p id="storage-note" role="status"></p>
       </div>
     </section>
 
@@ -111,14 +116,16 @@
       <li>Names stay hidden until you solve the puzzle. If the clip needs a local video, you can also keep guessing without it.</li>
       <li>Compare your guess with the answer. Team lists every Tier 1 team a player has been on, and Region every region they have played in.</li>
       <li>Green <b class="mark hit">✓</b> means the same, gold <b class="mark partial">≈</b> means some overlap, and red <b class="mark miss">×</b> means none.</li>
-      <li>Only today’s puzzle counts toward your streak. Use the archive to play earlier days.</li>
+      <li>Solve by local midnight to extend your streak. A missed calendar day breaks the streak. Playing an archive puzzle never changes it.</li>
     </ol>
     <form method="dialog"><button class="pill filled">Got it</button></form>
   </dialog>
 
   <dialog id="archive" aria-labelledby="archive-title">
     <h2 id="archive-title">Puzzle archive</h2>
-    <p>Play past puzzles without changing your daily stats.</p>
+    <p>Choose a day to see your guesses or finish a game. Archive solves leave daily stats unchanged.</p>
+    <div id="calendar"></div>
+    <h3>Games in this month</h3>
     <ol id="days"></ol>
     <form method="dialog"><button class="pill filled">Close</button></form>
   </dialog>
@@ -126,9 +133,12 @@
   <dialog id="stats" aria-labelledby="stats-title">
     <h2 id="stats-title">Daily stats</h2>
     <ul id="numbers" class="numbers"></ul>
+    <p class="stats-copy">Your first guess or skip counts as a play. Solve before local midnight to earn a daily win. Archive solves stay separate.</p>
+    <p id="personal-best" class="stats-copy"></p>
     <h3>Guesses needed</h3>
     <p id="no-solves" hidden>No daily solves yet.</p>
     <ol id="spread"></ol>
+    <div id="save-tools"></div>
     <form method="dialog"><button class="pill filled">Close</button></form>
   </dialog>
 
@@ -180,6 +190,7 @@
   <script src="rules.js"></script>
   <script src="difficulty.js"></script>
   <script src="player.js"></script>
+  <script src="saves.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

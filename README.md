@@ -1,6 +1,15 @@
 # VCTdle
 
-VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from the agent, map and event, then from the first frame of the clip, then from the muted clip itself, and compare each guess against the mystery player. It runs in the browser with plain HTML, CSS and JavaScript. There are no accounts. It is set up to deploy to Cloudflare, but **the public website is switched off for now**, so play it locally.
+VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from the agent, map and event, then from the first frame of the clip, then from the muted clip itself, and compare each guess against the mystery player. It runs in the browser with plain HTML, CSS and JavaScript. There are no accounts. Use the local server to play this review build.
+
+## December 2026 review build
+
+- **Guest history** includes a monthly calendar, streaks, personal best and average guesses. Open Stats to export a JSON backup before clearing browser data or changing devices. Preview an import before confirming it. Existing saves take priority.
+- **Puzzle schedule** includes 26 puzzles, with 14 proposed daily entries for December 17 through 30. December 31 is the first open date. The daily videos are separate from the repository.
+- **Video playback** supports retrying a failed clip or selecting a local file. Players can keep guessing if a video is unavailable.
+- **Security** includes a restricted local server, a build that copies only approved runtime files, browser security headers and release checks for video requests. Anyone who can read the repository can see future answers and stills. Guest scores are editable on the player's device.
+
+This snapshot is for local review. Before deploying, follow the [release checklist](LAUNCH.md) to verify the clips, Cloudflare routes and bucket privacy.
 
 ## Run the demo
 
@@ -16,13 +25,13 @@ VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from t
 
 ## Cloudflare
 
-The website is offline because `workers_dev` is `false` in [wrangler.jsonc](wrangler.jsonc). Pushes still build and deploy, but the site has no public address. Set it to `true` and push to bring the site back.
+Public Worker and preview URLs are disabled in [wrangler.jsonc](wrangler.jsonc). Check custom domains, routes, direct R2 access and older deployments separately. See [LAUNCH.md](LAUNCH.md) for preflight, rollout and rollback. No ads, sign-in or server-side guest history.
 
-Every push to `main` deploys the site as the Cloudflare Worker `vlaorandailygame`. [wrangler.jsonc](wrangler.jsonc) runs `node build.mjs` and publishes `dist`, so the dashboard needs no build command. On Cloudflare Pages, set the build command to `node build.mjs` and the build output directory to `dist`. The build copies the site files while excluding the demo video and `clips/`.
+The Worker `vlaorandailygame` builds with `node build.mjs`. Only listed runtime assets and the scheduled stills are copied into `dist`. The build replaces this generated folder. Never publish the repository root. The Worker needs its private `CLIPS` binding to the `vctdle-clips` bucket for video playback.
 
-The website reads `clips/` from the private R2 bucket `vctdle-clips` through [worker.js](worker.js). To add a clip, upload it to the top level of the bucket as `clip-NNN.mp4`. While the site is online, anyone who has a clip’s address can open it, even before its puzzle is out.
+Upload reviewed clips as `clip-NNN.mp4` at the bucket root. The Worker only serves exact scheduled paths from the first midnight worldwide (UTC+14) for each clip. The player follows local midnight. Once released, anyone with the URL can request the video. The schedule, answers and stills are public assets when the site is online. Never put confidential or embargoed material there.
 
-Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by default. If a local video is missing, choose **Use local copy** or keep guessing from the other clues. Only local playback supports masks. The original YouTube embed becomes available after solving when a local copy is missing. Clips marked `censored` need no masks. Git ignores `clips/`, so copy the files there to play them locally.
+Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by default. If a local video is missing, choose **Use local copy** or keep guessing from the other clues. Only local playback supports masks. A link to the original YouTube video, if supplied, is available after solving. No YouTube scripts load in the game. Clips marked `censored` need no masks. Git ignores `clips/`, so copy the files there to play them locally.
 
 ## What is playable
 
@@ -33,7 +42,7 @@ Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by
 | #3 to #11 | 2026-12-05 to 2026-12-13 | `clips/clip-001.mp4` to `clip-009.mp4`, with the names covered in the video |
 | [#12](http://127.0.0.1:8765/#12) · Summit | 2026-12-16 | `clips/clip-010.mp4`, with the names covered in the video |
 
-These are the only scheduled puzzles. Each becomes available at local midnight. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<id>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is December 5, 2026, the first day with a puzzle. Days without a puzzle are greyed out.
+The proposed Dec 17–30, 2026 queue adds 14 puzzles drawn from local backup material, with new dates. The original 12 entries keep their dates. Review the new queue against source footage and confirm R2 availability before launch. Each becomes available at local midnight. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<id>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is December 5, 2026, the first day with a puzzle. Days without a puzzle are greyed out.
 
 - **Guesses are unlimited.** Start with the agent, map and event. A wrong guess or skip unlocks the masked **first frame**, then a second unlocks the muted **clip**. Use the tabs to revisit clues. After six misses or skips (`SOUND_AFTER` in `rules.js`), you can unmute. The masks stay on while guessing. Solving also unlocks optional audio and name reveal.
 - Games previously closed as missed can be resumed. A later archive solve leaves the original daily outcome intact. Shares report the exact total and show up to the last ten turns.
@@ -41,7 +50,7 @@ These are the only scheduled puzzles. Each becomes available at local midnight. 
 - A player’s whole Tier 1 career counts, so a tile lists every team they have been on and every region they have played in. The player card shows the team, country and role from the time of the play, which come from the puzzle.
 - A correct guess opens the player card with the pro’s headshot, their stats from the event, and share and archive buttons. **Player card** in the result panel reopens it. It also shows a [difficulty rank and a fun fact](#difficulty-and-fun-facts). A player without a fact shows **Coming soon**.
 - The switch to the left of **Archive** changes between light and night mode. Each has its own colors and arena photo. The game starts in night mode and remembers the choice.
-- Progress lives in `localStorage` under `guess-the-pro:daily:<date>:<id>`, after the game’s old name. Only games finished on their release date count toward daily stats. A missed day breaks a streak. For a fresh test, use a private browser window or clear just that puzzle’s key and reload.
+- Progress lives in `localStorage` under `guess-the-pro:daily:<date>:<id>`, after the game’s old name. The first daily guess or skip counts as a play. Only a solve on release day counts as a daily win. Older unfinished records do not distinguish daily from archive starts. Stats offers JSON backup, import preview and reset for released puzzles. Import skips existing records. Export temporary progress before navigating away if saving is unavailable. A missed day breaks a streak. For a fresh test, use a private browser window or clear just that puzzle’s key and reload.
 
 ## Where to make changes
 
@@ -52,6 +61,7 @@ These are the only scheduled puzzles. Each becomes available at local midnight. 
 | [arena.jpg](arena.jpg), [crowd.jpg](crowd.jpg) | The backgrounds of night and light mode. `body::before` in `style.css` blurs and dims them. |
 | [fonts/](fonts) | Anton and DINish, with their licenses |
 | [rules.js](rules.js) | Turn progression, audio unlock, release selection, roster merging, comparisons and streaks |
+| [saves.js](saves.js) | Validates local saves and handles guest backup and import |
 | [game.js](game.js) | Search, turns, clues, archive, persistence, sharing and UI events |
 | [player.js](player.js), [player.css](player.css) | Clip playback, masking, seek controls and post-game name reveal |
 | [puzzles.js](puzzles.js) | Live puzzle schedule, answers and source timestamps |
@@ -95,7 +105,7 @@ All times are in **seconds from the start of the original recording**. Coordinat
 | Field | Format |
 | --- | --- |
 | `matchId`, `round` | Numeric VLR match ID as a string, and the one-based round number on the map including overtime |
-| `clip` | Source `file` and/or `youtube` video ID, `credit`, `start` and `end`. `censored: true` means every name is covered in the uploaded video itself, so it needs no masks and YouTube can play it before solving. |
+| `clip` | Source `file` and/or `youtube` video ID, `credit`, `start` and `end`. `censored: true` means every name is covered in the uploaded video itself, so it needs no additional masks. Set `localOnly: true` for a demo with no hosted clip. |
 | `blurs` | Array of opaque rectangles `[left, top, width, height]`. Append `from, to` for a timed mask. |
 | `hide` | Array of `[from, to]` intervals that black out the whole frame |
 | `tags` | One track per moving name. Each track contains ordered `[time, left, top, width, height]` keyframes. The player interpolates between them. |
@@ -145,11 +155,14 @@ python update_facts.py --show 438
 
 ## Verify changes
 
+With the local clips available, run `node release-check.mjs 2026-12-17` to check this schedule. Replace the date to check a different 14-day window. This checks local files only and does not contact Cloudflare.
+
 With Python and Node.js 20+ installed, run these offline tests from the repository root.
 
 ```sh
 python -B -m unittest discover -s tests
-node --test
+node --test tests/*.test.js tests/*.test.mjs
+node build.mjs
 ```
 
 For a gameplay smoke test, open #2 in a fresh browser session and guess **paTiTek**. Check for partial team and role matches, the same region, a different country and the first frame. Skip once for the clip. Verify that turn seven offers optional sound, the masks remain and turn eight still accepts guesses. Reload, solve, check the share grid and open the archive. Playing an older day should leave daily stats unchanged. Switch themes and reload to check that the choice stays.
@@ -159,7 +172,7 @@ For a gameplay smoke test, open #2 in a fresh browser session and guess **paTiTe
 **Future goal for the still clue.** Show the moment of the first elimination in each clip. The editor currently captures the opening frame. When implementing this change, let the reviewer verify the elimination timestamp, preview the masks active at that moment and confirm the saved image hides player names. Keep the full clip’s playback start unchanged.
 
 1. Review the six candidates in `part2.js`, then schedule one verified clip per day. Keep the VCT broadcast style.
-2. Add automated tests for midnight rollover and streaks.
+2. Check the launch calendar and availability with `node release-check.mjs YYYY-MM-DD`.
 3. Before bringing the website back, check that the clips play from R2. The current static client exposes answers and future puzzle data in source. If spoiler resistance matters, serve only released puzzles and validate guesses on a server.
 
 Fan project. Unaffiliated with Riot Games. Player data comes from [VLR.gg](https://www.vlr.gg/). The two ability icons in `icons/`, the rank icons, agent art, map art and event logos belong to Riot Games. The event logos load from VLR.gg and the rest from [valorant-api.com](https://valorant-api.com/). Clip credits are stored with each puzzle.

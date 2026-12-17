@@ -7,12 +7,6 @@
     node.append(...kids);
     return node;
   };
-  const load = (key, fallback) => {
-    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
-  };
-  const save = (key, value) => {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage is off: play on without saving */ }
-  };
   const say = (text, where = "note") => { $(where).textContent = text; };
   const showNumbers = (id, pairs) => $(id).replaceChildren(...pairs.map(([label, value]) =>
     el("li", {}, el("strong", { textContent: value }), el("span", { textContent: label }))));
@@ -43,17 +37,43 @@
 
   /* ---------- Game state ---------- */
 
-  const gameKey = p => `guess-the-pro:daily:${p.date}:${p.id}`;
-  const readGame = p => load(gameKey(p), { guesses: [] });
+  let storage;
+  try { storage = window.localStorage; } catch { /* unavailable in some browsers */ }
+  const saves = window.VCTSaves.create(storage, released, text => say(text, "storage-note"));
+  const readGame = saves.read;
+  async function exclusive(fn) {
+    // A browser may deny Web Locks on a local file or in private mode.
+    let started = false;
+    try {
+      if (navigator.locks?.request) {
+        return await navigator.locks.request("vctdle-history", () => {
+          started = true;
+          return fn();
+        });
+      }
+    } catch (error) {
+      if (started) throw error;
+    }
+    return fn();
+  }
   // Saved guesses only say who was guessed, so they always show the current player details.
+  const profilesByKey = new Map(players.map(p => [p.key, p]));
+  const profilesByName = new Map();
+  for (const p of players) {
+    for (const name of rules.names(p)) {
+      profilesByName.set(name, profilesByName.has(name) ? null : p);
+    }
+  }
   function openGame() {
     const saved = readGame(puzzle);
-    const current = g => players.find(p => p.key === g.key)
-      || players.find(p => rules.names(p).includes(rules.normalize(g.name))) || g;
+    const current = g => profilesByKey.get(g.key)
+      || (!g.key.startsWith("vlr:") && profilesByName.get(rules.normalize(g.name))) || g;
     return rules.resume({ ...saved, guesses: saved.guesses.map(g => g && current(g)) }, solution);
   }
-  const saveGame = () => save(gameKey(puzzle), {
-    ...game, guesses: game.guesses.map(g => g && { key: g.key, name: g.name }),
+  const snapshot = () => JSON.stringify(readGame(puzzle));
+  let revision = snapshot();
+  addEventListener("storage", e => {
+    if ((!e.key || e.key === window.VCTSaves.key(puzzle)) && snapshot() !== revision) location.reload();
   });
   let game = openGame();
   const solved = () => game.finished === "Solved";
@@ -61,23 +81,58 @@
   const canUnmute = () => rules.hasSound(misses(), solved());
   const videoAccess = () => ({ canUnmute: canUnmute(), solved: solved() });
 
+  let month = puzzle.date.slice(0, 7);
   function renderArchive() {
-    const rows = rules.calendar(released, today, window.FIRST_DAY).map(({ date: day, puzzle: p }) => {
+    const days = rules.calendar(released, today, window.FIRST_DAY);
+    const months = [...new Set(days.map(d => d.date.slice(0, 7)))];
+    const current = months.indexOf(month);
+    const nav = (label, offset) => el("button", {
+      type: "button", className: "pill", textContent: label, disabled: !months[current + offset],
+      onclick() {
+        month = months[current + offset];
+        renderArchive();
+        $("calendar").querySelector("strong").focus();
+      },
+    });
+    const first = new Date(month + "-01T12:00:00");
+    const title = first.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    const grid = el("div", { className: "month-grid" });
+    for (const day of "Su Mo Tu We Th Fr Sa".split(" ")) grid.append(el("span", { textContent: day }));
+    for (let i = 0; i < first.getDay(); i++) grid.append(el("span"));
+    const rows = [];
+    const byDate = new Map(days.map(d => [d.date, d.puzzle]));
+    for (let i = 1; i <= new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(); i++) {
+      const day = month + "-" + String(i).padStart(2, "0");
+      const p = byDate.get(day);
       const date = day === today ? "Today" : formatDate(day);
+      const cell = el(p ? "a" : "span", { textContent: String(i) });
+      grid.append(cell);
+      if (day === today) cell.setAttribute("aria-current", "date");
       if (!p) {
-        return el("li", {}, el("div", {},
-          el("span", { textContent: date }), el("small", { textContent: "No puzzle" })));
+        cell.dataset.state = "empty";
+        cell.setAttribute("aria-label", date + ", unavailable");
+        continue;
       }
       const saved = p === puzzle ? game : rules.resume(readGame(p));
-      const status = saved.finished || (saved.guesses.length ? "In progress" : "Unplayed");
+      const turns = saved.guesses.length;
+      const status = saved.finished ? (saved.dailyResult === "won" ? "Daily" : "Archive") + " · " + turns + (turns === 1 ? " turn" : " turns")
+        : turns ? "In progress" : "Unplayed";
+      cell.dataset.state = saved.dailyResult === "won" ? "won" : saved.finished ? "archive" : turns ? "played" : "unplayed";
+      cell.href = "#" + p.id;
+      cell.setAttribute("aria-label", date + ", " + status + (p.clip.localOnly ? ", local video demo" : ""));
+      cell.onclick = () => $("archive").close();
       const link = el("a", { href: "#" + p.id },
-        el("span", { textContent: `#${p.id} · ${date}` }),
+        el("span", { textContent: `#${p.id} · ${date}${p.clip.localOnly ? " · Demo" : ""}` }),
         el("small", { textContent: status }));
       if (p === puzzle) link.setAttribute("aria-current", "page");
       link.addEventListener("click", () => $("archive").close());
-      return el("li", {}, link);
-    });
-    $("days").replaceChildren(...rows);
+      rows.unshift(el("li", {}, link));
+    }
+    $("calendar").replaceChildren(
+      el("div", { className: "month-nav" }, nav("Previous", 1), el("strong", { tabIndex: -1, textContent: title }), nav("Next", -1)),
+      grid, el("p", { className: "month-key", textContent: "✓ Daily solve   + Archive solve   • In progress" }));
+    $("days").replaceChildren(...(rows.length ? rows : [el("li", { textContent: "No puzzles this month." })]));
+    $("days").scrollTop = 0;
   }
 
   function formatDate(date) {
@@ -88,17 +143,19 @@
   // guess is a player, or null when the turn was skipped.
   function takeTurn(guess) {
     if (solved()) return;
-    // Check again on submit in case another tab already finished this puzzle.
-    const saved = openGame();
-    if (saved.finished || saved.guesses.length > game.guesses.length) {
-      game = saved;
-      render();
-      say("Your progress was updated in another tab.");
-      return;
-    }
+    const expected = revision;
+    exclusive(() => {
+      if (expected === revision) submitTurn(guess);
+    });
+  }
+
+  function submitTurn(guess) {
+    if (solved()) return;
+    if (rules.dayKey() !== today || snapshot() !== revision) return location.reload();
     const before = unlocked().length;
     game = rules.takeTurn(game, guess, solution, isDaily && rules.dayKey() === today);
-    saveGame();
+    saves.write(puzzle, game);
+    revision = snapshot();
     render(true);
     if (solved()) {
       say("");
@@ -163,7 +220,7 @@
 
     const { youtube, credit } = puzzle.clip;
     $("credit").replaceChildren(...(credit ? ["Clip by ", youtube
-      ? el("a", { href: `https://www.youtube.com/watch?v=${youtube}`, target: "_blank", rel: "noopener", textContent: credit })
+      ? el("a", { href: `https://www.youtube.com/watch?v=${encodeURIComponent(youtube)}&t=${Math.floor(puzzle.clip.start || 0)}`, target: "_blank", rel: "noopener noreferrer", textContent: credit })
       : credit] : []));
   }
 
@@ -195,7 +252,7 @@
     const { label, url } = fact.source || {};
     if (!label) return;
     $("reward-source").replaceChildren("From ", /^https:\/\//.test(url)
-      ? el("a", { href: url, target: "_blank", rel: "noopener", textContent: label }) : label);
+      ? el("a", { href: url, target: "_blank", rel: "noopener noreferrer", textContent: label }) : label);
   }
 
   // The player card. Team, country and role are from the time of the play.
@@ -227,14 +284,68 @@
     const s = rules.stats(released, today, p => p === puzzle ? game : readGame(p));
     const rate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
     showNumbers("numbers", [["Played", s.played], ["Solved", `${rate}%`], ["Streak", s.streak], ["Best streak", s.best]]);
+    const counts = Object.entries(s.spread);
+    const total = counts.reduce((sum, [n, games]) => sum + Number(n) * games, 0);
+    const best = counts[0]?.[0];
+    $("personal-best").textContent = s.wins
+      ? `Best solve · ${best} ${best === "1" ? "turn" : "turns"}  /  Average · ${(total / s.wins).toFixed(1)}`
+      : "";
     const most = Math.max(1, ...Object.values(s.spread));
     // Only draw observed counts. A solve on turn 100 should not add 99 empty bars.
-    $("spread").replaceChildren(...Object.entries(s.spread).map(([attempts, n]) => {
+    $("spread").replaceChildren(...counts.map(([attempts, n]) => {
       const bar = el("span", { className: "bar", textContent: n });
       bar.style.width = `${Math.max(9, (n / most) * 100)}%`;
       return el("li", {}, el("span", { textContent: attempts }), bar);
     }));
     $("no-solves").hidden = s.wins > 0;
+    renderSaveTools();
+  }
+
+  function renderSaveTools() {
+    const note = el("p", { textContent: "History stays in this browser. Export a backup before changing devices." });
+    note.setAttribute("role", "status");
+    const actions = el("div", { className: "actions" });
+    const button = (textContent, onclick) => el("button", { type: "button", className: "pill", textContent, onclick });
+    function confirmAction(text, label, action) {
+      note.textContent = text;
+      const cancel = button("Cancel", renderSaveTools);
+      actions.replaceChildren(cancel, button(label, async () => {
+        try {
+          await exclusive(action);
+          location.reload();
+        } catch {
+          renderSaveTools();
+          $("save-tools").querySelector("p").textContent = "Could not update history. Check available storage.";
+        }
+      }));
+      cancel.focus();
+    }
+    const picker = el("input", { type: "file", accept: ".json", hidden: true });
+    picker.onchange = async () => {
+      const file = picker.files[0];
+      picker.value = "";
+      if (!file) return;
+      try {
+        if (file.size > VCTSaves.maxBytes) throw new Error();
+        const plan = saves.preview(await file.text());
+        if (!plan.additions.length) {
+          note.textContent = "No new games. Existing saves are kept.";
+          return;
+        }
+        confirmAction(`Add ${plan.additions.length} games? ${plan.skipped} existing saves will be skipped.`,
+          "Import", () => saves.merge(plan));
+      } catch {
+        note.textContent = "Choose a valid VCTdle backup up to 5 MB containing only released puzzles.";
+      }
+    };
+    actions.append(button("Export", () => {
+      const blob = new Blob([saves.backup()], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      el("a", { href: url, download: "VCTdle-" + today + ".json" }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }), button("Import", () => picker.click()), button("Reset", () =>
+      confirmAction("Delete all released puzzle history and streaks in this browser? This cannot be undone.", "Delete history", saves.reset)));
+    $("save-tools").replaceChildren(el("h3", { textContent: "Saved games" }), note, actions, picker);
   }
 
   /* ---------- Picking a player ---------- */
@@ -262,6 +373,21 @@
       .slice(0, 40);
   }
 
+  function positionOptions() {
+    if (list.hidden) return;
+    const rect = input.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const top = viewport?.offsetTop || 0;
+    const below = top + (viewport?.height || innerHeight) - rect.bottom - 8;
+    const above = rect.top - top - document.querySelector(".top").offsetHeight - 8;
+    const flip = below < 156 && above > below;
+    list.classList.toggle("above", flip);
+    list.style.maxHeight = Math.max(44, Math.min(342, flip ? above : below)) + "px";
+  }
+  window.visualViewport?.addEventListener("resize", positionOptions);
+  window.visualViewport?.addEventListener("scroll", positionOptions);
+  window.addEventListener("resize", positionOptions);
+
   function showOptions() {
     list.replaceChildren(...options.map((p, i) => {
       const item = el("li", { id: `option-${i}` },
@@ -273,9 +399,7 @@
       return item;
     }));
     list.hidden = !options.length;
-    // Fits the space under the text box: nine rows at most, four at least
-    const space = innerHeight - input.getBoundingClientRect().bottom - 12;
-    list.style.maxHeight = `${Math.max(152, Math.min(342, space))}px`;
+    positionOptions();
     input.setAttribute("aria-expanded", String(options.length > 0));
     if (active < 0) {
       input.removeAttribute("aria-activedescendant");
@@ -308,7 +432,7 @@
     say(input.value.trim() && !options.length ? "No player or team by that name." : "");
   });
   input.addEventListener("keydown", (e) => {
-    if (!options.length) return;
+    if (e.isComposing || !options.length) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       active = (active + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
@@ -414,7 +538,12 @@
 
   if (available.includes("intel")) drawIntel();
   if (puzzle.still) {
-    $("frame").append(el("img", { src: puzzle.still, alt: "The first frame of the clip, with the names covered" }));
+    const still = el("img", { alt: "First frame of the play on " + puzzle.map + " with player names hidden" });
+    still.addEventListener("error", () => still.replaceWith(el("p", {
+      className: "unavailable", textContent: "Still unavailable. You can keep guessing or skip to the clip.",
+    })));
+    still.src = puzzle.still;
+    $("frame").append(still);
   }
   $("clues").hidden = available.length < 2;
   $("clues").append(...available.map(name => {
@@ -485,15 +614,19 @@
   };
   window.addEventListener("pageshow", refreshDate);
   document.addEventListener("visibilitychange", refreshDate);
-  const midnight = new Date();
-  midnight.setHours(24, 0, 0, 0);
-  setTimeout(refreshDate, midnight - Date.now() + 100);
+  function checkMidnight() {
+    if (rules.dayKey() !== today) return location.reload();
+    const midnight = new Date();
+    midnight.setHours(24, 0, 0, 0);
+    setTimeout(checkMidnight, Math.min(60000, Math.max(100, midnight - Date.now() + 100)));
+  }
+  checkMidnight();
 
   /* ---------- Start ---------- */
 
   $("edition").textContent = [
     isDaily ? "Today" : released[0].date < today && !location.hash ? "Latest puzzle" : "Archive",
-    "Puzzle #" + puzzle.id, formatDate(puzzle.date),
+    "Puzzle #" + puzzle.id, formatDate(puzzle.date), ...(puzzle.clip.localOnly ? ["Local video demo"] : []),
   ].join(" · ");
   $("intro").textContent = `${puzzle.title}. You have unlimited guesses.`;
   $("help-sound").textContent = `You can unmute the clip after ${rules.SOUND_AFTER} wrong guesses or skips, or when you solve the puzzle. Commentary may give away the answer.`;

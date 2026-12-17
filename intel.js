@@ -5,6 +5,21 @@ window.INTEL = {
   // Keyed by the puzzle's event. The coordinates are the host city's, written like VALORANT writes a map's.
   // darkLogo is for a black logo, which is turned white so that it shows.
   events: {
+    "VCT 2026 Pacific Kickoff": {
+      logo: "https://owcdn.net/img/640f5ae002674.png",
+      place: "Seoul, South Korea", coordinates: "37°34'N, 126°59'E",
+    },
+    "VCT 2026 Pacific Stage 1": {
+      logo: "https://owcdn.net/img/640f5ae002674.png",
+    },
+    "VCT 2026 EMEA Stage 1": {
+      logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
+      place: "Berlin, Germany", coordinates: "52°31'N, 13°24'E",
+    },
+    "VCT 2026 Masters Santiago": {
+      logo: "https://owcdn.net/img/692fc18a04f4a.png",
+      place: "Santiago, Chile", coordinates: "33°27'S, 70°40'W",
+    },
     "VCT 2024 Masters Shanghai": {
       logo: "https://owcdn.net/img/603bfd7bf3f54.png",
       place: "Shanghai, China", coordinates: "31°14'N, 121°28'E",

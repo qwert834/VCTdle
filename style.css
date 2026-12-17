@@ -29,7 +29,7 @@
 :root, .stage {
   color-scheme: dark;
   --text: #f4f7f9;
-  --muted: rgb(255 255 255 / 0.55);
+  --muted: rgb(255 255 255 / 0.72);
   --panel: rgb(18 27 35 / 0.94);
   --line: rgb(255 255 255 / 0.3);
   --green: #4be9c3;
@@ -37,7 +37,7 @@
   --gold: #ecd08a;
   --accent: var(--green);
   --bar: rgb(15 25 32 / 0.98);
-  --label: rgb(255 255 255 / 0.5);
+  --label: rgb(255 255 255 / 0.7);
   --row: rgb(255 255 255 / 0.12);
   --row-hover: rgb(255 255 255 / 0.22);
   --ink: #0f1920;
@@ -346,6 +346,7 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 #options {
   position: absolute;
   inset: calc(100% + 2px) 0 auto;
+  z-index: 3;
   overflow-y: auto;
   padding: 0;
   border: 1px solid var(--edge);
@@ -515,4 +516,41 @@ body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the p
 /* High contrast settings drop background colours, which would make a match look like a miss */
 @media (forced-colors: active) {
   .tile, .mark, .bar, #options li { forced-color-adjust: none; }
+}
+
+
+/* Guest history. Marks distinguish outcomes even with the colors turned off. */
+#storage-note:not(:empty) { border-left: 3px solid var(--accent); padding: 6px 10px; margin-bottom: 8px; }
+#options.above { inset: auto 0 calc(100% + 2px); }
+#options li, #days a, #storage-note, #save-tools { overflow-wrap: anywhere; }
+#save-tools .pill, .month-nav button { white-space: normal; min-height: 42px; }
+.stats-copy, .month-key, #save-tools p { margin-top: 8px; font-size: .9rem; line-height: 1.45; color: var(--muted); }
+#save-tools [role="status"] { color: var(--text); }
+#save-tools button:disabled, .month-nav button:disabled { opacity: .48; cursor: default; }
+.month-nav { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-block: 16px 6px; }
+.month-nav strong { text-align: center; }
+.month-nav button { padding-inline: 12px; min-width: 42px; border: 0; background: var(--row); color: inherit; font: inherit; cursor: pointer; }
+.month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; font-variant-numeric: tabular-nums; }
+.month-grid > * { display: grid; place-items: center; font-size: .85rem; color: var(--muted); }
+.month-grid [data-state] { position: relative; min-height: 40px; }
+.month-grid a { color: inherit; background: var(--row); font-weight: 700; text-decoration: none; }
+.month-grid a[data-state="won"] { background: var(--green); color: #0f1920; }
+.month-grid a[data-state="archive"] { background: #215c53; color: white; }
+.month-grid a[data-state="played"] { background: var(--gold); color: #0f1920; }
+.month-grid [data-state]::after { position: absolute; bottom: 0; right: 2px; font: bold 11px/1 sans-serif; }
+.month-grid [data-state="won"]::after { content: "✓"; }
+.month-grid [data-state="archive"]::after { content: "+"; }
+.month-grid [data-state="played"]::after { content: "•"; }
+.month-grid [aria-current="date"] { box-shadow: inset 0 0 0 2px currentColor; }
+.month-grid a:is(:hover,:focus-visible) { outline: 2px solid var(--text); outline-offset: 1px; }
+#archive { max-height: 92dvh; }
+#days { max-height: 32svh; }
+#days small { text-align: right; }
+#stats, #archive { overscroll-behavior: contain; }
+#frame .unavailable { display: grid; place-items: center; height: 100%; padding: 16px; text-align: center; }
+@media (max-width: 400px) {
+  .month-grid { gap: 2px; }
+  .month-grid [data-state] { min-height: 37px; }
+  #numbers { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .month-nav button { padding-inline: 6px; }
 }

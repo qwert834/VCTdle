@@ -11,7 +11,7 @@
 // still    The first frame of the clip, shown in the second round. Cover the names in the picture itself.
 // clip     { youtube: "VIDEO_ID" } or { file: "clips/name.mp4" }, plus start and end.
 //          Add censored: true if every name is already covered in the uploaded video itself.
-//          It then needs no blurs, and YouTube can play it before the puzzle is solved.
+//          It then needs no blurs. Original YouTube links are available after the solve.
 // hide     Stretches to black out: [from, to], for when the view is another player's.
 // blurs    Names that stay in one place: [left, top, width, height] in percent of the frame.
 //          Add two more numbers, from and to, for names that only show for a while.
@@ -23,9 +23,181 @@
 //          Four fit in a row. The headshot and profile link come from the player's id.
 
 // The archive lists every day back to this one. Days without a puzzle are greyed out.
-window.FIRST_DAY = "2026-12-05";
+// Classic browser script for the game and editor, CommonJS data for the build and Worker bundle.
+const vctSchedule = typeof window === "undefined" ? module.exports : window;
+vctSchedule.FIRST_DAY = "2026-12-05";
 
-window.PUZZLES = [
+vctSchedule.PUZZLES = [
+  // Private launch queue, Dec 17-30. Review footage and results before opening public routes.
+  {
+    id: 31,
+    matchId: "729747", round: 4,
+    date: "2026-12-30",
+    title: "A clutch on Summit",
+    event: "VCT 2026 Americas Stage 2",
+    player: { id: "26171", name: "Demon1", team: "ENVY", region: "Americas", country: "United States", role: "Sentinel" },
+    agent: "Chamber", map: "Summit", still: "stills/31.jpg",
+    clip: { file: "clips/clip-029.mp4", start: 0, end: 8.5, censored: true },
+    summary: "Demon1 won round 4 for ENVY against Sentinels on Summit, VCT 2026 Americas Stage 2.",
+    stats: [["ACS", "187"], ["K:D", "1.01"], ["ADR", "123.4"], ["Most kills", "25"]],
+  },
+  {
+    id: 24,
+    matchId: "660383", round: 13,
+    date: "2026-12-29",
+    title: "A clutch on Pearl",
+    event: "VCT 2026 EMEA Stage 1",
+    player: { id: "49346", name: "echo", team: "Eternal Fire", region: "EMEA", country: "Turkey", role: "Sentinel" },
+    agent: "Cypher", map: "Pearl", still: "stills/24.jpg",
+    clip: { file: "clips/clip-022.mp4", start: 0, end: 5.5, censored: true },
+    summary: "echo won round 13 for Eternal Fire against FUT Esports on Pearl, VCT 2026 EMEA Stage 1.",
+    stats: [["ACS", "215"], ["K:D", "1.06"], ["ADR", "138.3"], ["Most kills", "25"]],
+  },
+  {
+    id: 16,
+    matchId: "644713", round: 10,
+    date: "2026-12-28",
+    title: "A clutch on Lotus",
+    event: "VCT 2026 EMEA Stage 1",
+    player: { id: "15639", name: "chloric", team: "Natus Vincere", region: "EMEA", country: "United States", role: "Initiator" },
+    agent: "Fade", map: "Lotus", still: "stills/16.jpg",
+    clip: { file: "clips/clip-014.mp4", start: 0, end: 13.1, censored: true },
+    summary: "chloric won round 10 for Natus Vincere against Team Heretics on Lotus, VCT 2026 EMEA Stage 1.",
+    stats: [["ACS", "169"], ["K:D", "0.92"], ["ADR", "112.5"], ["Most kills", "20"]],
+  },
+  {
+    id: 22,
+    matchId: "729752", round: 12,
+    date: "2026-12-27",
+    title: "A clutch on Breeze",
+    event: "VCT 2026 Americas Stage 2",
+    player: { id: "12872", name: "david", team: "BESTIA", region: "Americas", country: "Chile", role: "Sentinel" },
+    agent: "Cypher", map: "Breeze", still: "stills/22.jpg",
+    clip: { file: "clips/clip-020.mp4", start: 0, end: 10.0, censored: true },
+    summary: "david won round 12 for BESTIA against Cloud9 on Breeze, VCT 2026 Americas Stage 2.",
+    stats: [["ACS", "194"], ["K:D", "1.06"], ["ADR", "135.9"], ["Most kills", "18"]],
+  },
+  {
+    id: 18,
+    matchId: "644678", round: 11,
+    date: "2026-12-26",
+    title: "A clutch on Fracture",
+    event: "VCT 2026 Pacific Stage 1",
+    player: { id: "34926", name: "oonzmlp", team: "VARREL", region: "Pacific", country: "South Korea", role: "Initiator" },
+    agent: "Breach", map: "Fracture", still: "stills/18.jpg",
+    clip: { file: "clips/clip-016.mp4", start: 0, end: 10.0, censored: true },
+    summary: "oonzmlp won round 11 for VARREL against ZETA DIVISION on Fracture, VCT 2026 Pacific Stage 1.",
+    stats: [["ACS", "233"], ["K:D", "1.19"], ["ADR", "151.0"], ["Most kills", "29"]],
+  },
+  {
+    id: 29,
+    matchId: "595657", round: 8,
+    date: "2026-12-25",
+    title: "A clutch on Corrode",
+    event: "VCT 2026 Pacific Kickoff",
+    player: { id: "17086", name: "something", team: "Paper Rex", region: "Pacific", country: "Russia", role: "Duelist" },
+    agent: "Waylay", map: "Corrode", still: "stills/29.jpg",
+    clip: { file: "clips/clip-027.mp4", start: 0, end: 10.2, censored: true },
+    summary: "something won round 8 for Paper Rex against DRX on Corrode, VCT 2026 Pacific Kickoff.",
+    stats: [["ACS", "187"], ["K:D", "1.00"], ["ADR", "124.4"], ["Most kills", "25"]],
+  },
+  {
+    id: 25,
+    matchId: "684610", round: 15,
+    date: "2026-12-24",
+    title: "A clutch on Lotus",
+    event: "VCT 2026 Masters London",
+    player: { id: "9780", name: "Jamppi", team: "Team Vitality", region: "EMEA", country: "Finland", role: "Initiator" },
+    agent: "Fade", map: "Lotus", still: "stills/25.jpg",
+    clip: { file: "clips/clip-023.mp4", start: 0, end: 22.6, censored: true },
+    summary: "Jamppi won round 15 for Team Vitality against Dragon Ranger Gaming on Lotus, VCT 2026 Masters London.",
+    stats: [["ACS", "171"], ["K:D", "0.87"], ["ADR", "109.0"], ["Most kills", "23"]],
+  },
+  {
+    id: 17,
+    matchId: "712818", round: 17,
+    date: "2026-12-23",
+    title: "A clutch on Split",
+    event: "VCT 2026 EMEA Stage 2",
+    player: { id: "15735", name: "KROSTALY", team: "FUT Esports", region: "EMEA", country: "Turkey", role: "Initiator" },
+    agent: "Skye", map: "Split", still: "stills/17.jpg",
+    clip: { file: "clips/clip-015.mp4", start: 0, end: 4.7, censored: true },
+    summary: "KROSTALY won round 17 for FUT Esports against BBL Esports on Split, VCT 2026 EMEA Stage 2.",
+    stats: [["ACS", "180"], ["K:D", "0.98"], ["ADR", "120.6"], ["Most kills", "27"]],
+  },
+  {
+    id: 21,
+    matchId: "660392", round: 24,
+    date: "2026-12-22",
+    title: "A clutch on Haven",
+    event: "VCT 2026 EMEA Stage 1",
+    player: { id: "8369", name: "yetujey", team: "FUT Esports", region: "EMEA", country: "Turkey", role: "Sentinel" },
+    agent: "Cypher", map: "Haven", still: "stills/21.jpg",
+    clip: { file: "clips/clip-019.mp4", start: 0, end: 6.6, censored: true },
+    summary: "yetujey won round 24 for FUT Esports against Team Heretics on Haven, VCT 2026 EMEA Stage 1.",
+    stats: [["ACS", "182"], ["K:D", "1.06"], ["ADR", "125.0"], ["Most kills", "27"]],
+  },
+  {
+    id: 14,
+    matchId: "706350", round: 9,
+    date: "2026-12-21",
+    title: "A clutch on Summit",
+    event: "VCT 2026 Americas Stage 2",
+    player: { id: "34057", name: "Jerrwin", team: "Sentinels", region: "Americas", country: "India", role: "Duelist" },
+    agent: "Waylay", map: "Summit", still: "stills/14.jpg",
+    clip: { file: "clips/clip-012.mp4", start: 0, end: 12.3, censored: true },
+    summary: "Jerrwin won round 9 for Sentinels against Cloud9 on Summit, VCT 2026 Americas Stage 2.",
+    stats: [["ACS", "195"], ["K:D", "0.88"], ["ADR", "128.7"], ["Most kills", "25"]],
+  },
+  {
+    id: 19,
+    matchId: "595647", round: 19,
+    date: "2026-12-20",
+    title: "A clutch on Pearl",
+    event: "VCT 2026 Pacific Kickoff",
+    player: { id: "27254", name: "Leviathan", team: "FULL SENSE", region: "Pacific", country: "Thailand", role: "Controller" },
+    agent: "Astra", map: "Pearl", still: "stills/19.jpg",
+    clip: { file: "clips/clip-017.mp4", start: 0, end: 13.4, censored: true },
+    summary: "Leviathan won round 19 for FULL SENSE against DetonatioN FocusMe on Pearl, VCT 2026 Pacific Kickoff.",
+    stats: [["ACS", "189"], ["K:D", "0.93"], ["ADR", "126.1"], ["Most kills", "20"]],
+  },
+  {
+    id: 23,
+    matchId: "706371", round: 1,
+    date: "2026-12-19",
+    title: "A clutch on Lotus",
+    event: "VCT 2026 Americas Stage 2",
+    player: { id: "15500", name: "trent", team: "G2 Esports", region: "Americas", country: "United States", role: "Initiator" },
+    agent: "Skye", map: "Lotus", still: "stills/23.jpg",
+    clip: { file: "clips/clip-021.mp4", start: 0, end: 8.3, censored: true },
+    summary: "trent won round 1 for G2 Esports against Sentinels on Lotus, VCT 2026 Americas Stage 2.",
+    stats: [["ACS", "195"], ["K:D", "1.12"], ["ADR", "133.4"], ["Most kills", "30"]],
+  },
+  {
+    id: 20,
+    matchId: "596419", round: 18,
+    date: "2026-12-18",
+    title: "A clutch on Haven",
+    event: "VCT 2026 Americas Kickoff",
+    player: { id: "619", name: "C0M", team: "Evil Geniuses", region: "Americas", country: "United States", role: "Initiator" },
+    agent: "Sova", map: "Haven", still: "stills/20.jpg",
+    clip: { file: "clips/clip-018.mp4", start: 0, end: 19.1, censored: true },
+    summary: "C0M won round 18 for Evil Geniuses against LOUD on Haven, VCT 2026 Americas Kickoff.",
+    stats: [["ACS", "161"], ["K:D", "0.84"], ["ADR", "110.0"], ["Most kills", "18"]],
+  },
+  {
+    id: 15,
+    matchId: "626530", round: 5,
+    date: "2026-12-17",
+    title: "A clutch on Bind",
+    event: "VCT 2026 Masters Santiago",
+    player: { id: "10307", name: "marteen", team: "Gentle Mates", region: "EMEA", country: "Czechia", role: "Duelist" },
+    agent: "Yoru", map: "Bind", still: "stills/15.jpg",
+    clip: { file: "clips/clip-013.mp4", start: 0, end: 30.1, censored: true },
+    summary: "marteen won round 5 for Gentle Mates against Team Liquid on Bind, VCT 2026 Masters Santiago.",
+    stats: [["ACS", "268"], ["K:D", "1.43"], ["ADR", "169.1"], ["Most kills", "30"]],
+  },
+
   {
     id: 12,
     matchId: "754735", round: 12,
@@ -47,7 +219,7 @@ window.PUZZLES = [
     player: { id: "21328", name: "Wo0t", team: "Team Heretics", region: "EMEA", country: "Turkey", role: "Duelist" },
     agent: "Jett", map: "Icebox", still: "stills/2.jpg",
     clip: {
-      file: "Most Iconic Clips in VCT History - havens8 (1080p).mp4",
+      localOnly: true, file: "Most Iconic Clips in VCT History - havens8 (1080p).mp4",
       youtube: "RIk9HWTy_9w", credit: "havens8", start: 388, end: 401.15,
     },
     // Replay HUD. End before the broadcast cuts to the team's celebration.
@@ -68,7 +240,7 @@ window.PUZZLES = [
     title: "An Operator ace on Split",
     player: { id: "17976", name: "florescent", team: "Apeks", region: "EMEA", country: "Canada", role: "Duelist" },
     agent: "Yoru", map: "Split", still: "stills/1.jpg",
-    clip: { youtube: "K9yJrZrUoRI", start: 5.9, end: 36.9, credit: "Flash & Frags | VALORANT" },
+    clip: { localOnly: true, youtube: "K9yJrZrUoRI", start: 5.9, end: 36.9, credit: "Flash & Frags | VALORANT" },
     hide: [[0, 5.717], [24.366, 26.95]], // teammates' views, where florescent's name tag floats past
     blurs: [
       // Top of the screen: earlier maps, event, sponsor, then the two teams

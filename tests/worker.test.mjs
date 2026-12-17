@@ -4,7 +4,10 @@ import { readFile } from "node:fs/promises";
 
 // Load the source as a module, because the repository has no package.json.
 const source = await readFile(new URL("../worker.js", import.meta.url), "utf8");
-const { default: worker } = await import("data:text/javascript," + encodeURIComponent(source));
+const scheduleURL = new URL("../puzzles.js", import.meta.url).href;
+const { default: worker } = await import("data:text/javascript," + encodeURIComponent(
+  source.replace('"./puzzles.js"', JSON.stringify(scheduleURL))));
+test.before(() => { Date.now = () => Date.parse("2026-12-17T12:00Z"); });
 
 const bytes = new TextEncoder().encode("0123456789");
 const details = { size: bytes.length, httpEtag: '"abc"' };
@@ -52,6 +55,37 @@ test("byte ranges for seeking", async () => {
 test("only clips come from the bucket", async () => {
   assert.equal((await ask("/clips/clip-999.mp4")).status, 404);
   assert.equal((await ask("/clips/clip-001.mp4", { method: "DELETE" })).status, 405);
-  assert.equal(await (await ask("/clips/secret.csv")).text(), "site");
+  assert.equal((await ask("/clips/secret.csv")).status, 404);
   assert.equal(await (await ask("/index.html")).text(), "site");
+});
+
+test("malformed or multiple ranges fail without sending a whole video", async () => {
+  for (const value of ["bytes=-0", "bytes=8-2", "bytes=1-,2-", "bytes=-", "bytes=9007199254740992-"]) {
+    assert.equal((await range(value)).status, 416);
+  }
+  assert.equal(await (await range("bytes=-20")).text(), "0123456789");
+});
+
+test("only scheduled clips after first local midnight can reach R2", async () => {
+  const locked = path => worker.fetch(new Request("https://example.test" + path), {});
+  assert.equal((await locked("/clips/clip-999.mp4")).status, 404);
+  const now = Date.now;
+  try {
+    Date.now = () => Date.parse("2026-12-04T09:59:59Z");
+    assert.equal((await locked("/clips/clip-001.mp4?date=2099")).status, 404);
+    Date.now = () => Date.parse("2026-12-04T10:00:00Z");
+    const response = await ask("/clips/clip-001.mp4");
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Cross-Origin-Resource-Policy"), "same-origin");
+  } finally { Date.now = now; }
+});
+
+test("video requests restrict browser embedding and handle a failed storage binding", async () => {
+  const url = "https://example.test/clips/clip-001.mp4";
+  const blocked = await worker.fetch(new Request(url, { headers: { "Sec-Fetch-Site": "cross-site" } }), {});
+  assert.equal(blocked.status, 403);
+  const down = await worker.fetch(new Request(url), { CLIPS: { get() { throw new Error("storage failure"); } } });
+  assert.equal(down.status, 503);
+  assert.equal(down.headers.get("Cache-Control"), "no-store");
+  assert.equal(await down.text(), "");
 });

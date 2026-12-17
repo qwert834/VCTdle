@@ -29,7 +29,8 @@ globalThis.VCTRules = (() => {
   function takeTurn(game, guess, solution, daily) {
     if (game.finished) return game;
     const next = { ...game, guesses: [...game.guesses, guess] };
-    if (guess?.key === solution.key) {
+    if (daily) next.dailyStarted = true;
+    if (guess && guess.key === solution.key) {
       next.finished = "Solved";
       if (daily) next.dailyResult = "won";
     }
@@ -114,18 +115,17 @@ globalThis.VCTRules = (() => {
     });
   }
 
-  // Only completions on the release date are eligible. Reopening an old puzzle
-  // cannot fill a gap in a streak or modify a recorded daily win.
+  // Count daily starts, including unfinished games. Older saves only recorded outcomes.
   function stats(released, today, readGame) {
     const totals = { played: 0, wins: 0, streak: 0, best: 0, spread: {} };
     let lastWin;
     const dayNumber = date => Date.parse(date) / 86400000;
     for (const p of [...released].reverse()) {
       const game = readGame(p);
-      if (!game.dailyResult) continue;
+      if (!game.dailyStarted && !game.dailyResult) continue;
       totals.played++;
-      if (game.dailyResult === "lost") {
-        totals.streak = 0;
+      if (game.dailyResult !== "won") {
+        if (p.date < today || game.dailyResult === "lost") totals.streak = 0;
         continue;
       }
       const n = game.guesses.length;
