@@ -13,6 +13,32 @@ window.INTEL = {
       logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
       place: "Berlin, Germany", coordinates: "52°31'N, 13°24'E",
     },
+    "VCT 2026 Americas Kickoff": {
+      logo: "https://owcdn.net/img/640f5ab71dfbb.png",
+      place: "Los Angeles, United States", coordinates: "34°03'N, 118°15'W",
+    },
+    "VCT 2026 EMEA Kickoff": {
+      logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
+      place: "Berlin, Germany", coordinates: "52°31'N, 13°24'E",
+    },
+    "VCT 2026 Masters London": {
+      logo: "https://owcdn.net/img/692fc18a04f4a.png",
+      place: "London, United Kingdom", coordinates: "51°30'N, 0°08'W",
+    },
+    "Valorant Champions 2026": {
+      logo: "https://owcdn.net/img/692fc60a022bb.png",
+      place: "Shanghai, China", coordinates: "31°14'N, 121°28'E",
+    },
+    // VLR lists Stage 2 under the city of its finals, so these leave the place out.
+    "VCT 2026 Americas Stage 2": {
+      logo: "https://owcdn.net/img/640f5ab71dfbb.png",
+    },
+    "VCT 2026 EMEA Stage 2": {
+      logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
+    },
+    "VCT 2026 Pacific Stage 2": {
+      logo: "https://owcdn.net/img/640f5ae002674.png",
+    },
   },
   agents: {
     "Astra": "41fb69c1-4189-7b37-f117-bcaf1e96f1bf",

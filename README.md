@@ -18,7 +18,7 @@ VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from t
 
 To keep the 299 MB demo compilation out of the Pages deployment, set the build command to `node build.mjs` and the build output directory to `dist`. The build copies the site files while excluding the demo video.
 
-Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by default. If a local video is missing, choose **Use local copy** or keep guessing from the other clues. Only local playback supports masks. The original YouTube embed becomes available after solving when a local copy is missing.
+Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by default. If a local video is missing, choose **Use local copy** or keep guessing from the other clues. Only local playback supports masks. The original YouTube embed becomes available after solving when a local copy is missing. Clips marked `censored` play from YouTube during the game.
 
 ## What is playable
 
@@ -26,6 +26,8 @@ Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by
 | --- | --- | --- |
 | [#1](http://127.0.0.1:8765/#1) · Split | 2026-12-14 | Bring your own local copy to watch before solving |
 | [#2](http://127.0.0.1:8765/#2) · Icebox | 2026-12-15 | Masked local compilation in Git LFS |
+| #3 to #11 | 2026-12-05 to 2026-12-13 | Unlisted YouTube clips with the names covered in the video |
+| [#12](http://127.0.0.1:8765/#12) · Summit | 2026-12-16 | Unlisted YouTube clip with the names covered in the video |
 
 These are the only scheduled puzzles. Each becomes available at local midnight. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<id>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is August 23, 2026. Days without a puzzle are greyed out.
 
@@ -88,7 +90,7 @@ All times are in **seconds from the start of the original recording**. Coordinat
 | Field | Format |
 | --- | --- |
 | `matchId`, `round` | Numeric VLR match ID as a string, and the one-based round number on the map including overtime |
-| `clip` | Source `file` and/or `youtube` video ID, `credit`, `start` and `end` |
+| `clip` | Source `file` and/or `youtube` video ID, `credit`, `start` and `end`. `censored: true` means every name is covered in the uploaded video itself, so it needs no masks and YouTube can play it before solving. |
 | `blurs` | Array of opaque rectangles `[left, top, width, height]`. Append `from, to` for a timed mask. |
 | `hide` | Array of `[from, to]` intervals that black out the whole frame |
 | `tags` | One track per moving name. Each track contains ordered `[time, left, top, width, height]` keyframes. The player interpolates between them. |

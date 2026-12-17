@@ -71,6 +71,11 @@ test("masks, blackouts and interpolated tags cover the whole cut in source time"
   }
 });
 
+test("only a video marked as censored can go without masks", () => {
+  assert.match(check({ blurs: [] }).join(), /unmasked/);
+  assert.deepEqual(check({ blurs: [], clip: { ...clip, censored: true } }), []);
+});
+
 test("bad rectangles, blackout intervals and tag keyframes cannot hide behind a valid mask", () => {
   for (const box of [null, [1, 2, 3], [0, 0, 0, 10], [-1, 0, 3, 3], [1, 98, 5, 4],
     [0, 0, 1, NaN], [5, 5, 1, 1, 18, 17]]) assert.ok(check({ blurs: [...play.blurs, box] }).length);

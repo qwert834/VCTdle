@@ -172,7 +172,8 @@
   }
 
   // YouTube embeds must remain unobstructed. Load the native player only on request.
-  function youtubePlayer(host, clip, fail) {
+  // Until sound is allowed, YouTube's own controls are left out, because they can unmute and show captions.
+  function youtubePlayer(host, clip, fail, canUnmute = true) {
     const slot = make("div", { className: "clip-message", textContent: "Loading YouTube…" });
     host.replaceChildren(slot);
     let player;
@@ -181,14 +182,15 @@
     function load() {
       if (!slot.isConnected) return;
       player = new YT.Player(slot, {
-        width: "100%", height: "100%",
-        playerVars: { origin: location.origin, playsinline: 1 },
+        videoId: clip.youtube, width: "100%", height: "100%",
+        playerVars: { origin: location.origin, playsinline: 1, rel: 0, ...(!canUnmute && { controls: 0, disablekb: 1 }) },
         events: {
           onReady({ target }) {
             clearTimeout(timeout);
             target.mute();
             target.cueVideoById({ videoId: clip.youtube, startSeconds: clip.start ?? 0, endSeconds: clip.end });
           },
+          onStateChange({ target }) { if (!canUnmute) target.mute(); },
           onError: () => fail(message),
         },
       });
@@ -202,6 +204,7 @@
       }));
     }
     return {
+      canUnmute,
       pause() { player?.pauseVideo?.(); },
       dispose() { clearTimeout(timeout); player?.destroy(); },
     };
@@ -224,10 +227,14 @@
       host.dispatchEvent(new Event("maskchange"));
     }
 
+    const youtube = () => select(() => youtubePlayer(host, clip, sources, unmuteAllowed));
+    // YouTube can't apply our masks, so it waits for the answer unless the video itself is censored.
+    const youtubeAllowed = () => Boolean(clip.youtube && (solved || clip.censored));
+
     function sources(message) {
       select(() => {
         const panel = make("div", { className: "clip-message" });
-        const prompt = solved && clip.youtube
+        const prompt = youtubeAllowed()
           ? "Use your own copy or watch the original on YouTube."
           : "Choose the original video file to watch with names hidden, or keep guessing without the clip.";
         const text = make("p", { textContent: message || prompt });
@@ -244,14 +251,15 @@
         const local = button("Use local copy", () => picker.click());
         local.classList.add("filled");
         panel.append(text, picker, local);
-        if (solved && clip.youtube) {
-          panel.append(button("Load YouTube clip", () => select(() => youtubePlayer(host, clip, sources))));
+        if (youtubeAllowed()) {
+          panel.append(button("Load YouTube clip", youtube));
         }
         host.replaceChildren(panel);
       });
     }
 
     if (clip.file) select(() => localPlayer(host, clip.file, { ...options, canUnmute: unmuteAllowed }, sources));
+    else if (clip.censored && clip.youtube) youtube();
     else sources();
     return {
       get canReveal() { return solved && Boolean(current?.canReveal); },
@@ -264,6 +272,8 @@
         const newlySolved = !solved && access.solved;
         solved = Boolean(access.solved);
         unmuteAllowed = solved || Boolean(access.canUnmute);
+        // Its controls are fixed when it loads, so load it again once they change.
+        if (current && "canUnmute" in current && current.canUnmute !== unmuteAllowed) return youtube();
         current?.setCanUnmute?.(unmuteAllowed);
         // A YouTube iframe can't apply our name masks. Only offer it once the
         // answer is known, even if sound became available several turns ago.
