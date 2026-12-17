@@ -1,6 +1,6 @@
 # VCTdle
 
-VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from the agent, map and event, then from the first frame of the clip, then from the muted clip itself, and compare each guess against the mystery player. It runs in the browser with plain HTML, CSS and JavaScript. There is no build step, backend, account system or hosted deployment.
+VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from the agent, map and event, then from the first frame of the clip, then from the muted clip itself, and compare each guess against the mystery player. It runs in the browser with plain HTML, CSS and JavaScript. There are no accounts. It is set up to deploy to Cloudflare, but **the public website is switched off for now**, so play it locally.
 
 ## Run the demo
 
@@ -16,9 +16,11 @@ VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from t
 
 ## Cloudflare
 
+The website is offline because `workers_dev` is `false` in [wrangler.jsonc](wrangler.jsonc). Pushes still build and deploy, but the site has no public address. Set it to `true` and push to bring the site back.
+
 Every push to `main` deploys the site as the Cloudflare Worker `vlaorandailygame`. [wrangler.jsonc](wrangler.jsonc) runs `node build.mjs` and publishes `dist`, so the dashboard needs no build command. On Cloudflare Pages, set the build command to `node build.mjs` and the build output directory to `dist`. The build copies the site files while excluding the demo video and `clips/`.
 
-The website reads `clips/` from the private R2 bucket `vctdle-clips` through [worker.js](worker.js). To add a clip, upload it to the bucket as `clip-NNN.mp4`. Each file is public to anyone who has its address on the site.
+The website reads `clips/` from the private R2 bucket `vctdle-clips` through [worker.js](worker.js). To add a clip, upload it to the top level of the bucket as `clip-NNN.mp4`. While the site is online, anyone who has a clip’s address can open it, even before its puzzle is out.
 
 Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by default. If a local video is missing, choose **Use local copy** or keep guessing from the other clues. Only local playback supports masks. The original YouTube embed becomes available after solving when a local copy is missing. Clips marked `censored` need no masks. Git ignores `clips/`, so copy the files there to play them locally.
 
@@ -62,6 +64,7 @@ These are the only scheduled puzzles. Each becomes available at local midnight. 
 | [prepare.html](prepare.html), [prepare.js](prepare.js), [prepare.css](prepare.css) | Local clip editor and scan heuristics |
 | [clip-checks.js](clip-checks.js), [still.js](still.js) | Duplicate and mask checks shared with tests, plus masked first-frame export |
 | [play.py](play.py) | Optional loopback server for development |
+| [worker.js](worker.js), [wrangler.jsonc](wrangler.jsonc), [build.mjs](build.mjs) | The Cloudflare website: clips from R2 with seeking, the deployment settings, and the copy of the site files |
 | [player-demo.html](player-demo.html) | Standalone YouTube embed experiment, separate from the game |
 
 The browser loads classic scripts in the order at the bottom of `index.html`, except `theme.js`, which comes first so that the page never shows in the wrong mode. The data scripts populate `window.PLAYERS`, `window.PUZZLES`, `window.INTEL`, `window.POPULARITY` and `window.FACTS`. The game calls `VCTRules`, `VCTDifficulty` and `window.createPlayer` after those scripts load.
@@ -157,6 +160,6 @@ For a gameplay smoke test, open #2 in a fresh browser session and guess **paTiTe
 
 1. Review the six candidates in `part2.js`, then schedule one verified clip per day. Keep the VCT broadcast style.
 2. Add automated tests for midnight rollover and streaks.
-3. Before publishing, choose hosting for approved video files that supports byte ranges. The current static client exposes answers and future puzzle data in source. If spoiler resistance matters, serve only released puzzles and validate guesses on a server.
+3. Before bringing the website back, check that the clips play from R2. The current static client exposes answers and future puzzle data in source. If spoiler resistance matters, serve only released puzzles and validate guesses on a server.
 
 Fan project. Unaffiliated with Riot Games. Player data comes from [VLR.gg](https://www.vlr.gg/). The two ability icons in `icons/`, the rank icons, agent art, map art and event logos belong to Riot Games. The event logos load from VLR.gg and the rest from [valorant-api.com](https://valorant-api.com/). Clip credits are stored with each puzzle.
