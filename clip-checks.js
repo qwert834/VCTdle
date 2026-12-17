@@ -74,7 +74,7 @@ globalThis.ClipChecks = (() => {
   function issues(candidate, others = []) {
     const problems = [];
     const { matchId, map, round, player, clip } = candidate ?? {};
-    const { start, end, file, youtube } = clip ?? {};
+    const { start, end, file, youtube, censored } = clip ?? {};
     const timed = interval(start, end);
     if (!vlrId(matchId)) problems.push("Enter the numeric VLR match ID.");
     if (!mapName(map)) problems.push("Choose the map.");
@@ -95,7 +95,8 @@ globalThis.ClipChecks = (() => {
       if (timed && sameSource(clip, source) && interval(source.start, source.end) &&
           start < source.end && source.start < end) problems.push("The footage overlaps " + label + ".");
     }
-    const maskIssue = timed && masks(candidate, start, end);
+    // A censored video has its names covered in the picture itself.
+    const maskIssue = timed && censored !== true && masks(candidate, start, end);
     if (maskIssue) problems.push(maskIssue);
     return problems;
   }
