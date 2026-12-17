@@ -4,5 +4,6 @@
 *.mov
 !/Most Iconic Clips in VCT History - havens8 (1080p).mp4
 __pycache__/
+/dist/
 # API keys for update_popularity.py. Never commit these.
 popularity_keys*
