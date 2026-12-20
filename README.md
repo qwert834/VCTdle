@@ -1,6 +1,6 @@
 # VCTdle
 
-VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from the agent, map and event, then from the first frame of the clip, then from the muted clip itself, and compare each guess against the mystery player. It runs in the browser with plain HTML, CSS and JavaScript. There are no accounts. Play on [VCTdle](https://vctdle.phlee2007.workers.dev/).
+VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from the agent, map and event, then from the first frame of the clip, then from the muted clip itself, and compare each guess against the mystery player. It runs in the browser with plain HTML, CSS and JavaScript. There are no accounts. Questions, bug reports and business inquiries go to [VCTdle2007@gmail.com](mailto:VCTdle2007@gmail.com). Play on [VCTdle](https://vctdle.phlee2007.workers.dev/).
 
 ## Run locally
 
@@ -23,11 +23,16 @@ Anyone who knows a clip URL can watch it through the Worker. Cover identifying d
 
 These are the only scheduled puzzles. The solved player card counts down to midnight Eastern Time (America/New_York), when the next scheduled day begins. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<number>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is December 19, 2026, the first day with a puzzle. Days without a puzzle are greyed out.
 
+- **The site opens on a start screen** with the logo, a sample board and a button that plays, continues or shows today's result. Partway through, the tagline says how many guesses you've made. Archive links (`#<number>`) skip it. The ⓘ by the credit line shows a short note and links to Ko-fi.
 - **Guesses are unlimited.** Start with the agent, map and event. A wrong guess or skip unlocks the masked **first frame**, then a second unlocks the muted **clip**. Use the tabs to revisit clues. After six misses or skips (`SOUND_AFTER` in `rules.js`), you can unmute. The masks stay on while guessing. Solving also unlocks optional audio and name reveal.
 - Games previously closed as missed can be resumed. A later archive solve leaves the original daily outcome intact. Shares report the exact total and show up to the last ten turns.
-- The board compares **team, country, region and main roles**. Green ✓ means the same, gold means some overlap, and red × means none.
+- The board compares **team, country, region and winnings**. Green means the same, gold means some overlap, and red means none. Winnings are career prize money from VLR.gg: gold means within 25% of the answer, and an arrow shows whether the answer earned more or less.
+- **Surrender vote.** From Guess 7 (six misses, `SURRENDER_AFTER` in `game.js`), a VALORANT-style vote slides in above the guess box. **Yes** gives up and shows the answer, which counts as a loss. **No**, or the 15-second timer running out, hides it until the next miss.
+- A wrong guess shakes the guess box at once. The rest of the update waits until the Winnings tile has flipped, and a correct guess keeps the answer out of the side panel until the player card closes.
 - Team shows and scores appearances at international Masters, Champions, LOCK//IN and VCT international leagues. League membership is checked per season, so Challengers guest spots do not count. Only players with qualifying appearances can be guessed. Older guesses remain on saved boards. Team search and Region use each eligible player’s full VCT history.
 - A correct guess opens the player card with the pro’s headshot, their stats from the event, and share and archive buttons. **Player card** in the result panel reopens it. It also shows a [difficulty rank and a fun fact](#difficulty-and-fun-facts). A player without a fact shows **Coming soon**.
+- **On phones** the top bar has the logo and night switch on one row and Archive, How to play, Stats and Donate as four equal boxes under them. The question sits above the guess box, with square enter and Skip buttons beside it.
+- The footer links to the **Privacy Policy**, **FAQ**, **Contact us** (bugs, business inquiries and clip creators) and **Donate!** on Ko-fi.
 - The switch to the left of **Archive** changes between light and night mode. Each has its own colors and arena photo. The game starts in night mode and remembers the choice.
 - Progress lives in `localStorage` under `guess-the-pro:daily:<date>:<id>`, after the game’s old name. Only games finished on their release date count toward daily stats. A missed day breaks a streak. For a fresh test, use a private browser window or clear just that puzzle’s key and reload.
 
@@ -35,12 +40,13 @@ These are the only scheduled puzzles. The solved player card counts down to midn
 
 | Files | Responsibility |
 | --- | --- |
-| [index.html](index.html), [style.css](style.css) | Page layout, dialogs, responsive styling and feedback legend. The colors of night and light mode are at the top of `style.css`. |
+| [index.html](index.html), [style.css](style.css) | Page layout, start screen, dialogs (including Privacy, FAQ and Contact us), responsive styling and feedback legend. The colors of night and light mode are at the top of `style.css`. When you change a CSS or JS file, bump its `?v=` number in `index.html` so browsers fetch the new copy. |
+| [icons/home/](icons/home) | The three headshots on the start screen's sample board |
 | [theme.js](theme.js), [icons/](icons) | The light and night switch in the top bar, which remembers the choice |
 | [arena.jpg](arena.jpg), [crowd.jpg](crowd.jpg) | The backgrounds of night and light mode. `body::before` in `style.css` blurs and dims them. |
 | [fonts/](fonts) | Anton and DINish, with their licenses |
 | [rules.js](rules.js) | Turn progression, audio unlock, release selection, roster merging, comparisons and streaks |
-| [game.js](game.js) | Search, turns, clues, archive, persistence, sharing and UI events |
+| [game.js](game.js) | Start screen, search, turns, clues, surrender vote, archive, persistence, sharing and UI events |
 | [player.js](player.js), [player.css](player.css) | Clip playback, masking, seek controls and post-game name reveal |
 | [puzzles.js](puzzles.js) | Live puzzle schedule, answers and source timestamps |
 | [intel.js](intel.js), [stills/](stills) | Agent and map art, event logos and places, and the first frame of each clip |
@@ -132,8 +138,8 @@ python -B -m unittest discover -s tests
 node --test
 ```
 
-For a gameplay smoke test, open #1 in a fresh browser session. Skip once for the first frame and again for the clip. Verify that turn seven offers optional sound and turn eight still accepts guesses. Reload, solve, check the share grid and open the archive. Playing an older day should leave daily stats unchanged. Switch themes and reload to check that the choice stays.
+For a gameplay smoke test, open the homepage in a fresh browser session and check the start screen, then press Play. Skip once for the first frame and again for the clip. Verify that turn seven offers optional sound and the surrender vote, that **No** hides the vote, and that turn eight still accepts guesses. Reload, solve, check the share grid and open the archive. Playing an older day should leave daily stats unchanged. Switch themes and reload to check that the choice stays.
 
 ## Credits
 
-Fan project. Unaffiliated with Riot Games. Player data comes from [VLR.gg](https://www.vlr.gg/). The two ability icons in `icons/`, the rank icons, agent art, map art and event logos belong to Riot Games. The event logos load from VLR.gg and the rest from [valorant-api.com](https://valorant-api.com/). Clip credits are stored with each puzzle.
+Fan project. Unaffiliated with Riot Games. Player data comes from [VLR.gg](https://www.vlr.gg/). The two ability icons in `icons/`, the rank icons, agent art, map art and event logos belong to Riot Games. The event logos load from VLR.gg and the rest from [valorant-api.com](https://valorant-api.com/). Clip credits are stored with each puzzle. Creators who want a credit changed or a clip removed can email [VCTdle2007@gmail.com](mailto:VCTdle2007@gmail.com).
