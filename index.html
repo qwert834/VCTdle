@@ -26,6 +26,7 @@
       <button type="button" class="pill" data-opens="archive">Archive</button>
       <button type="button" class="pill" data-opens="help">How to play</button>
       <button type="button" class="pill" data-opens="stats">Stats</button>
+      <a class="pill donate" href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener">Donate!</a>
     </nav>
   </header>
 
@@ -93,6 +94,11 @@
     <footer>
       <p>VCTdle was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>
       <p>Player details from <a href="https://www.vlr.gg" target="_blank" rel="noopener">VLR.gg</a><span id="as-of"></span>.</p>
+      <nav class="links" aria-label="About VCTdle">
+        <button type="button" data-opens="privacy">Privacy Policy</button>
+        <button type="button" data-opens="faq">FAQ</button>
+        <a class="donate" href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener">Donate!</a>
+      </nav>
     </footer>
   </main>
 
@@ -108,6 +114,50 @@
       <li>Only today’s puzzle counts toward your streak. Use the archive to play earlier days.</li>
     </ol>
     <form method="dialog"><button class="pill filled">Got it</button></form>
+  </dialog>
+
+  <dialog id="faq" class="page" aria-labelledby="faq-title">
+    <h2 id="faq-title">FAQ</h2>
+    <h3>What is VCTdle?</h3>
+    <p>A daily guessing game. You watch a play from a VCT match and guess which pro made it.</p>
+    <h3>When is there a new puzzle?</h3>
+    <p>Every day at midnight, your local time.</p>
+    <h3>How many guesses do I get?</h3>
+    <p>As many as you need. Skips count toward your total, and each wrong guess or skip shows you more of the clip.</p>
+    <h3>Why are the names hidden?</h3>
+    <p>Player names, team names and the kill feed are blurred so the answer isn't on screen.</p>
+    <h3>Which players can I guess?</h3>
+    <p>Tier 1 VCT pros, with player details from <a href="https://www.vlr.gg" target="_blank" rel="noopener">VLR.gg</a>.</p>
+    <h3>Can I play past days?</h3>
+    <p>Yes, open the Archive. Only today's puzzle counts toward your streak.</p>
+    <h3>Where are my stats saved?</h3>
+    <p>Only in this browser. Clearing your browser data or switching devices starts you fresh.</p>
+    <h3>Is VCTdle made by Riot Games?</h3>
+    <p>No. It's a fan project, not endorsed or sponsored by Riot Games.</p>
+    <h3>How can I support it?</h3>
+    <p>VCTdle is free. If you enjoy it, you can <a href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener">buy us a coffee on Ko-fi</a>.</p>
+    <form method="dialog"><button class="pill filled">Close</button></form>
+  </dialog>
+
+  <dialog id="privacy" class="page" aria-labelledby="privacy-title">
+    <h2 id="privacy-title">Privacy Policy</h2>
+    <p class="updated">Last updated December 20, 2026</p>
+    <p>VCTdle has no accounts, no ads and no tracking. Here is everything that touches your data.</p>
+    <h3>What the game saves</h3>
+    <p>Your guesses, streak and stats are saved in your browser's local storage, on your device. They are never sent to us. Clear your browser's site data to delete them.</p>
+    <h3>Cookies and analytics</h3>
+    <p>We don't use cookies, analytics or advertising trackers.</p>
+    <h3>Hosting</h3>
+    <p>The site and its clips are served by Cloudflare. Like any web host, Cloudflare handles your IP address and basic request details to deliver the page and protect it from abuse. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare's privacy policy</a>.</p>
+    <h3>Images from other sites</h3>
+    <p>Player photos and team logos load from VLR.gg's image server, and agent and map art from valorant-api.com. Your browser contacts those sites to load the images.</p>
+    <h3>Donations</h3>
+    <p>Donations go through Ko-fi. We never see your payment details. Ko-fi's <a href="https://more.ko-fi.com/privacy" target="_blank" rel="noopener">privacy policy</a> covers anything you share with them.</p>
+    <h3>Children</h3>
+    <p>VCTdle doesn't collect personal information from anyone, including children.</p>
+    <h3>Changes and contact</h3>
+    <p>If this policy changes, we'll update the date above. Questions? Message us on <a href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener">Ko-fi</a>.</p>
+    <form method="dialog"><button class="pill filled">Close</button></form>
   </dialog>
 
   <dialog id="archive" aria-labelledby="archive-title">
