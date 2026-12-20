@@ -80,8 +80,7 @@
   --text-off: rgb(15 25 35 / 0.45);
   --filled-hover: #2c3945;
   --plate: rgb(15 25 35 / 0.09);
-  --fade: rgb(236 232 225 / 0.96);
-  --fade-by: 48%; /* sooner, because many jerseys are dark */
+  --fade: rgb(236 232 225 / 0.86);
   --wrong: #b5374a;
   --logo: url("icons/logo-day.png");
 }
@@ -415,7 +414,7 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 }
 .face:empty::after { content: ""; background: top / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23727b83' d='M50 6c11 0 18 8 18 20 0 9-3 16-8 20v5l20 8c9 4 12 10 12 22v19H8V81c0-12 3-18 12-22l20-8v-5c-5-4-8-11-8-20C32 14 39 6 50 6z'/%3E%3C/svg%3E"); }
 .portrait { display: grid; position: relative; }
-.guess .who { grid-area: 1 / 1; z-index: 1; align-self: end; min-height: 0; padding: 22px 8px 6px 12px; background: linear-gradient(transparent, var(--fade) var(--fade-by, 65%)); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.guess .who { grid-area: 1 / 1; z-index: 1; align-self: end; min-height: 0; padding: 30px 8px 6px 12px; background: linear-gradient(transparent, color-mix(in srgb, var(--fade) 45%, transparent) 40%, color-mix(in srgb, var(--fade) 80%, transparent) 70%, var(--fade)); /* eased, so there's no hard edge */ font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 .guess.skipped > .who { grid-column: 1 / -1; padding: 10px 12px; background: linear-gradient(var(--row), var(--row)), var(--panel); color: var(--muted); font-weight: 500; }
 
 /* Right and wrong: a fill and a brighter edge, like the score blocks */
