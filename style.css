@@ -54,7 +54,7 @@
   --plate: rgb(255 255 255 / 0.14); /* behind a headshot */
   --fade: rgb(8 13 17 / 0.92); /* behind the name under it */
   --wrong: #7b2f3c;
-  --logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='8 7 20 18'%3E%3Cpath fill='%23fff' d='M8 7h6.4L18 19.5 21.6 7H28l-6.6 18h-6.8z'/%3E%3C/svg%3E");
+  --logo: url("icons/logo-night.png");
 }
 /* Light mode, in the colours of playvalorant.com: cream #ece8e1, off-white #f9f9f9, navy #0f1923 and red #ff4655 */
 :root[data-theme="light"] {
@@ -83,7 +83,7 @@
   --fade: rgb(236 232 225 / 0.96);
   --fade-by: 48%; /* sooner, because many jerseys are dark */
   --wrong: #b5374a;
-  --logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='8 7 20 18'%3E%3Cpath fill='%230f1923' d='M8 7h6.4L18 19.5 21.6 7H28l-6.6 18h-6.8z'/%3E%3C/svg%3E");
+  --logo: url("icons/logo-day.png");
 }
 :root {
   --font-display: Anton, Impact, "Arial Narrow", sans-serif;
@@ -187,7 +187,7 @@ h1, h2 { text-transform: uppercase; }
   width: 47px;
   min-height: 44px;
   border-right: 3px solid var(--accent);
-  background: var(--logo) center / 20px no-repeat;
+  background: var(--logo) center / 32px no-repeat;
 }
 @media (max-width: 500px) {
   .top .pill { padding-inline: 9px; }
@@ -232,7 +232,7 @@ main {
   .top #theme { padding-inline: 14px; }
   .switch img { width: min(36px, 5vw); height: 30px; padding: 4px 5px; }
   .site-name { gap: 16px; font-size: 2.375rem; }
-  .site-name::before { width: 66px; background-size: 30px; }
+  .site-name::before { width: 66px; background-size: 46px; }
 }
 
 /* The game on a narrow screen: video, guess box, guesses, then the question */
