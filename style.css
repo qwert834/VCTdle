@@ -138,7 +138,7 @@ h1, h2 { text-transform: uppercase; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Small capitals: buttons, column labels and the strips on top of panels */
-.pill, .columns, .form-head, #verdict, #edition, .legend, dialog h3, .numbers span, #reward-details {
+.pill, .columns, .form-head, #verdict, .legend, dialog h3, .numbers span, #reward-details {
   font: 700 0.8125rem/1.3 var(--font-text);
   text-transform: uppercase;
 }
@@ -306,10 +306,8 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 .intel-coordinates { font-variant-numeric: tabular-nums; }
 
 /* Question */
-.about { display: grid; gap: 12px; padding: 16px 12px; }
-#edition { margin-top: 6px; color: var(--muted); }
-#intro { font-weight: 700; }
-#hint { margin-top: 4px; color: var(--muted); }
+.about { display: grid; gap: 8px; padding: 16px 12px; }
+#hint { color: var(--muted); }
 
 /* Guess box */
 .side .panel { position: relative; z-index: 1; padding: 12px 12px 0; background: none; }
@@ -371,8 +369,7 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 #credit { margin-top: 4px; color: var(--muted); }
 #credit a { color: inherit; }
 
-/* Always keeps a line free, so a one-line message doesn't push the layout around */
-#note { min-height: calc(1.4em + 12px); padding: 6px 0; white-space: pre-line; }
+#note { padding: 6px 0; white-space: pre-line; }
 
 /* Guesses: five boxes in a row, with a strip of labels above them */
 .table { --space: var(--gap); display: grid; gap: var(--space); background: none; }
@@ -398,7 +395,8 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
   object-position: top;
 }
 .face:empty::after { content: ""; background: top / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23727b83' d='M50 6c11 0 18 8 18 20 0 9-3 16-8 20v5l20 8c9 4 12 10 12 22v19H8V81c0-12 3-18 12-22l20-8v-5c-5-4-8-11-8-20C32 14 39 6 50 6z'/%3E%3C/svg%3E"); }
-.guess > .who { grid-area: 1 / 1; z-index: 1; align-self: end; min-height: 0; padding: 22px 8px 6px 12px; background: linear-gradient(transparent, var(--fade) var(--fade-by, 65%)); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.portrait { display: grid; position: relative; }
+.guess .who { grid-area: 1 / 1; z-index: 1; align-self: end; min-height: 0; padding: 22px 8px 6px 12px; background: linear-gradient(transparent, var(--fade) var(--fade-by, 65%)); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 .guess.skipped > .who { grid-column: 1 / -1; padding: 10px 12px; background: linear-gradient(var(--row), var(--row)), var(--panel); color: var(--muted); font-weight: 500; }
 
 /* Right and wrong: a fill and a brighter edge, like the score blocks */
@@ -436,7 +434,7 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
   .tile { align-content: start; padding: 7px 2px 7px 7px; font-size: 0.6875rem; }
   .tile-mark { position: static; height: 14px; margin-bottom: 4px; }
   .tile-mark + .tile-value:not(:last-child) { padding-right: 0; }
-  .guess:not(.skipped) > .who { padding: 18px 3px 5px 6px; font-size: 0.75rem; }
+  .portrait > .who { padding: 18px 3px 5px 6px; font-size: 0.75rem; }
 }
 
 /* Footer */
@@ -476,6 +474,12 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 #reward-name { font-size: 2.75rem; overflow-wrap: anywhere; }
 #reward-team { margin-top: 6px; font-size: 1.0625rem; font-weight: 700; line-height: 1.3; }
 #reward-details { margin-top: 2px; color: var(--muted); }
+#reward-details img {
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  vertical-align: -4px;
+}
 .heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
 .heading p, .slot p { color: var(--muted); font-size: 0.8125rem; }
 .heading a { color: inherit; }
@@ -499,13 +503,23 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the picture */
 .prepare * { border-radius: 0 !important; }
 
-/* Something new on the page fades in */
+/* Keep the portrait visible while each clue turns in from the side. */
 @media (prefers-reduced-motion: no-preference) {
-  .new .tile { animation: appear 0.3s ease-out both; }
+  .new > .tile {
+    --flip: 0.4s;
+    animation: reveal-clue var(--flip) ease-out calc(var(--index, 0) * var(--flip)) backwards;
+  }
+  .new > .tile:nth-last-child(3) { --index: 1; }
+  .new > .tile:nth-last-child(2) { --index: 2; }
+  .new > .tile:last-child { --index: 3; }
   #reward[open] { animation: appear 0.3s ease-out; }
-  .new .tile:nth-child(4) { animation-delay: 0.1s; }
-  .new .tile:nth-child(5) { animation-delay: 0.2s; }
-  .new .tile:nth-child(6) { animation-delay: 0.3s; }
+}
+@keyframes reveal-clue {
+  from { transform: perspective(400px) rotateY(90deg); opacity: 0; }
+  45% { transform: perspective(400px) rotateY(-16deg); opacity: 1; }
+  68% { transform: perspective(400px) rotateY(8deg); }
+  85% { transform: perspective(400px) rotateY(-3deg); }
+  to { transform: perspective(400px) rotateY(0deg); }
 }
 @keyframes appear { from { opacity: 0; } }
 

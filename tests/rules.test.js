@@ -102,6 +102,15 @@ test("every puzzle's agent, map, event and still can be shown", () => {
   }
 });
 
+test("archive links use release order and preserve permanent clip IDs", () => {
+  const plays = [{ id: 12, date: "2026-12-20" }, { id: 3, date: "2026-12-19" }];
+  const first = rules.schedule(plays, "2026-12-20", "#1");
+  assert.equal(first.puzzle.id, 3);
+  assert.deepEqual(first.released.map(p => p.number), [2, 1]);
+  assert.equal(rules.schedule(plays, "2026-12-20", "#2").puzzle.id, 12);
+  assert.equal(rules.schedule(plays, "2026-12-19", "#2").puzzle.id, 3);
+});
+
 test("the archive has every day back to the first, newest first", () => {
   const released = [{ id: 2, date: "2026-12-15" }, { id: 1, date: "2026-12-14" }];
   const days = rules.calendar(released, "2026-12-16", "2026-08-23");

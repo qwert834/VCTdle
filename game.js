@@ -70,8 +70,8 @@
       }
       const saved = p === puzzle ? game : rules.resume(readGame(p));
       const status = saved.finished || (saved.guesses.length ? "In progress" : "Unplayed");
-      const link = el("a", { href: "#" + p.id },
-        el("span", { textContent: `#${p.id} · ${date}` }),
+      const link = el("a", { href: "#" + p.number },
+        el("span", { textContent: `#${p.number} · ${date}` }),
         el("small", { textContent: status }));
       if (p === puzzle) link.setAttribute("aria-current", "page");
       link.addEventListener("click", () => $("archive").close());
@@ -103,11 +103,15 @@
     if (solved()) {
       say("");
       $("answer").focus();
-      openReward();
+      const row = $("guesses").firstElementChild;
+      const flips = row.getAnimations({ subtree: true });
+      Promise.allSettled(flips.map(animation => animation.finished)).then(() => {
+        if (row.isConnected && !document.querySelector("dialog[open]")) openReward();
+      });
     } else {
       const news = misses() === rules.SOUND_AFTER ? "You can now unmute the clip."
         : unlocked().length > before ? `Here’s ${CLUES[unlocked().at(-1)].what}.` : "";
-      say(`${guess ? `Not ${guess.name}.` : "Skipped."} ${news}`.trim());
+      say(guess ? news : `Skipped. ${news}`.trim());
     }
   }
 
@@ -122,7 +126,8 @@
     }
     const face = el("div", { className: "face" });
     showFace(face, guess.photo);
-    row.append(face, el("span", { className: "who", textContent: guess.name }));
+    row.append(el("div", { className: "portrait" }, face,
+      el("span", { className: "who", textContent: guess.name })));
     for (const { state, label, verdict, values, mark } of rules.results(guess, solution)) {
       const symbol = el("span", { className: "tile-mark", textContent: mark });
       symbol.setAttribute("aria-hidden", "true");
@@ -198,6 +203,39 @@
       ? el("a", { href: url, target: "_blank", rel: "noopener", textContent: label }) : label);
   }
 
+  // Match the country at the time of the play, including historical roster changes.
+  const flagCodes = new Map(Object.entries({
+    "Algeria": "dz", "Argentina": "ar", "Armenia": "am", "Australia": "au", "Austria": "at",
+    "Azerbaijan": "az", "Belarus": "by", "Belgium": "be", "Bosnia and Herzegovina": "ba",
+    "Brazil": "br", "Bulgaria": "bg", "Cambodia": "kh", "Canada": "ca", "Chile": "cl",
+    "China": "cn", "Colombia": "co", "Croatia": "hr", "Czechia": "cz", "Denmark": "dk",
+    "Dominican Republic": "do", "Egypt": "eg", "Estonia": "ee", "Finland": "fi", "France": "fr",
+    "Georgia": "ge", "Germany": "de", "Greece": "gr", "Hong Kong": "hk", "Hungary": "hu",
+    "Iceland": "is", "India": "in", "Indonesia": "id", "Ireland": "ie", "Israel": "il",
+    "Italy": "it", "Japan": "jp", "Jordan": "jo", "Kazakhstan": "kz", "Kuwait": "kw",
+    "Latvia": "lv", "Lebanon": "lb", "Lithuania": "lt", "Macau": "mo", "Malaysia": "my",
+    "Mexico": "mx", "Mongolia": "mn", "Morocco": "ma", "Netherlands": "nl", "New Zealand": "nz",
+    "North Macedonia": "mk", "Norway": "no", "Pakistan": "pk", "Peru": "pe", "Philippines": "ph",
+    "Poland": "pl", "Portugal": "pt", "Romania": "ro", "Russia": "ru", "Saudi Arabia": "sa",
+    "Serbia": "rs", "Singapore": "sg", "Slovakia": "sk", "Slovenia": "si", "South Africa": "za",
+    "South Korea": "kr", "Spain": "es", "Sweden": "se", "Switzerland": "ch", "Taiwan": "tw",
+    "Thailand": "th", "Tunisia": "tn", "Turkey": "tr", "Ukraine": "ua",
+    "United Arab Emirates": "ae", "United Kingdom": "gb", "United States": "us", "Uruguay": "uy",
+    "Uzbekistan": "uz", "Venezuela": "ve", "Vietnam": "vn",
+  }));
+
+  function showRewardDetails(country, role) {
+    const details = $("reward-details");
+    details.textContent = [country, role].filter(Boolean).join(" · ");
+    const code = flagCodes.get(country);
+    if (!code) return;
+    // VLR rejects flag requests carrying an external site's referrer.
+    const flag = el("img", { alt: "", referrerPolicy: "no-referrer" });
+    flag.addEventListener("error", () => flag.remove());
+    flag.src = `https://www.vlr.gg/img/icons/flags/32/${code}.png`;
+    details.prepend(flag);
+  }
+
   // The player card. Team, country and role are from the time of the play.
   function openReward() {
     if (!solved()) return;
@@ -210,7 +248,7 @@
     showFace($("reward-face"), solution.photo);
     $("reward-name").textContent = answer.name;
     $("reward-team").textContent = answer.team;
-    $("reward-details").textContent = [answer.country, answer.role].filter(Boolean).join(" · ");
+    showRewardDetails(answer.country, answer.role);
     $("reward-form").hidden = !stats.length;
     $("reward-event").textContent = puzzle.event;
     $("reward-profile").href = "https://www.vlr.gg" + (id ? "/player/" + id : "");
@@ -443,8 +481,8 @@
       ? rules.results(g, solution).map(result => result.share).join("") : "Skipped");
     if (n > rows.length) rows.unshift(`… ${n - rows.length} earlier ${n - rows.length === 1 ? "turn" : "turns"}`);
     const link = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname)
-      ? [] : [location.origin + location.pathname + "#" + puzzle.id];
-    return [`VCTdle #${puzzle.id} · ${puzzle.date} · Solved in ${n} ${n === 1 ? "guess" : "guesses"}`, ...rows, ...link].join("\n");
+      ? [] : [location.origin + location.pathname + "#" + puzzle.number];
+    return [`VCTdle #${puzzle.number} · ${puzzle.date} · Solved in ${n} ${n === 1 ? "guess" : "guesses"}`, ...rows, ...link].join("\n");
   }
 
   async function share(where) {
@@ -491,11 +529,6 @@
 
   /* ---------- Start ---------- */
 
-  $("edition").textContent = [
-    isDaily ? "Today" : released[0].date < today && !location.hash ? "Latest puzzle" : "Archive",
-    "Puzzle #" + puzzle.id, formatDate(puzzle.date),
-  ].join(" · ");
-  $("intro").textContent = `${puzzle.title}. You have unlimited guesses.`;
   $("help-sound").textContent = `You can unmute the clip after ${rules.SOUND_AFTER} wrong guesses or skips, or when you solve the puzzle. Commentary may give away the answer.`;
   $("as-of").textContent = window.PLAYERS_AS_OF ? ` · ${window.PLAYERS_AS_OF}` : "";
   render();

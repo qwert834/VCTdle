@@ -43,8 +43,12 @@ globalThis.VCTRules = (() => {
   }
 
   function schedule(puzzles, today, hash) {
-    const released = puzzles.filter(p => p.date <= today).sort((a, b) => b.date.localeCompare(a.date));
-    const puzzle = released.find(p => "#" + p.id === hash) || released[0];
+    // Number plays by release order. Permanent IDs still identify saves and clip data.
+    const released = puzzles.filter(p => p.date <= today)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((p, i) => ({ ...p, number: i + 1 }))
+      .reverse();
+    const puzzle = released.find(p => "#" + p.number === hash) || released[0];
     return { released, puzzle };
   }
 

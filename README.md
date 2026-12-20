@@ -1,39 +1,19 @@
 # VCTdle
 
-VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from the agent, map and event, then from the first frame of the clip, then from the muted clip itself, and compare each guess against the mystery player. It runs in the browser with plain HTML, CSS and JavaScript. There are no accounts. It is set up to deploy to Cloudflare, but **the public website is switched off for now**, so play it locally.
-
-## Run the demo
-
-1. Install [Git LFS](https://git-lfs.com/) and run `git lfs install`. Clone the repository and open its root directory. For an existing clone, run `git pull` followed by `git lfs pull`.
-2. Check that [the havens8 compilation](https://www.youtube.com/watch?v=RIk9HWTy_9w) is beside `index.html` under the filename below. The full MP4 is 299,072,614 bytes. If you see a small text pointer instead, run `git lfs pull`. Keep the original edit because the timestamps depend on it.
-
-   ```text
-   Most Iconic Clips in VCT History - havens8 (1080p).mp4
-   ```
-
-3. Run `python play.py` with Python 3.9+ or `py play.py` on Windows. The server opens [the game](http://127.0.0.1:8765/) and supports seeking into the full recording using HTTP byte ranges. Use `--no-browser` to start quietly and Ctrl+C to stop.
-4. Open [puzzle #2](http://127.0.0.1:8765/#2) for the Icebox demo. It plays seconds 388–401.15. You can also open `index.html` directly for a local smoke test.
+VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from the agent, map and event, then from the first frame of the clip, then from the muted clip itself, and compare each guess against the mystery player. It runs in the browser with plain HTML, CSS and JavaScript. There are no accounts. Play on [VCTdle](https://vctdle.phlee2007.workers.dev/).
 
 ## Cloudflare
 
-The website is offline because `workers_dev` is `false` in [wrangler.jsonc](wrangler.jsonc). Pushes still build and deploy, but the site has no public address. Set it to `true` and push to bring the site back.
-
-Every push to `main` deploys the site as the Cloudflare Worker `vlaorandailygame`. [wrangler.jsonc](wrangler.jsonc) runs `node build.mjs` and publishes `dist`, so the dashboard needs no build command. On Cloudflare Pages, set the build command to `node build.mjs` and the build output directory to `dist`. The build copies the site files while excluding the demo video and `clips/`.
-
-The website reads `clips/` from the private R2 bucket `vctdle-clips` through [worker.js](worker.js). To add a clip, upload it to the top level of the bucket as `clip-NNN.mp4`. While the site is online, anyone who has a clip’s address can open it, even before its puzzle is out.
-
-Git LFS tracks the demo compilation. Other MP4, WebM and MOV files stay local by default. If a local video is missing, choose **Use local copy** or keep guessing from the other clues. Only local playback supports masks. The original YouTube embed becomes available after solving when a local copy is missing. Clips marked `censored` need no masks. Git ignores `clips/`, so copy the files there to play them locally.
+The hosted game reads numbered clips from the private R2 bucket `vctdle-clips` through [worker.js](worker.js). The local server in `play.py` requires matching files in the ignored `clips/` directory. The build excludes local videos. Check the Worker name and routing in [wrangler.jsonc](wrangler.jsonc) before deploying.
 
 ## What is playable
 
 | Puzzle | Local release date | Source |
 | --- | --- | --- |
-| [#1](http://127.0.0.1:8765/#1) · Split | 2026-12-14 | Bring your own local copy to watch before solving |
-| [#2](http://127.0.0.1:8765/#2) · Icebox | 2026-12-15 | Masked local compilation in Git LFS |
-| #3 to #11 | 2026-12-05 to 2026-12-13 | `clips/clip-001.mp4` to `clip-009.mp4`, with the names covered in the video |
-| [#12](http://127.0.0.1:8765/#12) · Summit | 2026-12-16 | `clips/clip-010.mp4`, with the names covered in the video |
+| [#1](https://vctdle.phlee2007.workers.dev/#1) Haven | 2026-12-19 | `clips/clip-001.mp4` |
+| [#2](https://vctdle.phlee2007.workers.dev/#2) Summit | 2026-12-20 | `clips/clip-010.mp4` |
 
-These are the only scheduled puzzles. Each becomes available at local midnight. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<id>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is December 5, 2026, the first day with a puzzle. Days without a puzzle are greyed out.
+These are the only scheduled puzzles. Each becomes available at local midnight. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<number>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is December 19, 2026, the first day with a puzzle. Days without a puzzle are greyed out.
 
 - **Guesses are unlimited.** Start with the agent, map and event. A wrong guess or skip unlocks the masked **first frame**, then a second unlocks the muted **clip**. Use the tabs to revisit clues. After six misses or skips (`SOUND_AFTER` in `rules.js`), you can unmute. The masks stay on while guessing. Solving also unlocks optional audio and name reveal.
 - Games previously closed as missed can be resumed. A later archive solve leaves the original daily outcome intact. Shares report the exact total and show up to the last ten turns.
@@ -77,7 +57,7 @@ Two sets of unfinished work are checked in. Neither is loaded by the game.
 - [part2.js](part2.js) holds six manually drafted candidates from the same compilation with answers and estimated masks. They still need visual review, source fields, permanent IDs, release dates, and an agent, map and first frame. The game doesn’t use their `clues`.
 
 1. Open [the clip editor](http://127.0.0.1:8765/prepare.html), choose the original MP4, then **Load ranges** from `clip-drafts.json`. For a new compilation use **Scan video**. The scanner samples every half second to suggest cuts and kill-feed masks. A YouTube link alone supports timing drafts only.
-2. Look for **Overlaps** in the clip list. **Exclude scheduled footage** subtracts used intervals and drops resulting fragments under one second. It leaves the source video untouched. Check both edges of the remaining ranges. For example, two of the original drafts contain portions of puzzle #2.
+2. Look for **Overlaps** in the clip list. **Exclude scheduled footage** subtracts used intervals and drops resulting fragments under one second. It leaves the source video untouched. Check both edges of the remaining ranges.
 3. Under **Check the play**, enter the VLR match URL or ID, round on that map, player name or VLR player ID, map, agent and event. Follow the match and profile links. Verify the score, player POV, agent and decisive action against the broadcast. A valid roster ID alone cannot prove who made a play.
 4. Trim, split or merge ranges. Watch the full masked cut. Check the scoreboard, kill feed, names, faces, replays and spectator switches. Use the jump buttons to inspect both sides of mask changes. Automatic checks catch invalid rectangles, time gaps with no masks, and full-clip blackouts. They cannot tell if a rectangle covers the right text. Edit moving tracks directly in puzzle data.
 5. **Preview masked still** creates a JPEG from the first frame with masks baked in. Inspect it and save it in `stills/` using the suggested filename. Mark the clip reviewed and download the reviewed JSON. Changes to timing, masks or play details require another review. Use **Download all drafts** to save unfinished work.
@@ -126,7 +106,7 @@ Both work for any player with a VLR.gg profile. The number in the profile’s ad
 - The clip: views, likes, comments, reposts, shares and saves on YouTube, Twitch, X and TikTok.
 - The player: followers on those four and Instagram.
 
-A clip with no numbers from any post counts as **Radiant** until you add one. Puzzle #2 is like this now. A clip with numbers also needs the player’s followers on Twitch, X or Instagram, or it says **Not rated yet**. List the biggest posts of the clip, such as the official ones. A small repost on its own makes the clip look unknown. In `popularity.js`, `null` means unknown and is estimated from the other numbers. `0` means zero. The weights are in `MODEL` in `difficulty.js`.
+A clip with no numbers from any post counts as **Radiant** until you add one. A clip with numbers also needs the player’s followers on Twitch, X or Instagram, or it says **Not rated yet**. List the biggest posts of the clip, such as the official ones. A small repost on its own makes the clip look unknown. In `popularity.js`, `null` means unknown and is estimated from the other numbers. `0` means zero. The weights are in `MODEL` in `difficulty.js`.
 
 ```sh
 python update_popularity.py --discover 21328
@@ -152,7 +132,7 @@ python -B -m unittest discover -s tests
 node --test
 ```
 
-For a gameplay smoke test, open #2 in a fresh browser session and guess **paTiTek**. Check for partial team and role matches, the same region, a different country and the first frame. Skip once for the clip. Verify that turn seven offers optional sound, the masks remain and turn eight still accepts guesses. Reload, solve, check the share grid and open the archive. Playing an older day should leave daily stats unchanged. Switch themes and reload to check that the choice stays.
+For a gameplay smoke test, open #1 in a fresh browser session. Skip once for the first frame and again for the clip. Verify that turn seven offers optional sound and turn eight still accepts guesses. Reload, solve, check the share grid and open the archive. Playing an older day should leave daily stats unchanged. Switch themes and reload to check that the choice stays.
 
 ## Suggested next work
 
