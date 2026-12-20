@@ -106,7 +106,10 @@
       const row = $("guesses").firstElementChild;
       const flips = row.getAnimations({ subtree: true });
       Promise.allSettled(flips.map(animation => animation.finished)).then(() => {
-        if (row.isConnected && !document.querySelector("dialog[open]")) openReward();
+        if (row.isConnected && !document.querySelector("dialog[open]")) {
+          openReward();
+          celebrateWin();
+        }
       });
     } else {
       const news = misses() === rules.SOUND_AFTER ? "You can now unmute the clip."
@@ -177,6 +180,62 @@
   // The site numbers the icons by division, from 3 for Iron 1 to 27 for Radiant. These are the third
   // divisions, which have the clearest outline.
   const RANK_ICONS = "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04";
+  const rankIcon = i => `${RANK_ICONS}/${Math.min(3 * i + 5, 27)}/largeicon.png`;
+
+  function celebrateWin() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const dialog = $("reward");
+    const icons = [...$("reward-ranks").children];
+    // Unrated puzzles have no difficulty row to draw from.
+    if (!icons.length) {
+      window.VCTDifficulty.MODEL.levels.forEach((_, i) => icons.push(el("img", { src: rankIcon(i) })));
+    }
+    const layer = el("canvas", { className: "rank-confetti" });
+    layer.setAttribute("aria-hidden", "true");
+    const ctx = layer.getContext("2d");
+    if (!ctx) return;
+    const w = innerWidth, h = innerHeight, scale = Math.min(devicePixelRatio, 2);
+    layer.width = w * scale;
+    layer.height = h * scale;
+    ctx.scale(scale, scale);
+    dialog.append(layer);
+
+    const random = (low, high) => low + Math.random() * (high - low);
+    // Double the original desktop sizes at 1272px, scaling by the shorter edge.
+    const iconScale = Math.max(0.55, Math.min(1.25, Math.sqrt(Math.min(w, h) / 1272)));
+    const pieces = Array.from({ length: w < 600 ? 36 : 72 }, (_, i) => ({
+      icon: icons[i % icons.length], side: i % 2 ? 1 : -1,
+      delay: random(0, 0.36), size: random(36, 88) * iconScale,
+      originY: random(0.12, 0.88), travel: random(0.15, 0.72),
+      rise: random(0.05, 0.65), gravity: random(0.62, 1.05),
+      spin: random(-4, 4), phase: random(0, Math.PI * 2),
+    }));
+    let start;
+    function draw(now) {
+      start ??= now;
+      const elapsed = (now - start) / 1000;
+      if (!dialog.open || elapsed > 3) return layer.remove();
+      ctx.clearRect(0, 0, w, h);
+      for (const p of pieces) {
+        const t = elapsed - p.delay;
+        if (t < 0 || !p.icon.naturalWidth) continue;
+        // A ballistic arc with horizontal drag and a flutter as the badge falls.
+        const y = h * (p.originY - p.rise * t + 0.5 * p.gravity * t * t);
+        if (y > h + p.size) continue;
+        const x = w / 2 + p.side * (w / 2 + p.size / 2 - w * p.travel * (1 - Math.exp(-1.65 * t)));
+        ctx.save();
+        ctx.translate(x + 12 * Math.sin(6 * t + p.phase), y);
+        ctx.rotate(p.spin * t + p.phase);
+        ctx.scale(1, 0.68 + 0.32 * Math.cos(7 * t + p.phase));
+        ctx.globalAlpha = Math.max(0, Math.min(1, (2.9 - elapsed) * 2));
+        ctx.drawImage(p.icon, -p.size / 2, -p.size / 2, p.size, p.size);
+        ctx.restore();
+      }
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  }
+
   function showDifficulty({ level } = {}) {
     if (!level) return;
     $("reward-level").textContent = "";
@@ -184,7 +243,7 @@
       const on = i + 1 === level;
       const icon = el("img", {
         alt: on ? label : "", title: label, className: on ? "on" : "",
-        src: `${RANK_ICONS}/${Math.min(3 * i + 5, 27)}/largeicon.png`,
+        src: rankIcon(i),
       });
       icon.addEventListener("error", () => {
         icon.remove();
