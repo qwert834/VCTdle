@@ -24,8 +24,16 @@ globalThis.VCTRules = (() => {
     if (finished === "Solved" || game.dailyResult === "won" ||
         (solution && game.guesses.some(g => g?.key === solution.key))) {
       game.finished = "Solved";
+    } else if (finished === "Gave up") {
+      game.finished = finished;
     }
     return game;
+  }
+
+  // Giving up ends the puzzle and shows the answer. On the release day it counts as a loss.
+  function giveUp(game, daily) {
+    if (game.finished) return game;
+    return { ...game, finished: "Gave up", ...(daily && !game.dailyResult && { dailyResult: "lost" }) };
   }
 
   function takeTurn(game, guess, solution, daily) {
@@ -180,5 +188,5 @@ globalThis.VCTRules = (() => {
     return totals;
   }
 
-  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, compare, roster, results, stats };
+  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, compare, roster, results, stats };
 })();

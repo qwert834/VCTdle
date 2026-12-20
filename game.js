@@ -57,9 +57,13 @@
   });
   let game = openGame();
   const solved = () => game.finished === "Solved";
+  const gaveUp = () => game.finished === "Gave up";
+  const over = () => solved() || gaveUp(); // the answer is out, either way
+  const SURRENDER_AFTER = 6; // wrong guesses or skips before the surrender vote shows, so from Guess 7
+  let surrenderDeclinedAt = -1; // turned down at this many misses; it comes back after the next one
   const misses = () => game.guesses.length - Number(solved());
-  const canUnmute = () => rules.hasSound(misses(), solved());
-  const videoAccess = () => ({ canUnmute: canUnmute(), solved: solved() });
+  const canUnmute = () => rules.hasSound(misses(), over());
+  const videoAccess = () => ({ canUnmute: canUnmute(), solved: over() });
 
   function renderArchive() {
     const rows = rules.calendar(released, today, window.FIRST_DAY).map(({ date: day, puzzle: p }) => {
@@ -77,7 +81,7 @@
       link.addEventListener("click", () => {
         $("archive").close();
         // Re-selecting the same hash won't trigger the usual page reload.
-        if (link.hash === location.hash && p === puzzle && solved()) openReward();
+        if (link.hash === location.hash && p === puzzle && over()) openReward();
       });
       return el("li", {}, link);
     });
@@ -91,7 +95,7 @@
 
   // guess is a player, or null when the turn was skipped.
   function takeTurn(guess) {
-    if (solved()) return;
+    if (over()) return;
     // Check again on submit in case another tab already finished this puzzle.
     const saved = openGame();
     if (saved.finished || saved.guesses.length > game.guesses.length) {
@@ -135,7 +139,7 @@
       const tiles = [...row.querySelectorAll(".tile")];
       const flip = tiles.at(-1)?.getAnimations()[0];
       const land = () => {
-        if (game.guesses.length !== turns) return; // another guess already moved things on
+        if (game.guesses.length !== turns || gaveUp()) return; // something already moved things on
         renderSide();
         const news = misses() === rules.SOUND_AFTER ? "You can now unmute the clip."
           : unlocked().length > before ? `Here’s ${CLUES[unlocked().at(-1)].what}.` : "";
@@ -195,8 +199,9 @@
   // Everything off the board: the guess count, the clues, the sound, the answer once solved.
   function renderSide() {
     $("left").textContent = `Guess ${game.guesses.length + 1}`;
-    $("form").hidden = solved();
-    $("result").hidden = !solved();
+    $("form").hidden = over();
+    $("result").hidden = !over();
+    showSurrender(!over() && misses() >= SURRENDER_AFTER && misses() > surrenderDeclinedAt);
     video?.setAccess(videoAccess());
     // Something new goes on screen right away. Otherwise the clue being looked at stays.
     if (unlocked().length !== opened) {
@@ -205,12 +210,13 @@
     } else {
       renderClues();
     }
-    if (solved()) renderResult();
+    if (over()) renderResult();
   }
 
   function renderResult() {
     const n = game.guesses.length;
-    $("verdict").textContent = n === 1 ? "First guess. It was" : `Solved in ${n}. It was`;
+    $("verdict").textContent = gaveUp() ? "You gave up. It was"
+      : n === 1 ? "First guess. It was" : `Solved in ${n}. It was`;
     $("answer").textContent = answer.name;
     $("summary").textContent = puzzle.summary;
 
@@ -346,13 +352,14 @@
 
   // The player card. Team, country and role are from the time of the play.
   function openReward() {
-    if (!solved()) return;
+    if (!over()) return;
     const n = game.guesses.length;
     const stats = puzzle.stats || [];
     // A puzzle without an id is matched by name, so leave the id out if players share that name.
     const named = players.filter(p => rules.names(p).includes(rules.normalize(answer.name)));
     const id = answer.id ?? (named.length === 1 ? solution.key.split("vlr:")[1] : undefined);
-    $("reward-verdict").textContent = n === 1 ? "First guess" : `Solved in ${n}`;
+    $("reward-verdict").textContent = gaveUp() ? "Gave up" : n === 1 ? "First guess" : `Solved in ${n}`;
+    $("reward-verdict").classList.toggle("gave-up", gaveUp());
     showFace($("reward-face"), solution.photo);
     $("reward-name").textContent = answer.name;
     $("reward-team").textContent = answer.team;
@@ -487,6 +494,44 @@
     closeOptions();
     takeTurn(guess);
   });
+  // The surrender vote. You're the only vote, so Yes passes it.
+  function showSurrender(show) {
+    const box = $("surrender");
+    if (show === !box.hidden && !box.classList.contains("leaving")) return;
+    box.classList.remove("leaving", "voted");
+    box.hidden = !show;
+    box.classList.toggle("counting", show);
+  }
+  function declineSurrender() {
+    const box = $("surrender");
+    if (box.hidden || box.classList.contains("leaving")) return;
+    surrenderDeclinedAt = misses();
+    box.classList.remove("counting");
+    box.classList.add("leaving");
+    const done = () => { if (box.classList.contains("leaving")) { box.hidden = true; box.classList.remove("leaving"); } };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) done();
+    else setTimeout(done, 300);
+  }
+  $("surrender-no").addEventListener("click", declineSurrender);
+  $("surrender").addEventListener("animationend", e => {
+    if (e.animationName === "vote-time") declineSurrender();
+  });
+  $("surrender-yes").addEventListener("click", () => {
+    if (over()) return;
+    $("surrender").classList.add("voted");
+    // A beat to see your vote land, then the answer.
+    setTimeout(() => {
+      const saved = openGame();
+      if (saved.finished) game = saved;
+      else game = rules.giveUp(game, isDaily && rules.dayKey() === today);
+      saveGame();
+      render();
+      say("");
+      $("answer").focus();
+      openReward();
+    }, 450);
+  });
+
   $("skip").addEventListener("click", () => {
     picked = null;
     input.value = "";
@@ -503,7 +548,7 @@
   };
   // A puzzle without intel or a still starts with the next clue it has.
   const available = [(puzzle.agent || puzzle.map) && "intel", puzzle.still && "frame", "video"].filter(Boolean);
-  const unlocked = () => rules.clues(available, misses(), solved());
+  const unlocked = () => rules.clues(available, misses(), over());
   let opened = 0; // how many are unlocked on the page
   let clue; // the one on screen
   let video; // made once the clip is unlocked, so that it can't load before then
@@ -549,12 +594,12 @@
       button.setAttribute("aria-pressed", String(button.dataset.clue === clue));
     }
     const next = available[unlocked().length];
-    $("names").hidden = !solved() || !video?.canReveal;
+    $("names").hidden = !over() || !video?.canReveal;
     $("names").textContent = namesShown ? "Hide names" : "Show names";
     $("hint").textContent = clue !== "video"
       ? next ? `A wrong guess or a skip unlocks ${CLUES[next].what}.` : ""
       : canUnmute()
-        ? solved() ? "You can now watch with sound." : "You can unmute the clip. Commentary may give away the answer."
+        ? over() ? "You can now watch with sound." : "You can unmute the clip. Commentary may give away the answer."
         : `Sound unlocks after ${rules.SOUND_AFTER} wrong guesses or skips.`;
   }
 
@@ -574,7 +619,7 @@
     renderClues();
   });
   $("names").addEventListener("click", () => {
-    if (!solved() || !video?.canReveal) return;
+    if (!over() || !video?.canReveal) return;
     showClue("video");
     namesShown = !namesShown;
     video.showNames(namesShown);
@@ -590,11 +635,13 @@
     if (n > rows.length) rows.unshift(`… ${n - rows.length} earlier ${n - rows.length === 1 ? "turn" : "turns"}`);
     const link = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname)
       ? [] : [location.origin + location.pathname + "#" + puzzle.number];
-    return [`VCTdle #${puzzle.number} · ${puzzle.date} · Solved in ${n} ${n === 1 ? "guess" : "guesses"}`, ...rows, ...link].join("\n");
+    const outcome = gaveUp() ? `Gave up after ${n} ${n === 1 ? "turn" : "turns"}`
+      : `Solved in ${n} ${n === 1 ? "guess" : "guesses"}`;
+    return [`VCTdle #${puzzle.number} · ${puzzle.date} · ${outcome}`, ...rows, ...link].join("\n");
   }
 
   async function share(where) {
-    if (!solved()) return;
+    if (!over()) return;
     const text = shareText();
     try {
       await navigator.clipboard.writeText(text);
@@ -693,5 +740,5 @@
   $("help-sound").textContent = `You can unmute the clip after ${rules.SOUND_AFTER} wrong guesses or skips, or when you solve the puzzle. Commentary may give away the answer.`;
   $("as-of").textContent = window.PLAYERS_AS_OF ? ` · ${window.PLAYERS_AS_OF}` : "";
   render();
-  if (solved()) openReward();
+  if (over()) openReward();
 })();
