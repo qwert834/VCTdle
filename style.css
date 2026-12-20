@@ -620,6 +620,21 @@ body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the p
 }
 @keyframes appear { from { opacity: 0; } }
 
+/* A wrong guess shakes the guess box and flashes its edge red. */
+@media (prefers-reduced-motion: no-preference) {
+  #form.wrong :is(#left, .field) { animation: jiggle 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+}
+#form.wrong :is(#left, #player) { border-color: var(--red, #ff4655); transition: border-color 0s; }
+#form :is(#left, #player) { transition: border-color 0.6s; }
+@keyframes jiggle {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-7px); }
+  30% { transform: translateX(6px); }
+  45% { transform: translateX(-5px); }
+  60% { transform: translateX(3px); }
+  75% { transform: translateX(-2px); }
+}
+
 /* Bigger targets for fingers */
 @media (pointer: coarse) { .pill, #options li { min-height: 44px; } }
 

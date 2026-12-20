@@ -103,23 +103,62 @@
     const before = unlocked().length;
     game = rules.takeTurn(game, guess, solution, isDaily && rules.dayKey() === today);
     saveGame();
-    render(true);
     if (solved()) {
-      say("");
-      $("answer").focus();
+      // Keep the surprise: only the winning row flips in. The rest of the page (the answer on
+      // the side, the clues, the sound) stays as it was until the confetti and the player card
+      // have had their moment, and catches up when the card closes.
+      $("guesses").prepend(guessRow(game.guesses.at(-1), true));
+      $("empty").hidden = true;
+      $("form").inert = true;
+      $("player").blur();
+      const reveal = () => {
+        $("form").inert = false;
+        render();
+        say("");
+        $("answer").focus();
+      };
       const row = $("guesses").firstElementChild;
       const flips = row.getAnimations({ subtree: true });
       Promise.allSettled(flips.map(animation => animation.finished)).then(() => {
         if (row.isConnected && !document.querySelector("dialog[open]")) {
+          $("reward").addEventListener("close", reveal, { once: true });
           openReward();
           celebrateWin();
+        } else {
+          reveal();
         }
       });
     } else {
-      const news = misses() === rules.SOUND_AFTER ? "You can now unmute the clip."
-        : unlocked().length > before ? `Here’s ${CLUES[unlocked().at(-1)].what}.` : "";
-      say(guess ? news : `Skipped. ${news}`.trim());
+      // A wrong guess shakes the box at once. The new clue, guess count and sound unlock once
+      // the last tile (Winnings) has flipped over. A skip lands straight away.
+      $("guesses").prepend(guessRow(game.guesses.at(-1), true));
+      $("empty").hidden = true;
+      const row = $("guesses").firstElementChild;
+      const tiles = [...row.querySelectorAll(".tile")];
+      const flip = tiles.at(-1)?.getAnimations()[0];
+      const land = () => {
+        if (game.guesses.length !== turns) return; // another guess already moved things on
+        renderSide();
+        const news = misses() === rules.SOUND_AFTER ? "You can now unmute the clip."
+          : unlocked().length > before ? `Here’s ${CLUES[unlocked().at(-1)].what}.` : "";
+        say(guess ? news : `Skipped. ${news}`.trim());
+      };
+      const turns = game.guesses.length;
+      if (guess) jiggle();
+      if (guess && flip) flip.finished.then(land, land);
+      else land();
     }
+  }
+
+  // A quick head-shake on the guess box for a wrong guess. Restart it if guesses come fast.
+  let jiggleTimer;
+  function jiggle() {
+    const form = $("form");
+    clearTimeout(jiggleTimer);
+    form.classList.remove("wrong");
+    void form.offsetWidth;
+    form.classList.add("wrong");
+    jiggleTimer = setTimeout(() => form.classList.remove("wrong"), 450);
   }
 
   /* ---------- Drawing the board ---------- */
@@ -153,7 +192,11 @@
       $("guesses").replaceChildren(...game.guesses.map(g => guessRow(g, false)).reverse());
     }
     $("empty").hidden = game.guesses.length > 0;
+    renderSide();
+  }
 
+  // Everything off the board: the guess count, the clues, the sound, the answer once solved.
+  function renderSide() {
     $("left").textContent = `Guess ${game.guesses.length + 1}`;
     $("form").hidden = solved();
     $("result").hidden = !solved();
