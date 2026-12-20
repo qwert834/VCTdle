@@ -140,7 +140,7 @@
       symbol.setAttribute("aria-hidden", "true");
       row.append(el("div", { className: "tile " + state },
         el("span", { className: "sr", textContent: `${label}: ${verdict}` }),
-        ...(state === "partial" && !arrow ? [] : [symbol]),
+        ...(arrow ? [symbol] : []),
         ...(values.length ? values : ["Not listed"]).map(textContent => {
           const value = el("span", { className: "tile-value", textContent });
           if (label === "Country") prependFlag(value, textContent);
