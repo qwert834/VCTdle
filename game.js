@@ -74,7 +74,11 @@
         el("span", { textContent: `#${p.number} · ${date}` }),
         el("small", { textContent: status }));
       if (p === puzzle) link.setAttribute("aria-current", "page");
-      link.addEventListener("click", () => $("archive").close());
+      link.addEventListener("click", () => {
+        $("archive").close();
+        // Re-selecting the same hash won't trigger the usual page reload.
+        if (link.hash === location.hash && p === puzzle && solved()) openReward();
+      });
       return el("li", {}, link);
     });
     $("days").replaceChildren(...rows);
@@ -137,7 +141,11 @@
       row.append(el("div", { className: "tile " + state },
         el("span", { className: "sr", textContent: `${label}: ${verdict}` }),
         ...(state === "partial" && !arrow ? [] : [symbol]),
-        ...(values.length ? values : ["Not listed"]).map(textContent => el("span", { className: "tile-value", textContent }))));
+        ...(values.length ? values : ["Not listed"]).map(textContent => {
+          const value = el("span", { className: "tile-value", textContent });
+          if (label === "Country") prependFlag(value, textContent);
+          return value;
+        })));
     }
     return row;
   }
@@ -287,13 +295,17 @@
   function showRewardDetails(country, role) {
     const details = $("reward-details");
     details.textContent = [country, role].filter(Boolean).join(" · ");
+    prependFlag(details, country);
+  }
+
+  function prependFlag(container, country) {
     const code = flagCodes.get(country);
     if (!code) return;
     // VLR rejects flag requests carrying an external site's referrer.
     const flag = el("img", { alt: "", referrerPolicy: "no-referrer" });
     flag.addEventListener("error", () => flag.remove());
     flag.src = `https://www.vlr.gg/img/icons/flags/32/${code}.png`;
-    details.prepend(flag);
+    container.prepend(flag);
   }
 
   // The player card. Team, country and role are from the time of the play.
@@ -319,6 +331,7 @@
     showFact(window.FACTS?.players?.[id]);
     say("", "reward-note");
     $("reward").showModal();
+    updateClock();
   }
 
   function renderStats() {
@@ -576,19 +589,26 @@
   }
   window.addEventListener("hashchange", () => location.reload());
 
-  // Check again on foregrounding a tab that slept through local midnight.
-  const refreshDate = () => {
-    if (rules.dayKey() !== today) location.reload();
-  };
-  window.addEventListener("pageshow", refreshDate);
-  document.addEventListener("visibilitychange", refreshDate);
-  const midnight = new Date();
-  midnight.setHours(24, 0, 0, 0);
-  setTimeout(refreshDate, midnight - Date.now() + 100);
+  // The daily puzzle and the player card share the same Eastern midnight.
+  const midnight = rules.nextMidnight(today);
+  let clockTimer;
+  function updateClock() {
+    clearTimeout(clockTimer);
+    const remaining = midnight - Date.now();
+    if (remaining <= 0) return location.reload();
+    const counting = $("reward").open && !document.hidden;
+    if (counting) $("next-play").textContent = rules.countdown(remaining);
+    clockTimer = setTimeout(updateClock, counting ? remaining % 1000 || 1000 : remaining);
+  }
+  $("reward").addEventListener("close", updateClock);
+  window.addEventListener("pageshow", updateClock);
+  document.addEventListener("visibilitychange", updateClock);
+  updateClock();
 
   /* ---------- Start ---------- */
 
   $("help-sound").textContent = `You can unmute the clip after ${rules.SOUND_AFTER} wrong guesses or skips, or when you solve the puzzle. Commentary may give away the answer.`;
   $("as-of").textContent = window.PLAYERS_AS_OF ? ` · ${window.PLAYERS_AS_OF}` : "";
   render();
+  if (solved()) openReward();
 })();

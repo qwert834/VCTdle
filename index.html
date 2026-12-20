@@ -13,7 +13,7 @@
   <link rel="preload" href="fonts/DINish-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=7">
   <link rel="stylesheet" href="player.css?v=2">
 </head>
 <body>
@@ -84,9 +84,9 @@
         <ol id="guesses"></ol>
         <div id="empty" class="guess" aria-hidden="true"><div class="face"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
         <div class="legend" aria-label="Match key">
-          <span><b class="mark hit">✓</b> Correct</span>
+          <span><b class="mark hit" aria-hidden="true"></b> Correct</span>
           <span><b class="mark partial" aria-hidden="true"></b> Partial match</span>
-          <span><b class="mark miss">×</b> Wrong</span>
+          <span><b class="mark miss" aria-hidden="true"></b> Incorrect</span>
         </div>
       </div>
     </section>
@@ -110,7 +110,9 @@
       <li id="help-sound"></li>
       <li>Names stay hidden until you solve the puzzle. If the clip needs a local video, you can also keep guessing without it.</li>
       <li>Team counts VCT league and international appearances, including international Masters and Champions before 2023. Region shows every region the player has played in.</li>
-      <li>Green <b class="mark hit">✓</b> means the same, gold <b class="mark partial">≈</b> means some overlap, and red <b class="mark miss">×</b> means none.</li>
+      <li><span class="color-key">Green <b class="mark hit" aria-hidden="true"></b></span> means correct,
+        <span class="color-key">gold <b class="mark partial" aria-hidden="true"></b></span> means partial match,
+        and <span class="color-key">red <b class="mark miss" aria-hidden="true"></b></span> means incorrect.</li>
       <li>Winnings are career prize money from VLR.gg. Gold means within 25% of the answer, and the arrow shows whether the answer earned more <b>↑</b> or less <b>↓</b>.</li>
       <li>Only today’s puzzle counts toward your streak. Use the archive to play earlier days.</li>
     </ol>
@@ -122,7 +124,7 @@
     <h3>What is VCTdle?</h3>
     <p>A daily guessing game. You watch a play from a VCT match and guess which pro made it.</p>
     <h3>When is there a new puzzle?</h3>
-    <p>Every day at midnight, your local time.</p>
+    <p>Every day at midnight Eastern Time (New York).</p>
     <h3>How many guesses do I get?</h3>
     <p>As many as you need. Skips count toward your total, and each wrong guess or skip shows you more of the clip.</p>
     <h3>Why are the names hidden?</h3>
@@ -209,6 +211,11 @@
       </div>
       <p id="reward-text">Coming soon</p>
     </section>
+    <div class="next-play">
+      <span>Next play in</span>
+      <strong id="next-play" role="timer" aria-label="Time until next play"></strong>
+      <small>12:00 AM ET</small>
+    </div>
     <p id="reward-note" role="status"></p>
     <form method="dialog" class="actions">
       <button type="button" class="pill filled" id="reward-share">Share result</button>
@@ -222,9 +229,9 @@
   <script src="intel.js"></script>
   <script src="popularity.js"></script>
   <script src="facts.js"></script>
-  <script src="rules.js?v=3"></script>
+  <script src="rules.js?v=4"></script>
   <script src="difficulty.js"></script>
   <script src="player.js?v=2"></script>
-  <script src="game.js?v=7"></script>
+  <script src="game.js?v=10"></script>
 </body>
 </html>

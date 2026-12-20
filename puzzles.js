@@ -1,7 +1,7 @@
 // One entry per play. To add one, copy a block and change the details.
 // All times are in seconds of the original video.
 //
-// date     Unique release date (YYYY-MM-DD), at local midnight. Use a permanent, unique id.
+// date     Unique release date (YYYY-MM-DD), at midnight Eastern Time. Use a permanent, unique id.
 // event    Same label as the corresponding entry in roster_events.json.
 // matchId  Numeric VLR match ID. Together with map, round and player.id it identifies the play.
 // round    One-based round on this map, including overtime.

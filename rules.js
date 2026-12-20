@@ -38,10 +38,24 @@ globalThis.VCTRules = (() => {
     return next;
   }
 
-  // Date strings sort in calendar order. Avoid turning local midnight into a UTC date.
+  // Swedish date formatting gives YYYY-MM-DD in the game's release time zone.
+  const easternDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" });
   function dayKey(now = new Date()) {
-    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"),
-      String(now.getDate()).padStart(2, "0")].join("-");
+    return easternDate.format(now);
+  }
+
+  function nextMidnight(day) {
+    // Midnight in New York is 04:00 UTC in summer or 05:00 UTC in winter.
+    // Check the target date because the offset can change during the current day.
+    const hour = 3600000;
+    const early = Date.parse(day + "T00:00:00Z") + 28 * hour;
+    return dayKey(early) === day ? early + hour : early;
+  }
+
+  function countdown(ms) {
+    const seconds = Math.max(0, Math.ceil(ms / 1000));
+    return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+      .map(n => String(n).padStart(2, "0")).join(":");
   }
 
   function schedule(puzzles, today, hash) {
@@ -166,5 +180,5 @@ globalThis.VCTRules = (() => {
     return totals;
   }
 
-  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, dayKey, schedule, calendar, normalize, names, searchNames, compare, roster, results, stats };
+  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, compare, roster, results, stats };
 })();

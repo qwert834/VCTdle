@@ -7,6 +7,27 @@ const path = require("node:path");
 require("../rules.js");
 const rules = globalThis.VCTRules;
 
+test("the daily puzzle rolls over at midnight in New York", () => {
+  for (const [day, next] of [
+    ["2026-12-20", "2026-12-21T05:00:00Z"],
+    ["2026-07-31", "2026-08-01T04:00:00Z"],
+    ["2026-03-08", "2026-03-09T04:00:00Z"],
+    ["2026-11-01", "2026-11-02T05:00:00Z"],
+  ]) {
+    const midnight = rules.nextMidnight(day);
+    assert.equal(midnight, Date.parse(next));
+    assert.equal(rules.dayKey(midnight - 1), day);
+    assert.equal(rules.dayKey(midnight), next.slice(0, 10));
+  }
+});
+
+test("countdown rounds up and supports long daylight saving days", () => {
+  assert.equal(rules.countdown(25 * 3600000), "25:00:00");
+  assert.equal(rules.countdown(3723000), "01:02:03");
+  assert.equal(rules.countdown(1), "00:00:01");
+  assert.equal(rules.countdown(-1), "00:00:00");
+});
+
 const players = [
   { id: "1", name: "Mover", aliases: ["Old"], country: "Spain", teams: ["KRÜ Esports", "FNATIC"], regions: ["Americas", "EMEA"], roles: ["Duelist", "Sentinel"], winnings: 90000 },
   { id: "2", name: "Loyal", country: "Spain", teams: ["FNATIC"], regions: ["EMEA"], roles: ["Duelist"], winnings: 100000 },

@@ -16,12 +16,12 @@ Anyone who knows a clip URL can watch it through the Worker. Cover identifying d
 
 ## What is playable
 
-| Puzzle | Local release date | Source |
+| Puzzle | Release date (ET) | Source |
 | --- | --- | --- |
 | [#1](https://vctdle.phlee2007.workers.dev/#1) Haven | 2026-12-19 | `clips/clip-001.mp4` |
 | [#2](https://vctdle.phlee2007.workers.dev/#2) Summit | 2026-12-20 | `clips/clip-010.mp4` |
 
-These are the only scheduled puzzles. Each becomes available at local midnight. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<number>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is December 19, 2026, the first day with a puzzle. Days without a puzzle are greyed out.
+These are the only scheduled puzzles. The solved player card counts down to midnight Eastern Time (America/New_York), when the next scheduled day begins. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<number>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is December 19, 2026, the first day with a puzzle. Days without a puzzle are greyed out.
 
 - **Guesses are unlimited.** Start with the agent, map and event. A wrong guess or skip unlocks the masked **first frame**, then a second unlocks the muted **clip**. Use the tabs to revisit clues. After six misses or skips (`SOUND_AFTER` in `rules.js`), you can unmute. The masks stay on while guessing. Solving also unlocks optional audio and name reveal.
 - Games previously closed as missed can be resumed. A later archive solve leaves the original daily outcome intact. Shares report the exact total and show up to the last ten turns.
@@ -62,7 +62,7 @@ The browser loads classic scripts in the order at the bottom of `index.html`, ex
 1. Verify the match, map, round, player POV, team and agent against the broadcast and VLR stats. Confirm the player has a qualifying Tier 1 team in `players.js`.
 2. Trim one MP4 per play. Cover names in the HUD, kill feed and replay shots. Review the full video and export its first frame as a JPEG in `stills/`. The optional [clip editor](http://127.0.0.1:8765/prepare.html) can help check masks and prepare stills.
 3. Upload the finished video to the root of `vctdle-clips` with a new name such as `clip-011.mp4`. Use the next unused object key. Check that the corresponding `/clips/` URL on the live site plays and seeks.
-4. Add a puzzle to [puzzles.js](puzzles.js). Give it a permanent unique ID, an unused local date in `YYYY-MM-DD` format, match details, player metadata, a summary and stats. Public archive numbers follow release order independently of the ID and video filename.
+4. Add a puzzle to [puzzles.js](puzzles.js). Give it a permanent unique ID, an unused Eastern date in `YYYY-MM-DD` format, match details, player metadata, a summary and stats. Public archive numbers follow release order independently of the ID and video filename.
 5. Set `clip.file` to the relative Worker path, for example `clips/clip-011.mp4`. Set `start` to 0 for a trimmed clip and `end` to its duration in seconds. Use `censored: true` only after verifying all names are covered in the MP4.
 6. Add any missing event art in [intel.js](intel.js), review [difficulty and fun facts](#difficulty-and-fun-facts), run the tests, and check both the still and clip in the local preview before pushing.
 
