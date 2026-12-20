@@ -7,7 +7,7 @@ test("review jumps flag both sides of changes and stay inside the cut", () => {
   assert.deepEqual(checkpoints(clip), [1, 2.96, 3.04, 4.96, 5.04, 9.96]);
 });
 
-test("a pronounced cut splits the compilation and a brief banner gets a padded mask", () => {
+test("a pronounced cut splits the video and a brief banner gets a padded mask", () => {
   const pixels = new Uint8ClampedArray(320 * 180 * 4);
   const dark = summarize(pixels);
   pixels.fill(225);
@@ -34,7 +34,7 @@ test("a pronounced cut splits the compilation and a brief banner gets a padded m
 test("trimmed masks and blackouts retain original video timestamps", () => {
   const masks = [[1, 1, 3, 3, 1, 5], [3, 4, 7, 8, 10, 18], [0, 0, 100, 100, 18, 30]];
   const selected = slice(12, 22, masks);
-  const source = { file: "clips/test.mp4", youtube: "RIk9HWTy_9w" };
+  const source = { file: "clips/test.mp4", youtube: "example_123" };
   assert.deepEqual(entry(selected, source), {
     clip: { ...source, start: 12, end: 22 },
     blurs: [[3, 4, 7, 8, 12, 18]],
@@ -44,10 +44,10 @@ test("trimmed masks and blackouts retain original video timestamps", () => {
 });
 
 test("only recognized video links produce a YouTube ID", () => {
-  assert.equal(youtubeId("https://www.youtube.com/watch?v=RIk9HWTy_9w&t=9"), "RIk9HWTy_9w");
-  assert.equal(youtubeId("https://youtu.be/RIk9HWTy_9w"), "RIk9HWTy_9w");
-  assert.equal(youtubeId("https://youtube.com/shorts/RIk9HWTy_9w"), "RIk9HWTy_9w");
-  assert.equal(youtubeId("https://example.com/watch?v=RIk9HWTy_9w"), "");
+  assert.equal(youtubeId("https://www.youtube.com/watch?v=example_123&t=9"), "example_123");
+  assert.equal(youtubeId("https://youtu.be/example_123"), "example_123");
+  assert.equal(youtubeId("https://youtube.com/shorts/example_123"), "example_123");
+  assert.equal(youtubeId("https://example.com/watch?v=example_123"), "");
   assert.equal(youtubeId("https://youtube.com/watch?v=bad"), "");
 });
 
@@ -70,10 +70,8 @@ test("reserved footage may span two cuts or bisect a single highlight", () => {
   assert.equal(split[1].reviewed, false);
   assert.equal(split[2], untouched);
   assert.ok(c.reviewed);
-  const scan = require("../clip-drafts.json");
-  const ranges = parseDrafts(scan.rows, 579.477);
-  const remaining = excludeUsed(ranges, [{start: 388, end: 401.15}]);
-  assert.ok(remaining.every(c => c.end <= 388 || c.start >= 401.15));
+  const remaining = excludeUsed([c, untouched], [{start: 18, end: 24}]);
+  assert.deepEqual(remaining.map(p => [p.start, p.end]), [[0, 18], [24, 29]]);
   assert.ok(remaining.every(c => c.end - c.start >= 1));
 });
 

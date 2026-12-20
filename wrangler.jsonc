@@ -1,5 +1,5 @@
 {
-  // Cloudflare runs the build, then publishes only dist, which leaves out the 299 MB demo video.
+  // Cloudflare runs the build, then publishes only the game assets in dist. Videos stay in R2.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "vctdle",
   "compatibility_date": "2026-12-17",

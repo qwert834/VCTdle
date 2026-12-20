@@ -29,6 +29,23 @@ test("every team and region counts, and some overlap is a partial match", () => 
   assert.equal(states("2", { id: "2", name: "Loyal" }), "hit hit hit hit");
 });
 
+test("only Tier 1 appearances are shown and scored, including empty histories", () => {
+  const data = [
+    { ...players[0], tier1Teams: ["KRÜ Esports"] },
+    players[1],
+    { ...players[2], tier1Teams: [] },
+  ];
+  const { players: all, guessable, solution } = rules.roster(data, data[1]);
+  assert.deepEqual(guessable.map(p => p.name), ["Loyal", "Mover"]);
+  assert.ok(guessable.includes(solution));
+  const mover = all.find(p => p.name === "Mover");
+  const team = rules.results(mover, solution)[0];
+  assert.deepEqual(team.values, ["KRÜ Esports"]);
+  assert.equal(team.state, "miss");
+  assert.ok(mover.searchTeams.includes("FNATIC"));
+  assert.deepEqual(all.find(p => p.name === "Other").values.team, []);
+});
+
 test("the answer is found by id when two players share a name", () => {
   assert.equal(rules.roster(players, { id: "4", name: "Loyal" }).solution.team, "DRX");
 });

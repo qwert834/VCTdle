@@ -38,7 +38,7 @@
     return;
   }
   const isDaily = puzzle.date === today;
-  const { players, solution } = rules.roster(window.PLAYERS, puzzle.player);
+  const { players, guessable, solution } = rules.roster(window.PLAYERS, puzzle.player);
   const answer = puzzle.player;
 
   /* ---------- Game state ---------- */
@@ -132,7 +132,8 @@
       const symbol = el("span", { className: "tile-mark", textContent: mark });
       symbol.setAttribute("aria-hidden", "true");
       row.append(el("div", { className: "tile " + state },
-        el("span", { className: "sr", textContent: `${label}: ${verdict}` }), symbol,
+        el("span", { className: "sr", textContent: `${label}: ${verdict}` }),
+        ...(state === "partial" ? [] : [symbol]),
         ...(values.length ? values : ["Not listed"]).map(textContent => el("span", { className: "tile-value", textContent }))));
     }
     return row;
@@ -290,11 +291,11 @@
     const used = new Set(game.guesses.filter(Boolean).map(p => p.key));
     const rank = (p) => {
       const names = rules.searchNames(p);
-      const teams = p.values.team.map(rules.normalize);
+      const teams = p.searchTeams.map(rules.normalize);
       return names.some(n => n.startsWith(q)) ? 0 : names.some(n => n.includes(q)) ? 1
         : teams.some(t => t.startsWith(q)) ? 2 : teams.some(t => t.includes(q)) ? 3 : 4;
     };
-    return players
+    return guessable
       .filter((p) => rank(p) < 4 && !used.has(p.key))
       .sort((a, b) => rank(a) - rank(b))
       .slice(0, 40);
@@ -362,7 +363,7 @@
   $("form").addEventListener("submit", (e) => {
     e.preventDefault();
     const typed = rules.normalize(input.value);
-    const matches = picked ? [picked] : players.filter((p) => rules.names(p).includes(typed));
+    const matches = picked ? [picked] : guessable.filter((p) => rules.names(p).includes(typed));
     const guess = matches.length === 1 ? matches[0] : null;
     if (!guess) {
       say(matches.length ? "More than one player has used that name. Pick one from the list." : "Pick a player from the list first.");
@@ -426,7 +427,6 @@
     if (name !== "video") video?.pause();
     clue = name;
     for (const id of Object.keys(CLUES)) $(id).hidden = id !== name;
-    // Only local video can show the authored masks while a puzzle is in progress.
     if (name === "video" && !video) {
       video = window.createPlayer($("video"), {
         clip: puzzle.clip, blurs: puzzle.blurs, tags: puzzle.tags, hide: puzzle.hide, ...videoAccess(),

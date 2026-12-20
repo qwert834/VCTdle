@@ -4,7 +4,7 @@
   const round = n => Math.round(n * 1000) / 1000;
   const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
   // Conservative coverage for the mixed generations of tournament overlays
-  // in the source compilation. All boxes can be removed or redrawn per clip.
+  // in the source video. All boxes can be removed or redrawn per clip.
   const template = [
     [0, 0, 100, 8.2], [38, 8, 24, 9.5], // scoreboard, sponsor and center banners
     [0, 49, 14.5, 51], [85, 49, 15, 51], // roster columns
@@ -378,7 +378,7 @@
   };
   media.onerror = () => status("This video could not be read. Try a browser-compatible MP4 or WebM.");
 
-  // Seek the local source directly. Avoid storing decoded frames for long compilations.
+  // Seek the local source directly. Avoid storing decoded frames for long recordings.
   function sample(t, signal) {
     if (media.currentTime === t && !media.seeking && media.readyState >= 2) return;
     return new Promise((resolve, reject) => {
@@ -598,10 +598,6 @@
     if (!current() || $("workspace").disabled) return;
     for (const c of clips) c.reviewed = false;
     render();
-  };
-  $("compilation").onclick = () => {
-    $("youtube").value = "https://www.youtube.com/watch?v=RIk9HWTy_9w";
-    $("youtube").oninput();
   };
   $("range").onclick = () => {
     const a = round($("manualStart").valueAsNumber), b = round($("manualEnd").valueAsNumber);

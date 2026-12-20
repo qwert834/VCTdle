@@ -1,8 +1,9 @@
-# Only the demo compilation is tracked with Git LFS.
+# Keep videos and retired editing drafts out of the site repository.
 *.mp4
 *.webm
 *.mov
-!/Most Iconic Clips in VCT History - havens8 (1080p).mp4
+/clip-drafts.json
+/part2.js
 __pycache__/
 /dist/
 # API keys for update_popularity.py. Never commit these.

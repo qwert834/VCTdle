@@ -28,7 +28,6 @@
 .prepare .times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .prepare details { margin: 12px 0 20px; }
 .prepare summary { cursor: pointer; font-weight: bold; margin-bottom: 12px; }
-#compilation { margin-top: 8px; }
 #manual label { width: 105px; }
 #manual .controls { align-items: end; }
 .prepare input, .prepare select { color: inherit; font: inherit; max-width: 100%; accent-color: white; }

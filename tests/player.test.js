@@ -5,8 +5,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 
-// Exercise the real player controls without fetching media or starting YouTube.
-function playerFor(clip, YT) {
+// Exercise the real player controls without fetching media.
+function playerFor(clip) {
   let video, masked;
   const context = {
     clearRect() {},
@@ -19,14 +19,15 @@ function playerFor(clip, YT) {
       append(...nodes) { this.children.push(...nodes); },
       replaceChildren(...nodes) { this.children = nodes; },
       getContext() { return context; },
+      pause() {}, load() {}, removeAttribute() {},
     };
     if (tag === "video") video = node;
     return node;
   }
   const host = element("div");
-  const window = { YT };
+  const window = {};
   vm.runInNewContext(fs.readFileSync(require.resolve("../player.js"), "utf8"),
-    { window, document: { createElement: element }, Event, YT, setTimeout: () => 0, clearTimeout() {}, location: { origin: "" } });
+    { window, document: { createElement: element }, Event });
   const player = window.createPlayer(host, { clip, blurs: [[5, 5, 10, 10]] });
   return { player, host, video, masked: () => masked };
 }
@@ -57,33 +58,26 @@ test("optional audio does not remove local masks or reveal names", () => {
   assert.equal(masked(), true);
 });
 
-test("YouTube stays unavailable until solving, including after the audio unlock", () => {
-  const { player, host } = playerFor({ youtube: "example" });
-  const buttons = () => host.children[0].children.filter(el => el.tag === "button").map(el => el.textContent);
-  assert.deepEqual(buttons(), ["Use local copy"]);
-  player.setAccess({ solved: false, canUnmute: true });
-  assert.deepEqual(buttons(), ["Use local copy"]);
+function checkError({ player, host }) {
+  assert.equal(host.children.length, 1);
+  const message = host.children[0];
+  assert.equal(message.textContent, "Unable to load video.");
+  assert.equal(message.children.length, 0);
   player.setAccess({ solved: true, canUnmute: true });
-  assert.deepEqual(buttons(), ["Use local copy", "Load YouTube clip"]);
+  assert.equal(player.canReveal, false);
+  assert.equal(host.children[0], message);
+}
+
+test("a failed clip displays only a generic error, even after solving", () => {
+  const view = playerFor({ file: "clips/clip-001.mp4", youtube: "credit" });
+  view.video.onerror();
+  checkError(view);
 });
 
-test("a censored YouTube clip plays before solving, without YouTube's controls until sound unlocks", () => {
-  const loaded = [];
-  const YT = { Player: class {
-    constructor(slot, options) { loaded.push(options); }
-    destroy() {}
-  } };
-  const { player } = playerFor({ youtube: "example", start: 0, end: 5, censored: true }, YT);
-  assert.equal(loaded.length, 1);
-  assert.equal(loaded[0].playerVars.controls, 0);
-  let muted = 0;
-  loaded[0].events.onStateChange({ target: { mute() { muted++; } } });
-  assert.equal(muted, 1);
-  player.setAccess({ solved: false, canUnmute: false });
-  assert.equal(loaded.length, 1);
-  player.setAccess({ solved: false, canUnmute: true });
-  assert.equal(loaded.length, 2);
-  assert.equal(loaded[1].playerVars.controls, undefined);
-  player.setAccess({ solved: true, canUnmute: true });
-  assert.equal(loaded.length, 2);
+test("missing clips and invalid time ranges use the same error", () => {
+  checkError(playerFor({}));
+  const view = playerFor({ file: "clips/clip-001.mp4", start: 10 });
+  view.video.duration = 5;
+  view.video.onloadedmetadata();
+  checkError(view);
 });

@@ -84,6 +84,21 @@ class RosterTests(unittest.TestCase):
         self.assertEqual(players[1]["country"], "United Kingdom")
         self.assertNotIn("aliases", players[1])
 
+    def test_team_tile_requires_a_qualifying_appearance_for_that_player(self):
+        def season(label, year, *teams, region="Pacific"):
+            return ({"event": label, "region": region}, year,
+                    [{"id": player, "team": team} for player, team in teams])
+
+        history = update_players.tier_one_teams([
+            season("Challengers", 2021, ("p", "a")),
+            season("Masters Copenhagen", 2022, ("p", "b"), region=None),
+            season("VCT Pacific League", 2023, ("other", "a"), ("p", "c")),
+            season("VCT Pacific Kickoff", 2026, ("other", "d")),
+            season("VCT Pacific Stage 2", 2026, ("p", "d"), ("guest", "c")),
+        ], {"a": "A", "b": "B", "c": "C", "d": "D"})
+        self.assertEqual(history["p"], ["B", "C", "D"])
+        self.assertEqual(history["guest"], [])
+
     def test_main_roles_use_at_least_a_quarter_of_all_maps_across_events(self):
         players, _ = update_players.build_roster(self.config, self.site)
         # Five duelists, two initiators and one sentinel in eight maps.

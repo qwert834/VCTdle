@@ -14,14 +14,13 @@
   </header>
   <main class="prepare">
     <h1>Prepare clips</h1>
-    <p>Open a local compilation to suggest cuts and name masks. The video stays in your browser.</p>
+    <p>Open a local video to suggest cuts and name masks. The video stays in your browser.</p>
     <details id="attribution">
       <summary>Video credit or YouTube link</summary>
       <div class="times">
         <label>YouTube URL<input id="youtube" type="url" placeholder="https://youtu.be/…"></label>
         <label>Credit<input id="credit" type="text" placeholder="Channel or creator"></label>
       </div>
-      <button class="pill" id="compilation">Use compilation RIk9HWTy_9w</button>
       <div id="manual">
         <p>A YouTube link alone allows manual timing only. For automatic analysis, open a local copy you have permission to use.</p>
         <div class="controls">
@@ -32,7 +31,7 @@
       </div>
     </details>
     <div class="controls">
-      <input id="source" type="file" accept="video/*" aria-label="Local compilation">
+      <input id="source" type="file" accept="video/*" aria-label="Local video">
       <button id="scan" class="pill filled" disabled>Scan video</button>
       <button id="cancel" class="pill" hidden>Cancel</button>
       <progress id="progress" hidden></progress>

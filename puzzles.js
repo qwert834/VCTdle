@@ -9,9 +9,9 @@
 // agent    The agent they played and the map, spelled as in intel.js. Both show in the first round,
 // map      with the event's logo and place, which are in intel.js too.
 // still    The first frame of the clip, shown in the second round. Cover the names in the picture itself.
-// clip     { youtube: "VIDEO_ID" } or { file: "clips/name.mp4" }, plus start and end.
+// clip     { file: "clips/clip-NNN.mp4" }, plus start and end.
 //          Add censored: true if every name is already covered in the uploaded video itself.
-//          It then needs no blurs, and YouTube can play it before the puzzle is solved.
+//          It then needs no blurs.
 // hide     Stretches to black out: [from, to], for when the view is another player's.
 // blurs    Names that stay in one place: [left, top, width, height] in percent of the frame.
 //          Add two more numbers, from and to, for names that only show for a while.

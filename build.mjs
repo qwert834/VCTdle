@@ -1,29 +1,18 @@
-import { cp, mkdir, readdir, rm } from "node:fs/promises";
-import { dirname, join, relative, resolve } from "node:path";
+import { cp, mkdir, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(fileURLToPath(import.meta.url));
-const output = resolve(root, "dist");
-const excludedVideo = "Most Iconic Clips in VCT History - havens8 (1080p).mp4";
+const output = join(root, "dist");
+// Only publish the game. The Worker serves /clips/ directly from R2.
+const assets = [
+  "index.html", "style.css", "player.css", "theme.js", "game.js", "player.js",
+  "players.js", "puzzles.js", "intel.js", "popularity.js", "facts.js", "rules.js",
+  "difficulty.js", "arena.jpg", "crowd.jpg", "bind.jpg", "fonts", "icons", "stills",
+];
 
 await rm(output, { recursive: true, force: true });
-await mkdir(output, { recursive: true });
-
-async function copySite(source, target) {
-  const entries = await readdir(source, { withFileTypes: true });
-  for (const entry of entries) {
-    const from = join(source, entry.name);
-    const to = join(target, entry.name);
-    const pathFromRoot = relative(root, from).replaceAll("\\", "/");
-
-    if (pathFromRoot === "dist" || pathFromRoot === "clips" || pathFromRoot === ".git" || pathFromRoot.startsWith(".git/")) continue;
-    if (entry.isDirectory()) {
-      await mkdir(to, { recursive: true });
-      await copySite(from, to);
-    } else if (entry.isFile() && entry.name !== excludedVideo) {
-      await cp(from, to);
-    }
-  }
+await mkdir(output);
+for (const asset of assets) {
+  await cp(join(root, asset), join(output, asset), { recursive: true });
 }
-
-await copySite(root, output);

@@ -1,4 +1,4 @@
-"""Build players.js from VLR.gg. roster_events.json lists the Tier 1 events, oldest first.
+"""Build players.js from VLR.gg. roster_events.json lists VCT events, oldest first.
 
 Each event has
   event    the label used in puzzles.js
@@ -160,6 +160,16 @@ def table(site, path, query, keep):
             return
 
 
+# Some VCT China stage pages list the teams without linking the players.
+# These stats tags and VLR team IDs are from the China Kickoff rosters.
+CHINA_TAGS = {
+    "AG": "1119", "BLG": "12010", "DRG": "11981", "EDG": "1120",
+    "FPX": "11328", "JDG": "13576", "NOVA": "12064", "TE": "12685",
+    "TEC": "14137", "TYL": "731", "WOL": "13790", "XLG": "13581",
+    "AT": "20603", "KBG": "12784",
+}
+
+
 def find_teams(players, teams, event):
     """Which team each player of an event was on.
 
@@ -177,6 +187,11 @@ def find_teams(players, teams, event):
     for player in players:
         own = [team for team in listed[player["id"]] if team in tags[player["tag"]]]
         votes = tags[player["tag"]].most_common(2)
+        if not votes and event.get("region") == "China":
+            team = CHINA_TAGS.get(player["tag"])
+            if team in teams:
+                found[player["id"]] = team
+                continue
         if not votes or (len(votes) == 2 and votes[0][1] == votes[1][1] and len(own) != 1):
             raise ValueError(f"{event['event']}: cannot tell which team {player['name']} "
                              f"({player['tag'] or 'no tag'}) played for")
@@ -230,6 +245,26 @@ def home_region(event, year, player, played):
     return next(iter(regions))
 
 
+def tier_one_teams(seasons, team_names):
+    """Count international appearances and league members in that season only."""
+    # Guests from Challengers can play Stage 2 without joining the league.
+    members = {(year, event["region"], row["team"])
+               for event, year, rows in seasons
+               if year >= 2023 and event.get("region")
+               and event["event"].endswith((" League", " Kickoff", " Stage 1"))
+               for row in rows}
+    history = defaultdict(list)
+    for event, year, rows in seasons:
+        for row in rows:
+            if event.get("region") and (year, event["region"], row["team"]) not in members:
+                continue
+            teams = history[row["id"]]
+            name = team_names[row["team"]]
+            if name not in teams:
+                teams.append(name)
+    return history
+
+
 def build_roster(config, site, known=()):
     """known is the previous list of players. Their photos and earlier names are kept."""
     if not config.get("events"):
@@ -244,6 +279,7 @@ def build_roster(config, site, known=()):
             if event.get("region"):
                 played[row["team"], year].add(home_region(event, year, row, played))
     team_names.update(config.get("teams", {}))
+    tier_one = tier_one_teams(seasons, team_names)
 
     players, unknown = {}, Counter()
     for event, year, rows in seasons:
@@ -277,6 +313,8 @@ def build_roster(config, site, known=()):
             "regions": list(dict.fromkeys(player["regions"])),
             "roles": [role for role, maps in player["roles"].most_common() if maps >= MAIN_ROLE * total],
         }
+        if tier_one[number] != entry["teams"]:
+            entry["tier1Teams"] = tier_one[number]
         result.append({key: value for key, value in entry.items()
                        if value or key not in ("aliases", "photo")})
     return sorted(result, key=lambda p: (p["name"].casefold(), int(p["id"]))), unknown
@@ -305,7 +343,7 @@ def write_roster(config_path, output, site):
     players, unknown = build_roster(config, site, read_roster(output))
     rows = ",\n".join("  " + json.dumps(player, ensure_ascii=False) for player in players)
     output.write_text(
-        "// Everyone who has played in VCT Tier 1, from VLR.gg. Made by update_players.py.\n"
+        "// VCT player history from VLR.gg. Made by update_players.py.\n"
         f"window.PLAYERS_AS_OF = {json.dumps(config['events'][-1]['event'], ensure_ascii=False)};\n"
         f"window.PLAYERS = [\n{rows}\n];\n",
         encoding="utf-8",

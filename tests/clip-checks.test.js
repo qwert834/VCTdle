@@ -7,7 +7,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { issues, sameSource } = require("../clip-checks.js");
 
-const clip = { file: "clips/Match One.mp4", youtube: "RIk9HWTy_9w", start: 10, end: 20 };
+const clip = { file: "clips/Match One.mp4", youtube: "Example_123", start: 10, end: 20 };
 const play = {
   id: 4, matchId: "123", map: "Icebox", round: 27, player: { id: "456" },
   clip, blurs: [[0, 0, 99, 8]],
@@ -102,6 +102,8 @@ test("every published puzzle has a unique day, ID and play, a roster answer and 
     ids.add(id);
     dates.add(date);
     assert.deepEqual(issues(puzzle, PUZZLES.slice(0, i)), [], "Check puzzle #" + id);
-    assert.ok(PLAYERS.some(p => p.id === player.id), "Unknown VLR player in puzzle #" + id);
+    assert.match(puzzle.clip.file, /^clips\/clip-\d+\.mp4$/);
+    const answer = PLAYERS.find(p => p.id === player.id);
+    assert.ok(answer && (answer.tier1Teams ?? answer.teams).length, "Ineligible player in puzzle #" + id);
   }
 });

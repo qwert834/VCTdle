@@ -16,7 +16,7 @@
     return a.slice(1).map((value, j) => value + (b[j + 1] - value) * fraction);
   }
 
-  function localPlayer(host, src, { clip, blurs = [], tags = [], hide = [], canUnmute = false }, fail) {
+  function clipPlayer(host, src, { clip, blurs = [], tags = [], hide = [], canUnmute = false }, fail) {
     // Only the composited frame is visible. The original cannot flash through on a seek.
     const video = make("video", { muted: true, playsInline: true, preload: "auto" });
     const frame = make("canvas", { className: "clip-frame" });
@@ -103,7 +103,7 @@
       try {
         await video.play();
       } catch (error) {
-        if (error.name !== "AbortError") fail("Playback failed. Try a browser-compatible video file.");
+        if (error.name !== "AbortError") fail();
       }
     }
 
@@ -112,7 +112,7 @@
     video.onloadedmetadata = () => {
       end = Math.min(clip.end ?? Infinity, video.duration);
       if (!(start >= 0 && start < end && Number.isFinite(end))) {
-        return fail("This file does not contain the requested clip. Choose the original video.");
+        return fail();
       }
       frame.width = video.videoWidth;
       frame.height = video.videoHeight;
@@ -137,7 +137,7 @@
       sound.textContent = video.muted ? "Unmute" : "Mute";
     };
     video.onended = finish;
-    video.onerror = () => fail("Couldn’t play this file. Choose a local copy of the original video.");
+    video.onerror = fail;
     video.src = src;
 
     return {
@@ -156,12 +156,6 @@
         }
       },
       pause() { video.pause(); },
-      reset() {
-        video.pause();
-        video.muted = true;
-        sound.textContent = "Unmute";
-        if (end) jump(0);
-      },
       dispose() {
         video.pause();
         video.onerror = null;
@@ -171,119 +165,34 @@
     };
   }
 
-  // YouTube embeds must remain unobstructed. Load the native player only on request.
-  // Until sound is allowed, YouTube's own controls are left out, because they can unmute and show captions.
-  function youtubePlayer(host, clip, fail, canUnmute = true) {
-    const slot = make("div", { className: "clip-message", textContent: "Loading YouTube…" });
-    host.replaceChildren(slot);
-    let player;
-    const message = "YouTube couldn’t load this clip. Check your connection or use a local copy.";
-    const timeout = setTimeout(() => fail(message), 12000);
-    function load() {
-      if (!slot.isConnected) return;
-      player = new YT.Player(slot, {
-        videoId: clip.youtube, width: "100%", height: "100%",
-        playerVars: { origin: location.origin, playsinline: 1, rel: 0, ...(!canUnmute && { controls: 0, disablekb: 1 }) },
-        events: {
-          onReady({ target }) {
-            clearTimeout(timeout);
-            target.mute();
-            target.cueVideoById({ videoId: clip.youtube, startSeconds: clip.start ?? 0, endSeconds: clip.end });
-          },
-          onStateChange({ target }) { if (!canUnmute) target.mute(); },
-          onError: () => fail(message),
-        },
-      });
-    }
-    if (window.YT?.Player) load();
-    else {
-      window.onYouTubeIframeAPIReady = load;
-      document.head.append(make("script", {
-        src: "https://www.youtube.com/iframe_api",
-        onerror: () => { if (slot.isConnected) fail(message); },
-      }));
-    }
-    return {
-      canUnmute,
-      pause() { player?.pauseVideo?.(); },
-      dispose() { clearTimeout(timeout); player?.destroy(); },
-    };
-  }
-
   window.createPlayer = (host, options) => {
-    const { clip } = options;
-    let current, objectURL, revealed = false;
-    let solved = Boolean(options.solved), unmuteAllowed = solved || Boolean(options.canUnmute);
+    let current;
+    let solved = Boolean(options.solved);
 
-    function select(player) {
+    function fail() {
       current?.dispose();
-      if (objectURL) {
-        URL.revokeObjectURL(objectURL);
-        objectURL = undefined;
-      }
-      current = player();
-      current?.showNames?.(revealed);
-      current?.setCanUnmute?.(unmuteAllowed);
+      current = undefined;
+      const message = make("div", { className: "clip-message", textContent: "Unable to load video." });
+      message.setAttribute("role", "status");
+      host.replaceChildren(message);
       host.dispatchEvent(new Event("maskchange"));
     }
 
-    const youtube = () => select(() => youtubePlayer(host, clip, sources, unmuteAllowed));
-    // YouTube can't apply our masks, so it waits for the answer unless the video itself is censored.
-    const youtubeAllowed = () => Boolean(clip.youtube && (solved || clip.censored));
-
-    function sources(message) {
-      select(() => {
-        const panel = make("div", { className: "clip-message" });
-        const prompt = youtubeAllowed()
-          ? "Use your own copy or watch the original on YouTube."
-          : "Choose the original video file to watch with names hidden, or keep guessing without the clip.";
-        const text = make("p", { textContent: message || prompt });
-        text.setAttribute("role", "status");
-        const picker = make("input", { type: "file", accept: "video/*", hidden: true });
-        picker.onchange = () => {
-          const file = picker.files[0];
-          if (!file) return;
-          select(() => {
-            objectURL = URL.createObjectURL(file);
-            return localPlayer(host, objectURL, { ...options, canUnmute: unmuteAllowed }, sources);
-          });
-        };
-        const local = button("Use local copy", () => picker.click());
-        local.classList.add("filled");
-        panel.append(text, picker, local);
-        if (youtubeAllowed()) {
-          panel.append(button("Load YouTube clip", youtube));
-        }
-        host.replaceChildren(panel);
-      });
+    if (options.clip?.file) {
+      current = clipPlayer(host, options.clip.file, options, fail);
+      current.setCanUnmute(solved || options.canUnmute);
+    } else {
+      fail();
     }
 
-    if (clip.file) select(() => localPlayer(host, clip.file, { ...options, canUnmute: unmuteAllowed }, sources));
-    else if (clip.censored && clip.youtube) youtube();
-    else sources();
     return {
       get canReveal() { return solved && Boolean(current?.canReveal); },
-      showNames(on) {
-        if (!solved) return;
-        revealed = on;
-        current?.showNames?.(on);
-      },
+      showNames(on) { if (solved) current?.showNames(on); },
       setAccess(access) {
-        const newlySolved = !solved && access.solved;
         solved = Boolean(access.solved);
-        unmuteAllowed = solved || Boolean(access.canUnmute);
-        // Its controls are fixed when it loads, so load it again once they change.
-        if (current && "canUnmute" in current && current.canUnmute !== unmuteAllowed) return youtube();
-        current?.setCanUnmute?.(unmuteAllowed);
-        // A YouTube iframe can't apply our name masks. Only offer it once the
-        // answer is known, even if sound became available several turns ago.
-        if (newlySolved && !current && clip.youtube) sources();
+        current?.setCanUnmute(solved || access.canUnmute);
       },
-      pause() { current?.pause?.(); },
-      reset() {
-        if (current?.reset) current.reset();
-        else sources();
-      },
+      pause() { current?.pause(); },
     };
   };
 })();

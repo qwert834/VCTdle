@@ -14,7 +14,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js"></script>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="player.css">
+  <link rel="stylesheet" href="player.css?v=2">
 </head>
 <body>
   <header class="top">
@@ -84,7 +84,7 @@
         <div id="empty" class="guess" aria-hidden="true"><div class="face"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
         <div class="legend" aria-label="Match key">
           <span><b class="mark hit">✓</b> Correct</span>
-          <span><b class="mark partial">≈</b> Partial match</span>
+          <span><b class="mark partial" aria-hidden="true"></b> Partial match</span>
           <span><b class="mark miss">×</b> Wrong</span>
         </div>
       </div>
@@ -103,7 +103,7 @@
       <li>You start with the agent, the map and the event. A wrong guess or a skip unlocks the first frame of the clip, and another one unlocks the clip.</li>
       <li id="help-sound"></li>
       <li>Names stay hidden until you solve the puzzle. If the clip needs a local video, you can also keep guessing without it.</li>
-      <li>Compare your guess with the answer. Team lists every Tier 1 team a player has been on, and Region every region they have played in.</li>
+      <li>Team counts VCT league and international appearances, including international Masters and Champions before 2023. Region shows every region the player has played in.</li>
       <li>Green <b class="mark hit">✓</b> means the same, gold <b class="mark partial">≈</b> means some overlap, and red <b class="mark miss">×</b> means none.</li>
       <li>Only today’s puzzle counts toward your streak. Use the archive to play earlier days.</li>
     </ol>
@@ -166,14 +166,14 @@
     </form>
   </dialog>
 
-  <script src="players.js"></script>
+  <script src="players.js?v=2"></script>
   <script src="puzzles.js"></script>
   <script src="intel.js"></script>
   <script src="popularity.js"></script>
   <script src="facts.js"></script>
-  <script src="rules.js"></script>
+  <script src="rules.js?v=3"></script>
   <script src="difficulty.js"></script>
-  <script src="player.js"></script>
-  <script src="game.js"></script>
+  <script src="player.js?v=2"></script>
+  <script src="game.js?v=4"></script>
 </body>
 </html>

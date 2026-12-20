@@ -84,14 +84,15 @@ globalThis.VCTRules = (() => {
     return matches === a.size && matches === b.size ? "hit" : "partial";
   }
 
-  // Everything a player has done counts: all their Tier 1 teams, regions and main roles.
+  // Keep full team history searchable, but only compare Tier 1 appearances.
   function profile(p) {
     const teams = p.teams || [p.team];
     return {
       key: p.id != null ? "vlr:" + p.id : normalize(p.name),
       name: p.name, aliases: p.aliases || [], photo: p.photo, team: teams.at(-1),
+      searchTeams: unique(teams),
       values: {
-        team: unique(teams),
+        team: unique(p.tier1Teams ?? teams),
         country: unique([p.country]),
         region: unique(p.regions || [p.region]),
         roles: unique(p.roles || [p.role]),
@@ -107,7 +108,9 @@ globalThis.VCTRules = (() => {
     const profiles = (match ? players : [...players, answer]).map(profile);
     const solution = profiles[match ? players.indexOf(match) : players.length];
     profiles.sort((a, b) => a.name.localeCompare(b.name));
-    return { players: profiles, solution };
+    // Retain retired guesses for saved boards, but only offer Tier 1 players.
+    const guessable = profiles.filter(p => p.values.team.length > 0);
+    return { players: profiles, guessable, solution };
   }
 
   function results(guess, solution) {
