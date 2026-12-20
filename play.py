@@ -20,7 +20,7 @@ class GameHandler(SimpleHTTPRequestHandler):
         if path == ROOT:
             path = ROOT / "index.html"
         if not path.is_relative_to(ROOT) or not path.is_file() or path.suffix.lower() not in {
-                ".html", ".css", ".js", ".jpg", ".png", ".woff2"}:
+                ".html", ".css", ".js", ".jpg", ".png", ".svg", ".woff2"}:
             self.send_error(404)
             return None
         return super().send_head()

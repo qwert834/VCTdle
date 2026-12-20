@@ -587,13 +587,60 @@
 
   // The daily puzzle and the player card share the same Eastern midnight.
   const midnight = rules.nextMidnight(today);
-  let clockTimer;
+  // Each digit sits on a wheel, like a combination lock. Counting down rolls the next
+  // number in from above. Rows 0 and 1 repeat the digits above 0, so 0 can roll on to the
+  // top digit (and bounce past it) before snapping back to the real one.
+  const WHEEL_TOPS = [9, 9, 5, 9, 5, 9]; // hh:mm:ss
+  const wheels = [];
+  function buildClock() {
+    const clock = $("next-play");
+    const said = el("span", { className: "sr" });
+    const face = el("span", { className: "wheels" });
+    face.setAttribute("aria-hidden", "true");
+    WHEEL_TOPS.forEach((top, i) => {
+      if (i && i % 2 === 0) face.append(el("span", { className: "colon", textContent: ":" }));
+      const reel = el("span", { className: "reel" },
+        ...[top - 1, top, ...Array.from({ length: top + 1 }, (_, d) => d)].map(d => el("span", { textContent: d })));
+      face.append(el("span", { className: "wheel" }, reel));
+      wheels.push({ reel, top, value: null, snap: 0 });
+    });
+    clock.replaceChildren(said, face);
+    return said;
+  }
+  const spoken = buildClock();
+
+  function turn(wheel, digit, roll) {
+    if (wheel.value === digit) return;
+    clearTimeout(wheel.snap);
+    const step = wheel.value !== null && (digit === wheel.value - 1 || (wheel.value === 0 && digit === wheel.top));
+    const smooth = roll && step && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const place = (row, animate) => {
+      wheel.reel.classList.toggle("rolling", animate);
+      wheel.reel.style.setProperty("--row", row);
+    };
+    if (smooth && digit === wheel.top && wheel.value === 0) {
+      place(1, true);
+      wheel.snap = setTimeout(() => place(digit + 2, false), 600);
+    } else {
+      place(digit + 2, smooth);
+    }
+    wheel.value = digit;
+  }
+
+  function showClock(text, roll) {
+    spoken.textContent = text;
+    [...text.replaceAll(":", "")].forEach((d, i) => turn(wheels[i], Number(d), roll));
+  }
+
+  let clockTimer, clockShown = false;
   function updateClock() {
     clearTimeout(clockTimer);
     const remaining = midnight - Date.now();
     if (remaining <= 0) return location.reload();
     const counting = $("reward").open && !document.hidden;
-    if (counting) $("next-play").textContent = rules.countdown(remaining);
+    // Roll only from one second to the next; on opening, the wheels just show the time.
+    if (counting) showClock(rules.countdown(remaining).slice(-8), clockShown);
+    clockShown = counting;
     clockTimer = setTimeout(updateClock, counting ? remaining % 1000 || 1000 : remaining);
   }
   $("reward").addEventListener("close", updateClock);

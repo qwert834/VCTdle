@@ -576,6 +576,20 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
   font-weight: 700;
 }
 #next-play { font-size: 1.5rem; font-variant-numeric: tabular-nums; color: var(--accent); }
+/* Combination-lock wheels: a window onto a reel of digits. The window fades out at the
+   top and bottom, so a number fades in as it rolls in and fades out as it rolls away. */
+#next-play .wheels { display: inline-flex; align-items: center; line-height: 1; }
+#next-play .wheel {
+  width: 1ch;
+  height: 1.3em;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+}
+#next-play .reel { display: flex; flex-direction: column; transform: translateY(calc(var(--row, 2) * -1.3em)); }
+#next-play .reel span { display: grid; place-items: center; height: 1.3em; }
+/* A quick turn that overshoots a little and settles, like a detent clicking in. */
+#next-play .reel.rolling { transition: transform 0.45s cubic-bezier(0.34, 1.45, 0.55, 1); }
+#next-play .colon { padding-inline: 1px; }
 .next-play small { color: var(--muted); }
 #reward-note:not(:empty) { margin-top: 10px; white-space: pre-line; }
 #reward .actions { margin-top: 10px; }
