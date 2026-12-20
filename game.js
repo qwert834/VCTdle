@@ -53,6 +53,11 @@
       return;
     }
     const started = game.guesses.length > 0;
+    // Partway through, the tagline becomes your progress. Skips count, as they do everywhere else.
+    if (started && !over()) {
+      const n = game.guesses.length;
+      $("home-tagline").replaceChildren(el("p", { className: "home-tag", textContent: `You've made ${n} ${n === 1 ? "guess" : "guesses"} so far` }));
+    }
     $("home-play-label").textContent = over() ? "See today's result" : started ? "Continue today's clip" : "Play today's clip";
     const date = new Date(puzzle.date + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" });
     $("home-today").textContent = `Puzzle #${puzzle.number} · ${date}`;
