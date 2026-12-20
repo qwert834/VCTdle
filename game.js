@@ -141,11 +141,7 @@
       row.append(el("div", { className: "tile " + state },
         el("span", { className: "sr", textContent: `${label}: ${verdict}` }),
         ...(arrow ? [symbol] : []),
-        ...(values.length ? values : ["Not listed"]).map(textContent => {
-          const value = el("span", { className: "tile-value", textContent });
-          if (label === "Country") prependFlag(value, textContent);
-          return value;
-        })));
+        ...(values.length ? values : ["Not listed"]).map(textContent => el("span", { className: "tile-value", textContent }))));
     }
     return row;
   }
