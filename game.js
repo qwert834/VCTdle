@@ -108,7 +108,6 @@
       // the side, the clues, the sound) stays as it was until the confetti and the player card
       // have had their moment, and catches up when the card closes.
       $("guesses").prepend(guessRow(game.guesses.at(-1), true));
-      $("empty").hidden = true;
       $("form").inert = true;
       $("player").blur();
       const reveal = () => {
@@ -132,7 +131,6 @@
       // A wrong guess shakes the box at once. The new clue, guess count and sound unlock once
       // the last tile (Winnings) has flipped over. A skip lands straight away.
       $("guesses").prepend(guessRow(game.guesses.at(-1), true));
-      $("empty").hidden = true;
       const row = $("guesses").firstElementChild;
       const tiles = [...row.querySelectorAll(".tile")];
       const flip = tiles.at(-1)?.getAnimations()[0];
@@ -191,7 +189,6 @@
     } else {
       $("guesses").replaceChildren(...game.guesses.map(g => guessRow(g, false)).reverse());
     }
-    $("empty").hidden = game.guesses.length > 0;
     renderSide();
   }
 

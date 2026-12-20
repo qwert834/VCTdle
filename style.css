@@ -435,7 +435,7 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 .mark { display: inline-block; width: 20px; height: 20px; background-color: var(--fill); vertical-align: middle; }
 
 
-.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 12px; color: var(--label); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 0; color: var(--label); }
 .legend span { display: flex; align-items: center; gap: 7px; }
 
 @container (min-width: 560px) and (max-width: 665px) {
