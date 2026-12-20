@@ -3,7 +3,7 @@ globalThis.VCTRules = (() => {
   "use strict";
 
   const facts = [
-    ["team", "Team"], ["country", "Country"], ["region", "Region"], ["roles", "Role"],
+    ["team", "Team"], ["country", "Country"], ["region", "Region"], ["winnings", "Winnings"],
   ];
   const states = {
     hit: { label: "correct", mark: "✓", share: "🟩" },
@@ -13,6 +13,8 @@ globalThis.VCTRules = (() => {
 
   // Wrong guesses and skips unlock the first frame, then the clip, then optional audio.
   const SOUND_AFTER = 6;
+  // Career winnings within this share of the answer's count as close.
+  const CLOSE_WINNINGS = 0.25;
   const clues = (available, misses, solved) => solved ? available : available.slice(0, misses + 1);
   const hasSound = (misses, solved) => solved || misses >= SOUND_AFTER;
 
@@ -95,8 +97,8 @@ globalThis.VCTRules = (() => {
         team: unique(p.tier1Teams ?? teams),
         country: unique([p.country]),
         region: unique(p.regions || [p.region]),
-        roles: unique(p.roles || [p.role]),
       },
+      winnings: Number.isFinite(p.winnings) ? p.winnings : null,
     };
   }
 
@@ -113,8 +115,25 @@ globalThis.VCTRules = (() => {
     return { players: profiles, guessable, solution };
   }
 
+  // $599,629
+  const money = amount => "$" + String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+  // Green for the same amount, gold when close. The arrow points toward the answer.
+  function winningsResult(guess, solution, label) {
+    const mine = guess.winnings ?? null, theirs = solution.winnings ?? null;
+    if (mine === null) return { ...states.miss, state: "miss", values: [], label, verdict: "not listed" };
+    const same = guess.key === solution.key || mine === theirs;
+    const close = theirs !== null && Math.abs(mine - theirs) <= CLOSE_WINNINGS * Math.max(mine, theirs);
+    const state = same ? "hit" : close ? "partial" : "miss";
+    const higher = theirs !== null && theirs > mine;
+    const arrow = same || theirs === null ? null : higher ? "↑" : "↓";
+    const verdict = states[state].label + (arrow ? higher ? ", the answer earned more" : ", the answer earned less" : "");
+    return { ...states[state], ...(arrow && { mark: arrow }), arrow, state, values: [money(mine)], label, verdict };
+  }
+
   function results(guess, solution) {
     return facts.map(([key, label]) => {
+      if (key === "winnings") return winningsResult(guess, solution, label);
       const values = guess.values?.[key] || [];
       const state = guess.key === solution.key ? "hit" : compare(values, solution.values[key]);
       return { ...states[state], state, values, label, verdict: states[state].label };
@@ -147,5 +166,5 @@ globalThis.VCTRules = (() => {
     return totals;
   }
 
-  return { SOUND_AFTER, clues, hasSound, resume, takeTurn, dayKey, schedule, calendar, normalize, names, searchNames, compare, roster, results, stats };
+  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, dayKey, schedule, calendar, normalize, names, searchNames, compare, roster, results, stats };
 })();

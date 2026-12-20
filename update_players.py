@@ -312,11 +312,13 @@ def build_roster(config, site, known=()):
                      + player["teams"][-1:],
             "regions": list(dict.fromkeys(player["regions"])),
             "roles": [role for role, maps in player["roles"].most_common() if maps >= MAIN_ROLE * total],
+            # Only Tier 1 players can be guessed, so only they need winnings.
+            "winnings": find_winnings(site, number) if tier_one[number] else None,
         }
         if tier_one[number] != entry["teams"]:
             entry["tier1Teams"] = tier_one[number]
         result.append({key: value for key, value in entry.items()
-                       if value or key not in ("aliases", "photo")})
+                       if (value or key not in ("aliases", "photo")) and not (key == "winnings" and value is None)})
     return sorted(result, key=lambda p: (p["name"].casefold(), int(p["id"]))), unknown
 
 
@@ -327,6 +329,13 @@ def find_photo(site, number):
         raise ValueError(f"VLR player {number}: not a player page")
     source = first(r'class="wf-avatar mod-player"[^>]*>\s*<div[^>]*>\s*<img src="([^"]+)"', page)
     return "https:" + source if source.startswith("//owcdn.net/img/") else None
+
+
+def find_winnings(site, number):
+    """Career prize money in US dollars, from the Total Winnings box on the player's page."""
+    page = site.get(f"/player/{number}/", keep=False)
+    found = re.search(r'Total Winnings\s*</div>\s*<span[^>]*>\s*\$([\d,]+)', page)
+    return int(found.group(1).replace(",", "")) if found else None
 
 
 def read_roster(path):

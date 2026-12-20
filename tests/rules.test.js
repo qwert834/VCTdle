@@ -8,9 +8,9 @@ require("../rules.js");
 const rules = globalThis.VCTRules;
 
 const players = [
-  { id: "1", name: "Mover", aliases: ["Old"], country: "Spain", teams: ["KRÜ Esports", "FNATIC"], regions: ["Americas", "EMEA"], roles: ["Duelist", "Sentinel"] },
-  { id: "2", name: "Loyal", country: "Spain", teams: ["FNATIC"], regions: ["EMEA"], roles: ["Duelist"] },
-  { id: "3", name: "Other", country: "Japan", teams: ["ZETA DIVISION"], regions: ["Pacific"], roles: [] },
+  { id: "1", name: "Mover", aliases: ["Old"], country: "Spain", teams: ["KRÜ Esports", "FNATIC"], regions: ["Americas", "EMEA"], roles: ["Duelist", "Sentinel"], winnings: 90000 },
+  { id: "2", name: "Loyal", country: "Spain", teams: ["FNATIC"], regions: ["EMEA"], roles: ["Duelist"], winnings: 100000 },
+  { id: "3", name: "Other", country: "Japan", teams: ["ZETA DIVISION"], regions: ["Pacific"], roles: [], winnings: 5000 },
   { id: "4", name: "Loyal", country: "Japan", teams: ["DRX"], regions: ["Pacific"], roles: ["Initiator"] },
 ];
 const states = (guess, answer) => {
@@ -20,13 +20,25 @@ const states = (guess, answer) => {
 
 test("columns are team, country, region and role, in that order", () => {
   const { players: all, solution } = rules.roster(players, { id: "2", name: "Loyal" });
-  assert.deepEqual(rules.results(all[0], solution).map(r => r.label), ["Team", "Country", "Region", "Role"]);
+  assert.deepEqual(rules.results(all[0], solution).map(r => r.label), ["Team", "Country", "Region", "Winnings"]);
 });
 
 test("every team and region counts, and some overlap is a partial match", () => {
   assert.equal(states("1", { id: "2", name: "Loyal" }), "partial hit partial partial");
   assert.equal(states("3", { id: "2", name: "Loyal" }), "miss miss miss miss");
   assert.equal(states("2", { id: "2", name: "Loyal" }), "hit hit hit hit");
+});
+
+test("winnings are close within a quarter of the answer, with an arrow toward it", () => {
+  const roster = rules.roster(players, { id: "2", name: "Loyal" });
+  const find = id => roster.players.find(p => p.key === "vlr:" + id);
+  const winnings = id => rules.results(find(id), roster.solution).at(-1);
+  assert.equal(winnings("1").state, "partial");
+  assert.equal(winnings("1").arrow, "↑");
+  assert.equal(winnings("3").state, "miss");
+  assert.equal(winnings("2").state, "hit");
+  assert.equal(rules.money(5000), "$5,000");
+  assert.equal(rules.money(1250000), "$1,250,000");
 });
 
 test("only Tier 1 appearances are shown and scored, including empty histories", () => {

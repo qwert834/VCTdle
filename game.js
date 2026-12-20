@@ -128,12 +128,12 @@
     showFace(face, guess.photo);
     row.append(el("div", { className: "portrait" }, face,
       el("span", { className: "who", textContent: guess.name })));
-    for (const { state, label, verdict, values, mark } of rules.results(guess, solution)) {
-      const symbol = el("span", { className: "tile-mark", textContent: mark });
+    for (const { state, label, verdict, values, mark, arrow } of rules.results(guess, solution)) {
+      const symbol = el("span", { className: "tile-mark" + (arrow ? arrow === "↑" ? " up" : " down" : ""), textContent: mark });
       symbol.setAttribute("aria-hidden", "true");
       row.append(el("div", { className: "tile " + state },
         el("span", { className: "sr", textContent: `${label}: ${verdict}` }),
-        ...(state === "partial" ? [] : [symbol]),
+        ...(state === "partial" && !arrow ? [] : [symbol]),
         ...(values.length ? values : ["Not listed"]).map(textContent => el("span", { className: "tile-value", textContent }))));
     }
     return row;
