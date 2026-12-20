@@ -214,6 +214,17 @@ h1, h2 { text-transform: uppercase; }
   .site-name { gap: 8px; padding-right: 6px; }
   :root:not([data-theme="light"]) .switch img:first-child, [data-theme="light"] .switch img:last-child { display: none; }
 }
+/* Phones: the logo, name and night switch on one row, then the four menu buttons as equal boxes under them. */
+@media (max-width: 639px) {
+  .top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding-bottom: 2px; }
+  .top nav { display: contents; }
+  .site-name { grid-column: 1 / 4; min-height: 48px; gap: 10px; font-size: 1.5rem; }
+  .site-name::before { width: 44px; border-right: 3px solid var(--accent); background: var(--logo) center / 30px no-repeat; }
+  .top #theme { grid-column: 4; justify-self: end; align-self: center; padding-inline: 10px; }
+  :root:not([data-theme="light"]) .switch img:first-child, [data-theme="light"] .switch img:last-child { display: block; }
+  main.game { padding-top: 40px; } /* a gap the height of a menu button between the menu and the video */
+  .top nav > :not(#theme) { display: grid; place-items: center; min-height: 40px; padding-inline: 2px; font-size: clamp(0.72rem, 3.4vw, 0.95rem); text-align: center; }
+}
 
 main {
   flex: 1 0 auto;
@@ -388,10 +399,12 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 #player:focus { border-color: var(--text); outline: 1px solid var(--text); outline-offset: 0; }
 @media (max-width: 639px) {
   .side .panel { padding: var(--gap) var(--gutter) 0; }
-  #form { grid-template: "field enter" auto "left skip" auto / minmax(0, 4fr) minmax(0, 1fr); gap: 6px var(--gap); align-items: center; }
+  /* Typing box with a square enter beside it; the guess count, then a square Skip under enter. */
+  #form { grid-template: "field enter" auto "left skip" auto / minmax(0, 1fr) 50px; gap: 6px var(--gap); align-items: center; }
   #left { padding: 0 2px; border: 0; background: none; }
   .enter, #skip { margin: 0; }
-  .enter { height: 50px; }
+  .enter { height: 50px; width: 50px; padding: 0; }
+  #skip { width: 50px; height: 50px; min-height: 0; padding: 0; font-size: 0.8rem; }
   /* Dark text needs something light behind it */
   [data-theme="light"] :is(.about, .side .panel) { background: var(--panel); }
 }
