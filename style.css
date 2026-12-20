@@ -524,7 +524,7 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 }
 #days small {
   padding: 3px 8px;
-  border-radius: 1em;
+  border-radius: 0;
   color: color-mix(in srgb, var(--text) 75%, transparent);
   background: var(--row);
   font-size: 0.8125rem;
