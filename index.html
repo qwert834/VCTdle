@@ -26,10 +26,33 @@
   <link rel="preload" href="fonts/DINish-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js"></script>
-  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="style.css?v=29">
   <link rel="stylesheet" href="player.css?v=2">
 </head>
 <body>
+  <!-- The start screen. game.js fills in the puzzle number and button, and hides it for archive links. -->
+  <section id="home" class="home" aria-labelledby="home-title">
+    <div class="home-inner">
+      <div class="home-brand"><img src="icons/logo-night.png" alt=""><h1 id="home-title">VCTdle</h1></div>
+      <div class="home-board" aria-hidden="true">
+        <div class="home-heads"><span>Player</span><span>Team</span><span>Country</span><span>Region</span><span>Winnings</span></div>
+        <div class="home-row"><div class="home-face"><img src="icons/home/nats.png" alt=""><span>nAts</span></div><div class="m"></div><div class="m"></div><div class="p"></div><div class="m"></div></div>
+        <div class="home-row"><div class="home-face"><img src="icons/home/tenz.png" alt=""><span>TenZ</span></div><div class="p"></div><div class="h"></div><div class="h"></div><div class="m"></div></div>
+        <div class="home-row"><div class="home-face"><img src="icons/home/oxy.png" alt=""><span>OXY</span></div><div class="h"></div><div class="h"></div><div class="h"></div><div class="h"></div></div>
+      </div>
+      <div class="home-words">
+        <p class="home-tag">Who made this play?</p>
+        <p class="home-tag">Daily VCT clips</p>
+        <p class="home-credit">Developed by isotopichero and mylifeisamovie
+          <a class="home-info" href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener" aria-label="About us, and our Ko-fi" aria-describedby="home-tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.2" fill="currentColor" stroke="none"/></svg></a></p>
+      </div>
+      <div class="home-start">
+        <button type="button" class="home-play" id="home-play"><span id="home-play-label">Play today's clip</span> <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button>
+        <p class="home-today" id="home-today"></p>
+      </div>
+    </div>
+    <div class="home-tip" id="home-tip" role="tooltip">Two students in university<br><span>Support us on Ko-fi!</span></div>
+  </section>
   <header class="top">
     <a class="site-name" href="index.html">VCTdle</a>
     <nav aria-label="Game">
@@ -171,13 +194,13 @@
     <p class="updated">Last updated December 20, 2026</p>
     <p>VCTdle has no accounts, no ads and no tracking. Here is everything that touches your data.</p>
     <h3>What the game saves</h3>
-    <p>Your guesses, streak and stats are saved in your browser's local storage, on your device. They are never sent to us. Clear your browser's site data to delete them.</p>
+    <p>Your guesses, streak, stats and whether you picked light or night mode are saved in your browser's local storage, on your device. They are never sent to us. Clear your browser's site data to delete them.</p>
     <h3>Cookies and analytics</h3>
     <p>We don't use cookies, analytics or advertising trackers.</p>
     <h3>Hosting</h3>
     <p>The site and its clips are served by Cloudflare. Like any web host, Cloudflare handles your IP address and basic request details to deliver the page and protect it from abuse. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare's privacy policy</a>.</p>
     <h3>Images from other sites</h3>
-    <p>Player photos and team logos load from VLR.gg's image server, and agent and map art from valorant-api.com. Your browser contacts those sites to load the images.</p>
+    <p>Player photos, country flags and event logos load from VLR.gg and its image server, and agent, map and rank art from valorant-api.com. Your browser contacts those sites to load the images. Clip credits link to YouTube, but nothing from YouTube loads unless you open a link.</p>
     <h3>Donations</h3>
     <p>Donations go through Ko-fi. We never see your payment details. Ko-fi's <a href="https://more.ko-fi.com/privacy" target="_blank" rel="noopener">privacy policy</a> covers anything you share with them.</p>
     <h3>Children</h3>
@@ -256,6 +279,6 @@
   <script src="rules.js?v=5"></script>
   <script src="difficulty.js"></script>
   <script src="player.js?v=2"></script>
-  <script src="game.js?v=21"></script>
+  <script src="game.js?v=22"></script>
 </body>
 </html>

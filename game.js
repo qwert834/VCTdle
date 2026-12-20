@@ -31,6 +31,7 @@
   const today = rules.dayKey();
   const { released, puzzle } = rules.schedule(window.PUZZLES, today, location.hash);
   if (!puzzle) {
+    $("home").hidden = true;
     document.querySelector("main").replaceChildren(el("p", {
       className: "about", textContent: "The first puzzle hasn’t been released yet.",
     }));
@@ -40,6 +41,43 @@
   const isDaily = puzzle.date === today;
   const { players, guessable, solution } = rules.roster(window.PLAYERS, puzzle.player);
   const answer = puzzle.player;
+
+  /* ---------- Start screen ---------- */
+
+  // It shows each time the site opens on today's puzzle; archive links (#N) go straight to the game.
+  function showHome() {
+    const home = $("home");
+    if (location.hash || !isDaily) {
+      home.hidden = true;
+      if (over()) openReward();
+      return;
+    }
+    const started = game.guesses.length > 0;
+    $("home-play-label").textContent = over() ? "See today's result" : started ? "Continue today's clip" : "Play today's clip";
+    const date = new Date(puzzle.date + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" });
+    $("home-today").textContent = `Puzzle #${puzzle.number} · ${date}`;
+    $("home-play").addEventListener("click", () => {
+      home.classList.add("gone");
+      home.inert = true;
+      if (over()) openReward();
+      else if (matchMedia("(pointer: fine)").matches) $("player").focus({ preventScroll: true }); // no keyboard pop-up on phones
+    }, { once: true });
+    $("home-play").focus();
+
+    // The note beside the i follows the cursor; on a tap or keyboard focus it sits beside the i, and a
+    // second tap opens Ko-fi.
+    const info = home.querySelector(".home-info"), tip = $("home-tip");
+    const place = (x, y) => {
+      tip.style.translate = `${Math.min(x + 14, innerWidth - tip.offsetWidth - 8)}px ${Math.max(8, y - tip.offsetHeight - 10)}px`;
+    };
+    const showTip = () => tip.classList.add("on"), hideTip = () => tip.classList.remove("on");
+    const besideIcon = () => { const r = info.getBoundingClientRect(); place(r.right - 4, r.top + 4); showTip(); };
+    info.addEventListener("pointermove", e => { if (e.pointerType === "mouse") { place(e.clientX, e.clientY); showTip(); } });
+    info.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") hideTip(); });
+    info.addEventListener("focus", besideIcon);
+    info.addEventListener("blur", hideTip);
+    info.addEventListener("click", e => { if (!tip.classList.contains("on")) { e.preventDefault(); besideIcon(); } });
+  }
 
   /* ---------- Game state ---------- */
 
@@ -740,5 +778,5 @@
   $("help-sound").textContent = `You can unmute the clip after ${rules.SOUND_AFTER} wrong guesses or skips, or when you solve the puzzle. Commentary may give away the answer.`;
   $("as-of").textContent = window.PLAYERS_AS_OF ? ` · ${window.PLAYERS_AS_OF}` : "";
   render();
-  if (over()) openReward();
+  showHome();
 })();
