@@ -44,10 +44,11 @@
 
   /* ---------- Start screen ---------- */
 
-  // It shows each time the site opens on today's puzzle; archive links (#N) go straight to the game.
+  // It shows each time the site opens; archive links (#N) go straight to the game. On a day without
+  // a new puzzle it opens the latest one. index.html also hides it for #N, so it can't flash first.
   function showHome() {
     const home = $("home");
-    if (location.hash || !isDaily) {
+    if (location.hash) {
       home.hidden = true;
       if (over()) openReward();
       return;
@@ -58,7 +59,9 @@
       const n = game.guesses.length;
       $("home-tagline").replaceChildren(el("p", { className: "home-tag", textContent: `You've made ${n} ${n === 1 ? "guess" : "guesses"} so far` }));
     }
-    $("home-play-label").textContent = over() ? "See today's result" : started ? "Continue today's clip" : "Play today's clip";
+    $("home-play-label").textContent = isDaily
+      ? over() ? "See today's result" : started ? "Continue today's clip" : "Play today's clip"
+      : over() ? "See the latest result" : started ? "Continue the latest clip" : "Play the latest clip";
     const date = new Date(puzzle.date + "T12:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" });
     $("home-today").textContent = `Puzzle #${puzzle.number} · ${date}`;
     $("home-play").addEventListener("click", () => {
@@ -161,7 +164,8 @@
         $("form").inert = false;
         render();
         say("");
-        $("answer").focus();
+        $("answer").focus({ preventScroll: true });
+        revealClip(true);
       };
       const row = $("guesses").firstElementChild;
       const flips = row.getAnimations({ subtree: true });
@@ -571,6 +575,7 @@
       render();
       say("");
       $("answer").focus();
+      $("reward").addEventListener("close", () => revealClip(true), { once: true });
       openReward();
     }, 450);
   });
@@ -626,9 +631,35 @@
     if (name === "video" && !video) {
       video = window.createPlayer($("video"), {
         clip: puzzle.clip, blurs: puzzle.blurs, tags: puzzle.tags, hide: puzzle.hide, ...videoAccess(),
+        transition: revealFor(puzzle),
       });
     }
     renderClues();
+  }
+
+  // One ability animation plays per reveal: the puzzle's own agent if there is one for them.
+  // Otherwise they take turns by puzzle number. cover is the second at which it hides the whole
+  // picture, when the clip underneath is swapped.
+  const REVEALS = {
+    Clove: { file: "reveals/clove.mp4", cover: 1.37 },
+    Deadlock: { file: "reveals/deadlock.mp4", cover: 0.88 },
+    Fade: { file: "reveals/fade.mp4", cover: 1.4 },
+    Vyse: { file: "reveals/vyse.mp4", cover: 1.6 },
+    Phoenix: { file: "reveals/phoenix.mp4", cover: 1.1 },
+  };
+  const revealFor = ({ agent, number }) =>
+    REVEALS[agent] ?? Object.values(REVEALS)[number % Object.keys(REVEALS).length];
+
+  // Once the answer is out, the clip switches to the one with the names showing. Right after the
+  // game it also comes into view and plays from the start.
+  function revealClip(replay) {
+    if (!over()) return;
+    showClue("video");
+    if (!video?.canReveal) return;
+    namesShown = true;
+    video.showNames(true, replay);
+    renderClues();
+    if (replay) scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function renderClues() {
@@ -783,5 +814,6 @@
   $("help-sound").textContent = `You can unmute the clip after ${rules.SOUND_AFTER} wrong guesses or skips, or when you solve the puzzle. Commentary may give away the answer.`;
   $("as-of").textContent = window.PLAYERS_AS_OF ? ` · ${window.PLAYERS_AS_OF}` : "";
   render();
+  revealClip(false);
   showHome();
 })();

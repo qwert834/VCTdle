@@ -16,7 +16,49 @@
     return a.slice(1).map((value, j) => value + (b[j + 1] - value) * fraction);
   }
 
-  function clipPlayer(host, src, { clip, blurs = [], tags = [], hide = [], canUnmute = false }, fail) {
+  // Draws a reveal snippet on a see-through canvas. The top half of the snippet's picture is the
+  // color and the bottom half is how solid each pixel is, since MP4 can't store transparency.
+  function snippetCanvas(film) {
+    const canvas = make("canvas", { className: "clip-snippet", width: film.videoWidth, height: film.videoHeight / 2 });
+    const gl = canvas.getContext("webgl", { premultipliedAlpha: true });
+    if (!gl) return;
+    const program = gl.createProgram();
+    for (const [type, code] of [
+      [gl.VERTEX_SHADER, "attribute vec2 p; varying vec2 at; void main() { at = vec2(p.x + 1., 1. - p.y) / 2.; gl_Position = vec4(p, 0., 1.); }"],
+      [gl.FRAGMENT_SHADER, `precision mediump float; varying vec2 at; uniform sampler2D film;
+        void main() {
+          float y = clamp(at.y, .002, .998) / 2.;
+          float solid = smoothstep(.02, .98, texture2D(film, vec2(at.x, y + .5)).r);
+          gl_FragColor = vec4(min(texture2D(film, vec2(at.x, y)).rgb, vec3(solid)), solid);
+        }`],
+    ]) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, code);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const corner = gl.getAttribLocation(program, "p");
+    gl.enableVertexAttribArray(corner);
+    gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const [name, value] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
+    return {
+      canvas,
+      draw() {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, film);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      },
+      free() { gl.getExtension("WEBGL_lose_context")?.loseContext(); },
+    };
+  }
+
+  function clipPlayer(host, src, { clip, blurs = [], tags = [], hide = [], canUnmute = false, transition }, fail) {
     // Only the composited frame is visible. The original cannot flash through on a seek.
     const video = make("video", { muted: true, playsInline: true, preload: "auto" });
     const frame = make("canvas", { className: "clip-frame" });
@@ -24,6 +66,11 @@
     const ctx = frame.getContext("2d", { alpha: false });
     const start = clip.start ?? 0;
     let end, finished = false, revealed = false, unmuteAllowed = Boolean(canUnmute), animation;
+    // clip.reveal is the same clip with the names showing. It only loads once names are shown.
+    let loaded = src, resume = { at: 0, playing: false }, wipe = false, revealBroken = false;
+    // transition is the snippet that plays over the swap: { file, cover }, where cover is the
+    // second at which it hides the whole picture. While holding, the blurred picture stays up.
+    let holding = false, run = 0, snippetFile, stopSnippet;
 
     const play = button("Play", toggle);
     const sound = button("Unmute", () => {
@@ -51,12 +98,16 @@
     }
 
     function draw(at) {
-      if (video.seeking || video.readyState < 2 || at < start || at >= end) return;
+      if (holding || video.seeking || video.readyState < 2 || at < start || at >= end) return;
       if (!revealed && hide.some(([from, to]) => at >= from && at < to)) {
         ctx.clearRect(0, 0, frame.width, frame.height);
         return;
       }
       ctx.drawImage(video, 0, 0, frame.width, frame.height);
+      if (wipe) {
+        wipe = false;
+        host.querySelector(".clip-wipe")?.classList.add("go");
+      }
       if (revealed) return;
       for (const box of blurs) {
         if (box.length === 4 || (at >= box[4] && at < box[5])) block(box);
@@ -65,6 +116,111 @@
         const box = position(track, at);
         if (box) block(box);
       }
+    }
+
+    // Swaps the blurred and the unblurred video. The last picture stays up until the new one draws.
+    function load(next, at, playing) {
+      loaded = next;
+      resume = { at, playing };
+      video.pause();
+      play.disabled = seek.disabled = true;
+      video.src = next;
+    }
+
+    // Fetched whole, so it can't stall halfway and works in browsers that need byte ranges.
+    function loadSnippet() {
+      if (!transition || matchMedia("(prefers-reduced-motion: reduce)").matches) return Promise.resolve();
+      return snippetFile ??= fetch(transition.file)
+        .then((response) => response.ok ? response.blob() : undefined).catch(() => undefined);
+    }
+
+    const pictureReady = () => video.readyState >= 2 && !video.seeking;
+    const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+    // Plays the snippet over the blurred picture and swaps to the unblurred clip while it's covered.
+    async function revealWithSnippet() {
+      cancelReveal();
+      const mine = ++run;
+      const file = await Promise.race([loadSnippet(), sleep(4000)]);
+      // After a first-guess win the blurred clip has only just started loading.
+      for (let i = 0; i < 60 && !pictureReady() && mine === run; i++) await sleep(50);
+      if (mine !== run) return;
+      if (pictureReady()) draw(video.currentTime);
+      const film = make("video", { muted: true, playsInline: true });
+      const address = file && URL.createObjectURL(file);
+      let picture;
+      if (file) {
+        film.src = address;
+        const loaded = await Promise.race([film.play().then(() => true, () => false), sleep(3000)]);
+        if (loaded && mine === run) picture = snippetCanvas(film);
+      }
+      const stop = () => {
+        film.pause();
+        picture?.canvas.remove();
+        picture?.free();
+        film.removeAttribute("src");
+        if (address) URL.revokeObjectURL(address);
+      };
+      if (mine !== run) return stop();
+      if (!picture) { // no snippet: use the plain wipe
+        stop();
+        coverForWipe();
+        return load(clip.reveal, 0, true);
+      }
+      stopSnippet = stop;
+      holding = true;
+      load(clip.reveal, 0, false);
+      big.hidden = true;
+      // Playing it got the first picture loaded (iPhones need that). Start over now it can be seen.
+      film.pause();
+      film.currentTime = 0;
+      await Promise.race([new Promise((done) => { film.onseeked = done; }), sleep(500)]);
+      if (mine !== run) return;
+      picture.draw();
+      frame.after(picture.canvas);
+      film.play().catch(() => { if (mine === run) cancelReveal(); });
+      let waitingSince;
+      (function step(now) {
+        if (mine !== run) return;
+        picture.draw();
+        if (holding && film.currentTime >= transition.cover) {
+          waitingSince ??= now;
+          if (pictureReady() || now - waitingSince > 8000) {
+            release();
+            if (!revealBroken) video.play().catch(() => {});
+            if (film.paused && !film.ended) film.play().catch(() => cancelReveal());
+          } else film.pause(); // stay covered until the unblurred clip is in
+        }
+        if (film.ended && !holding) return cancelReveal();
+        requestAnimationFrame(step);
+      })(performance.now());
+    }
+
+    function release() {
+      holding = false;
+      if (video.readyState >= 1) play.disabled = seek.disabled = false;
+      big.hidden = !video.paused || play.disabled;
+      draw(video.currentTime);
+    }
+
+    function cancelReveal() {
+      run++;
+      stopSnippet?.();
+      stopSnippet = undefined;
+      if (holding) release();
+    }
+
+    // A copy of the blurred picture slides away over the unblurred one.
+    function coverForWipe() {
+      host.querySelector(".clip-wipe")?.remove();
+      if (video.readyState < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const cover = make("div", { className: "clip-wipe" });
+      const copy = make("canvas", { width: frame.width, height: frame.height });
+      copy.getContext("2d").drawImage(frame, 0, 0);
+      cover.append(copy);
+      cover.addEventListener("animationend", (e) => { if (e.target === cover) cover.remove(); });
+      frame.after(cover);
+      wipe = true;
     }
 
     function progress(value) {
@@ -97,7 +253,7 @@
     }
 
     async function toggle() {
-      if (play.disabled) return;
+      if (play.disabled || holding) return;
       if (!video.paused) return video.pause();
       if (finished) jump(0);
       try {
@@ -114,11 +270,13 @@
       if (!(start >= 0 && start < end && Number.isFinite(end))) {
         return fail();
       }
-      frame.width = video.videoWidth;
-      frame.height = video.videoHeight;
+      // Setting a canvas size clears it, so only do it when the size changes.
+      if (frame.width !== video.videoWidth) frame.width = video.videoWidth;
+      if (frame.height !== video.videoHeight) frame.height = video.videoHeight;
       seek.max = end - start;
-      play.disabled = seek.disabled = big.hidden = false;
-      jump(0);
+      play.disabled = seek.disabled = big.hidden = holding;
+      jump(Math.min(resume.at, end - start - 0.05));
+      if (resume.playing) video.play().catch(() => {}); // autoplay can be refused; Play still works
     };
     video.onloadeddata = video.onseeked = () => draw(video.currentTime);
     video.onplay = () => {
@@ -129,7 +287,7 @@
     video.onpause = () => {
       if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(animation);
       else cancelAnimationFrame(animation);
-      big.hidden = false;
+      big.hidden = holding;
       if (!finished) play.textContent = "Play";
     };
     video.onvolumechange = () => {
@@ -137,13 +295,34 @@
       sound.textContent = video.muted ? "Unmute" : "Mute";
     };
     video.onended = finish;
-    video.onerror = fail;
+    video.onerror = () => {
+      if (loaded === src) return fail();
+      // The unblurred clip is missing: go back to the blurred one.
+      revealBroken = true;
+      revealed = wipe = false;
+      host.querySelector(".clip-wipe")?.remove();
+      load(src, resume.at, false);
+      host.dispatchEvent(new Event("maskchange"));
+    };
     video.src = src;
 
     return {
-      canReveal: Boolean(blurs.length || tags.length || hide.length),
-      showNames(on) {
+      get canReveal() {
+        return Boolean((clip.reveal && !revealBroken) || blurs.length || tags.length || hide.length);
+      },
+      // replay starts the clip over and plays it, for the reveal after a win.
+      showNames(on, replay = false) {
         revealed = on;
+        if (clip.reveal && !revealBroken) {
+          const next = on ? clip.reveal : src;
+          if (on && replay) return void revealWithSnippet();
+          cancelReveal();
+          if (loaded === next) return;
+          if (on) coverForWipe();
+          const at = finished ? 0 : Math.max(0, video.currentTime - start);
+          load(next, at, !video.paused);
+          return;
+        }
         ctx.clearRect(0, 0, frame.width, frame.height);
         draw(video.currentTime);
       },
@@ -155,8 +334,14 @@
           sound.textContent = "Unmute";
         }
       },
-      pause() { video.pause(); },
+      loadSnippet,
+      pause() {
+        cancelReveal();
+        if (revealed && clip.reveal && !revealBroken && loaded === src) load(clip.reveal, 0, false);
+        video.pause();
+      },
       dispose() {
+        cancelReveal();
         video.pause();
         video.onerror = null;
         video.removeAttribute("src");
@@ -187,8 +372,10 @@
 
     return {
       get canReveal() { return solved && Boolean(current?.canReveal); },
-      showNames(on) { if (solved) current?.showNames(on); },
+      showNames(on, replay) { if (solved) current?.showNames(on, replay); },
       setAccess(access) {
+        // Get the reveal snippet while the player card is up.
+        if (access.solved && !solved && options.clip?.reveal) current?.loadSnippet();
         solved = Boolean(access.solved);
         current?.setCanUnmute(solved || access.canUnmute);
       },

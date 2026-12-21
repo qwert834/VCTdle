@@ -8,7 +8,7 @@ const output = join(root, "dist");
 const assets = [
   "index.html", "style.css", "player.css", "theme.js", "game.js", "player.js",
   "players.js", "puzzles.js", "intel.js", "popularity.js", "facts.js", "rules.js",
-  "difficulty.js", "arena.jpg", "crowd.jpg", "bind.jpg", "fonts", "icons", "stills",
+  "difficulty.js", "arena.jpg", "crowd.jpg", "bind.jpg", "fonts", "icons", "stills", "reveals",
 ];
 
 await rm(output, { recursive: true, force: true });

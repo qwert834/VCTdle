@@ -1,11 +1,33 @@
 // Serves the clips from the private R2 bucket. Cloudflare serves every other file by itself.
 // Phones and seeking need byte ranges, which Cloudflare's own file hosting doesn't support.
+const CLIP = /^\/clips\/((?:batch \d+\/)?clip-\d+(-unblurred)?\.mp4)$/;
+
+function clipName(url) {
+  try {
+    return decodeURIComponent(new URL(url).pathname).match(CLIP) ?? [];
+  } catch {
+    return []; // a malformed % in the address
+  }
+}
+
+// An unblurred clip gives the answer away, so it is only served once its puzzle is out (Eastern Time).
+async function isReleased(name, request, env) {
+  const puzzles = await (await env.ASSETS.fetch(new URL("/puzzles.js", request.url))).text();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+  const entries = puzzles.matchAll(/\bdate: "(\d{4}-\d\d-\d\d)"(?:(?!\bdate: ")[^])*?\breveal: "clips\/([^"]+)"/g);
+  return [...entries].some(([, date, clip]) => clip === name && date <= today);
+}
+
 export default {
   async fetch(request, env) {
-    const name = new URL(request.url).pathname.match(/^\/clips\/(clip-\d+\.mp4)$/)?.[1];
+    const [, name, unblurred] = clipName(request.url);
     if (!name) return env.ASSETS.fetch(request);
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
+    }
+
+    if (unblurred && !await isReleased(name, request, env)) {
+      return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
     }
 
     const ranged = request.method === "GET" && request.headers.has("Range");

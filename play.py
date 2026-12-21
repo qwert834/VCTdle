@@ -3,7 +3,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import re
 import sys
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 import webbrowser
 
 ROOT = Path(__file__).resolve().parent
@@ -11,16 +11,16 @@ ROOT = Path(__file__).resolve().parent
 class GameHandler(SimpleHTTPRequestHandler):
     def send_head(self):
         url = unquote(urlsplit(self.path).path)
-        if re.fullmatch(r"/clips/clip-[0-9]+\.mp4", url):
+        if re.fullmatch(r"/clips/(batch [0-9]+/)?clip-[0-9]+(-unblurred)?\.mp4", url):
             self.send_response(307)
-            self.send_header("Location", "https://vctdle.phlee2007.workers.dev" + url)
+            self.send_header("Location", "https://vctdle.phlee2007.workers.dev" + quote(url))
             self.end_headers()
             return None
         path = (ROOT / url.lstrip("/")).resolve()
         if path == ROOT:
             path = ROOT / "index.html"
         if not path.is_relative_to(ROOT) or not path.is_file() or path.suffix.lower() not in {
-                ".html", ".css", ".js", ".jpg", ".png", ".svg", ".woff2"}:
+                ".html", ".css", ".js", ".jpg", ".png", ".svg", ".woff2", ".mp4"}:
             self.send_error(404)
             return None
         return super().send_head()

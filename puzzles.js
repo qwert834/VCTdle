@@ -12,6 +12,8 @@
 // clip     { file: "clips/clip-NNN.mp4" }, plus start and end.
 //          Add censored: true if every name is already covered in the uploaded video itself.
 //          It then needs no blurs.
+//          reveal is the same clip without the blurs, shown once the answer is out. The Worker only
+//          serves it from the puzzle's date on. Keep it after date in the entry.
 // hide     Stretches to black out: [from, to], for when the view is another player's.
 // blurs    Names that stay in one place: [left, top, width, height] in percent of the frame.
 //          Add two more numbers, from and to, for names that only show for a while.
@@ -34,7 +36,7 @@ window.PUZZLES = [
     event: "Valorant Champions 2026",
     player: { id: "29242", name: "erde", team: "LOUD", region: "Americas", country: "Chile", role: "Sentinel" },
     agent: "Sage", map: "Summit", still: "stills/12.jpg",
-    clip: { file: "clips/clip-010.mp4", start: 0, end: 25.6, censored: true },
+    clip: { file: "clips/clip-010.mp4", reveal: "clips/batch 1/clip-010-unblurred.mp4", start: 0, end: 25.6, censored: true },
     summary: "erde won round 12 for LOUD against NRG on Summit, Valorant Champions 2026.",
     stats: [["ACS", "224"], ["K:D", "1.28"], ["ADR", "149.7"], ["Most kills", "26"]],
   },
@@ -46,7 +48,7 @@ window.PUZZLES = [
     event: "VCT 2026 EMEA Stage 2",
     player: { id: "10307", name: "marteen", team: "Gentle Mates", region: "EMEA", country: "Czechia", role: "Duelist" },
     agent: "Phoenix", map: "Haven", still: "stills/3.jpg",
-    clip: { file: "clips/clip-001.mp4", start: 0, end: 15.9, censored: true },
+    clip: { file: "clips/clip-001.mp4", reveal: "clips/batch 1/clip-001-unblurred.mp4", start: 0, end: 15.9, censored: true },
     summary: "marteen won round 18 for Gentle Mates against Team Vitality on Haven, VCT 2026 EMEA Stage 2.",
     stats: [["ACS", "254"], ["K:D", "1.23"], ["ADR", "169.0"], ["Most kills", "33"]],
   },

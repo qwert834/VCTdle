@@ -8,3 +8,5 @@ __pycache__/
 /dist/
 # API keys for update_popularity.py. Never commit these.
 popularity_keys*
+# The short reveal animations are part of the site; the clips live in R2.
+!/reveals/*.mp4

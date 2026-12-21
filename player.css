@@ -10,6 +10,21 @@
 }
 .clip-frame { object-fit: contain; cursor: pointer; }
 
+/* The reveal: an ability animation from reveals/ covers the picture while the clip is swapped */
+.clip-snippet { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; animation: clip-snippet 0.12s; }
+@keyframes clip-snippet { from { opacity: 0; } }
+
+/* Show names, or no snippet: the blurred picture slides away behind an accent line */
+.clip-wipe { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.clip-wipe canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+.clip-wipe::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--accent); opacity: 0; }
+.clip-wipe.go canvas { animation: clip-wipe 0.9s cubic-bezier(0.7, 0, 0.2, 1) forwards; }
+.clip-wipe.go::after { opacity: 1; animation: clip-wipe-line 0.9s cubic-bezier(0.7, 0, 0.2, 1) forwards; }
+.clip-wipe.go { animation: clip-wipe-done 0.9s; }
+@keyframes clip-wipe { from { clip-path: inset(0); } to { clip-path: inset(0 0 0 100%); } }
+@keyframes clip-wipe-line { from { left: 0; } to { left: 100%; } }
+@keyframes clip-wipe-done { to { visibility: visible; } }
+
 .clip-message {
   display: grid;
   place-items: center;

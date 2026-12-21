@@ -55,3 +55,21 @@ test("only clips come from the bucket", async () => {
   assert.equal(await (await ask("/clips/secret.csv")).text(), "site");
   assert.equal(await (await ask("/index.html")).text(), "site");
 });
+
+test("unblurred clips are only served once their puzzle is out", async () => {
+  const puzzles = `
+    { date: "2999-01-01", clip: { file: "clips/clip-003.mp4", reveal: "clips/batch 1/clip-003-unblurred.mp4" } },
+    { date: "2020-01-02", clip: { file: "clips/clip-002.mp4" } },
+    { date: "2020-01-01", clip: { file: "clips/clip-001.mp4", reveal: "clips/batch 1/clip-001-unblurred.mp4" } },`;
+  const asked = [];
+  const bucket = {
+    ASSETS: { fetch: async () => new Response(puzzles) },
+    CLIPS: { get: async name => (asked.push(name), { ...details, body: bytes }) },
+  };
+  const status = async path => (await worker.fetch(new Request("https://example.test" + path), bucket)).status;
+  assert.equal(await status("/clips/batch%201/clip-001-unblurred.mp4"), 200);
+  assert.equal(await status("/clips/batch%201/clip-003-unblurred.mp4"), 404); // not out yet
+  assert.equal(await status("/clips/batch%201/clip-004-unblurred.mp4"), 404); // not scheduled
+  assert.equal(await status("/clips/clip-001-unblurred.mp4"), 404);
+  assert.deepEqual(asked, ["batch 1/clip-001-unblurred.mp4"]);
+});

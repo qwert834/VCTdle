@@ -714,6 +714,7 @@ body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the p
 
 /* ---------- Start screen ---------- */
 /* It covers the game until Play. It keeps the dark look in day mode too, like the link preview. */
+.no-home .home { display: none; } /* #N links go straight to the game */
 .home { position: fixed; inset: 0; z-index: 20; overflow-y: auto; background: #0c1318; color: #f4f7f9; transition: opacity 0.3s, visibility 0.3s; }
 .home::before { content: ""; position: fixed; inset: -30px; background: url("arena.jpg") center / cover; filter: blur(6px) brightness(0.55) saturate(1.1); }
 .home::after { content: ""; position: fixed; inset: 0; border-left: 6px solid #4be9c3; background: radial-gradient(ellipse at center, rgb(12 19 24 / 0.88) 0 35%, rgb(12 19 24 / 0.55) 80%); }

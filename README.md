@@ -10,9 +10,9 @@ Run `python play.py` (or `py play.py` on Windows) to open [the local preview](ht
 
 Pushes to `main` trigger the **Workers Builds: vctdle** check. [Wrangler](wrangler.jsonc) runs `node build.mjs` and deploys the static game files in `dist/` alongside [worker.js](worker.js). The production address is [vctdle.phlee2007.workers.dev](https://vctdle.phlee2007.workers.dev/).
 
-Videos live in the private **Cloudflare R2** bucket `vctdle-clips`, bound to the Worker as `CLIPS`. A request for `/clips/clip-001.mp4` reads the object `clip-001.mp4` at the bucket root. The Worker handles byte ranges for seeking. Uploading videos and deploying code are separate operations.
+Videos live in the private **Cloudflare R2** bucket `vctdle-clips`, bound to the Worker as `CLIPS`. A request for `/clips/clip-001.mp4` reads the object `clip-001.mp4` at the bucket root. Clips in a `batch N/` folder keep that folder in their address, such as `/clips/batch 2/clip-101.mp4`. The Worker handles byte ranges for seeking. Uploading videos and deploying code are separate operations.
 
-Anyone who knows a clip URL can watch it through the Worker. Cover identifying details before upload. If playback fails, the game shows **Unable to load video.** Players can keep guessing.
+Anyone who knows a clip URL can watch it through the Worker, so cover identifying details in the blurred clip. The Worker only serves an unblurred clip (`-unblurred.mp4`) once a puzzle in `puzzles.js` lists it as `reveal` and that puzzle's date has come. Keep the bucket's public r2.dev address off, because it skips that check. If playback fails, the game shows **Unable to load video.** Players can keep guessing.
 
 ## What is playable
 
@@ -23,11 +23,12 @@ Anyone who knows a clip URL can watch it through the Worker. Cover identifying d
 
 These are the only scheduled puzzles. The solved player card counts down to midnight Eastern Time (America/New_York), when the next scheduled day begins. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<number>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is December 19, 2026, the first day with a puzzle. Days without a puzzle are greyed out.
 
-- **The site opens on a start screen** with the logo, a sample board and a button that plays, continues or shows today's result. Partway through, the tagline says how many guesses you've made. Archive links (`#<number>`) skip it. The ⓘ by the credit line shows a short note and links to Ko-fi.
+- **The site opens on a start screen** with the logo, a sample board and a button that plays, continues or shows today's result. On a day without a new puzzle it offers the latest one. Partway through, the tagline says how many guesses you've made. Archive links (`#<number>`) skip it. The ⓘ by the credit line shows a short note and links to Ko-fi.
 - **Guesses are unlimited.** Start with the agent, map and event. A wrong guess or skip unlocks the masked **first frame**, then a second unlocks the muted **clip**. Use the tabs to revisit clues. After six misses or skips (`SOUND_AFTER` in `rules.js`), you can unmute. The masks stay on while guessing. Solving also unlocks optional audio and name reveal.
 - Games previously closed as missed can be resumed. A later archive solve leaves the original daily outcome intact. Shares report the exact total and show up to the last ten turns.
 - The board compares **team, country, region and winnings**. Green means the same, gold means some overlap, and red means none. Winnings are career prize money from VLR.gg: gold means within 25% of the answer, and an arrow shows whether the answer earned more or less.
 - **Surrender vote.** From Guess 7 (six misses, `SURRENDER_AFTER` in `game.js`), a VALORANT-style vote slides in above the guess box. **Yes** gives up and shows the answer, which counts as a loss. **No**, or the 15-second timer running out, hides it until the next miss.
+- **The reveal.** After a win or a surrender, closing the player card plays one ability animation from `reveals/` over the clip, which replays with the names showing (`clip.reveal`). It's the puzzle's own agent if there is an animation for them; otherwise they take turns by puzzle number. To add one, put it in `REVEALS` in `game.js` under the agent's name. **Hide names** and **Show names** switch between the two. If the unblurred clip can't load, the blurred one stays.
 - A wrong guess shakes the guess box at once. The rest of the update waits until the Winnings tile has flipped, and a correct guess keeps the answer out of the side panel until the player card closes.
 - Team shows and scores appearances at international Masters, Champions, LOCK//IN and VCT international leagues. League membership is checked per season, so Challengers guest spots do not count. Only players with qualifying appearances can be guessed. Older guesses remain on saved boards. Team search and Region use each eligible player’s full VCT history.
 - A correct guess opens the player card with the pro’s headshot, their stats from the event, and share and archive buttons. **Player card** in the result panel reopens it. It also shows a [difficulty rank and a fun fact](#difficulty-and-fun-facts). A player without a fact shows **Coming soon**.
@@ -47,6 +48,7 @@ These are the only scheduled puzzles. The solved player card counts down to midn
 | [fonts/](fonts) | Anton and DINish, with their licenses |
 | [rules.js](rules.js) | Turn progression, audio unlock, release selection, roster merging, comparisons and streaks |
 | [game.js](game.js) | Start screen, search, turns, clues, surrender vote, archive, persistence, sharing and UI events |
+| [reveals/](reveals) | The ability animations for the reveal. The top half of each video is the color and the bottom half is how solid each pixel is |
 | [player.js](player.js), [player.css](player.css) | Clip playback, masking, seek controls and post-game name reveal |
 | [puzzles.js](puzzles.js) | Live puzzle schedule, answers and source timestamps |
 | [intel.js](intel.js), [stills/](stills) | Agent and map art, event logos and places, and the first frame of each clip |
@@ -69,7 +71,7 @@ The browser loads classic scripts in the order at the bottom of `index.html`, ex
 2. Trim one MP4 per play. Cover names in the HUD, kill feed and replay shots. Review the full video and export its first frame as a JPEG in `stills/`. The optional [clip editor](http://127.0.0.1:8765/prepare.html) can help check masks and prepare stills.
 3. Upload the finished video to the root of `vctdle-clips` with a new name such as `clip-011.mp4`. Use the next unused object key. Check that the corresponding `/clips/` URL on the live site plays and seeks.
 4. Add a puzzle to [puzzles.js](puzzles.js). Give it a permanent unique ID, an unused Eastern date in `YYYY-MM-DD` format, match details, player metadata, a summary and stats. Public archive numbers follow release order independently of the ID and video filename.
-5. Set `clip.file` to the relative Worker path, for example `clips/clip-011.mp4`. Set `start` to 0 for a trimmed clip and `end` to its duration in seconds. Use `censored: true` only after verifying all names are covered in the MP4.
+5. Set `clip.file` to the relative Worker path, for example `clips/clip-011.mp4`. Set `start` to 0 for a trimmed clip and `end` to its duration in seconds. Use `censored: true` only after verifying all names are covered in the MP4. Set `reveal` to the same clip without the blurs, for example `clips/batch 1/clip-011-unblurred.mp4`, with the same length and start.
 6. Add any missing event art in [intel.js](intel.js), review [difficulty and fun facts](#difficulty-and-fun-facts), run the tests, and check both the still and clip in the local preview before pushing.
 
 ### How repeats are detected
@@ -81,7 +83,7 @@ All times are in **seconds from the start of the uploaded MP4**. Coordinates are
 | Field | Format |
 | --- | --- |
 | `matchId`, `round` | Numeric VLR match ID as a string, and the one-based round number on the map including overtime |
-| `clip` | Worker path in `file`, `start`, `end` and `censored`. Optional `credit` and `youtube` identify the source for the post-game credit. |
+| `clip` | Worker path in `file`, `start`, `end` and `censored`. Optional `reveal` is the unblurred clip for after the game. Optional `credit` and `youtube` identify the source for the post-game credit. |
 | `blurs` | Array of opaque rectangles `[left, top, width, height]`. Append `from, to` for a timed mask. |
 | `hide` | Array of `[from, to]` intervals that black out the whole frame |
 | `tags` | One track per moving name. Each track contains ordered `[time, left, top, width, height]` keyframes. The player interpolates between them. |
