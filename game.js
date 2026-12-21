@@ -153,6 +153,7 @@
     const before = unlocked().length;
     game = rules.takeTurn(game, guess, solution, isDaily && rules.dayKey() === today);
     saveGame();
+    sendResult();
     if (solved()) {
       // Keep the surprise: only the winning row flips in. The rest of the page (the answer on
       // the side, the clues, the sound) stays as it was until the confetti and the player card
@@ -333,32 +334,104 @@
     requestAnimationFrame(draw);
   }
 
-  function showDifficulty({ level } = {}) {
-    if (!level) return;
-    $("reward-level").textContent = "";
-    $("reward-ranks").replaceChildren(...window.VCTDifficulty.MODEL.levels.map(({ label }, i) => {
-      const on = i + 1 === level;
-      const icon = el("img", {
-        alt: on ? label : "", title: label, className: on ? "on" : "",
-        src: rankIcon(i),
-      });
-      icon.addEventListener("error", () => {
-        icon.remove();
-        if (on) $("reward-level").textContent = label;
-      });
-      return icon;
-    }));
+  /* ---------- Difficulty: players' results, and our prediction ---------- */
+
+  // Each finished game is sent once, with a random id this browser keeps so a game counts once.
+  const playerId = () => {
+    let id = load("guess-the-pro:player", "");
+    if (!/^[a-z0-9]{16,40}$/.test(id)) {
+      id = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, "0")).join("");
+      save("guess-the-pro:player", id);
+    }
+    return id;
+  };
+  let sending = Promise.resolve();
+  function sendResult() {
+    const sent = `guess-the-pro:sent:${puzzle.id}`;
+    if (!over() || load(sent, false)) return;
+    sending = fetch("/api/result", {
+      method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+      body: JSON.stringify({ puzzle: puzzle.id, player: playerId(), guesses: game.guesses.length, solved: solved() }),
+    }).then(response => { if (response.ok) save(sent, true); }).catch(() => { /* offline: the card shows the prediction */ });
   }
 
-  // Facts can be written by hand, so any part may be missing. A source without a web address is shown as text.
-  function showFact(fact) {
-    if (!fact?.text) return;
-    $("reward-text").textContent = fact.text;
-    const { label, url } = fact.source || {};
-    if (!label) return;
-    $("reward-source").replaceChildren("From ", /^https:\/\//.test(url)
-      ? el("a", { href: url, target: "_blank", rel: "noopener", textContent: label }) : label);
+  let predicted = null, liveTimer = 0;
+  // Hidden for now: how many people have played. Set to true to show it on the card again.
+  const SHOW_PLAYER_COUNT = false;
+  function rankRow() {
+    const row = $("reward-ranks");
+    if (!row.children.length) {
+      row.append(...window.VCTDifficulty.MODEL.levels.map(({ label }, i) => {
+        const icon = el("img", { alt: "", title: label, src: rankIcon(i) });
+        icon.addEventListener("error", () => icon.remove());
+        return icon;
+      }));
+    }
+    return row;
   }
+  // level counts from 1 (Iron); null shows no rank.
+  function showRank(level) {
+    for (const icon of rankRow().children) {
+      const on = icon.title === window.VCTDifficulty.MODEL.levels[level - 1]?.label;
+      icon.classList.toggle("on", on);
+      icon.alt = on ? icon.title : "";
+    }
+    $("reward-ranks").hidden = !level;
+  }
+
+
+  function showPrediction(rating) {
+    predicted = rating?.level ? rating : null;
+    const iconShown = $("guess-icon");
+    iconShown.hidden = !predicted;
+    if (predicted) iconShown.src = rankIcon(predicted.level - 1);
+    $("guess-name").textContent = predicted ? predicted.label : "Not rated yet";
+    $("guess-why").textContent = predicted?.label === "Radiant" ? "I saw this in a dacoit video once" : "";
+  }
+
+  // results is null when they couldn't be loaded (offline, or the local preview).
+  function showResults(results) {
+    const live = window.VCTDifficulty.fromResults(results);
+    const level = $("reward-level"), stats = $("reward-stats"), verdict = $("guess-verdict");
+    const n = results?.players ?? 0;
+    level.classList.toggle("live", Boolean(live));
+    level.classList.toggle("waiting", Boolean(results && !live));
+    stats.hidden = !results || (!live && !SHOW_PLAYER_COUNT);
+    if (live) {
+      showRank(live.level);
+      level.textContent = SHOW_PLAYER_COUNT ? `${live.label} · ${n.toLocaleString()} players` : live.label;
+      stats.textContent = `${live.average.toLocaleString()} guesses on average · ${Math.round(100 * live.solvedShare)}% solved it`;
+      const off = predicted ? predicted.level - live.level : null;
+      verdict.textContent = off === null ? "" : off === 0 ? "Spot on so far."
+        : `Players found it ${Math.abs(off)} ${Math.abs(off) === 1 ? "rank" : "ranks"} ${off > 0 ? "easier" : "harder"} than we thought.`;
+      return;
+    }
+    showRank(predicted?.level ?? null);
+    level.textContent = !predicted ? "Not rated yet" : results ? "Our prediction until enough players finish" : "Our prediction";
+    stats.textContent = `${n.toLocaleString()} ${n === 1 ? "player has" : "players have"} finished so far`;
+    verdict.textContent = results ? "We'll compare once enough players have finished." : "";
+  }
+
+  // While the card is open, check for new results every 10 seconds.
+  async function followResults() {
+    clearTimeout(liveTimer);
+    if (!$("reward").open) return;
+    if (!document.hidden) {
+      await sending;
+      try {
+        const response = await fetch(`/api/difficulty/${puzzle.id}`);
+        if (!response.ok) throw new Error(response.status);
+        showResults(await response.json());
+      } catch {
+        // Offline, or the local preview: keep what the card shows.
+      }
+    }
+    if ($("reward").open) liveTimer = setTimeout(followResults, 10000);
+  }
+  $("reward").addEventListener("close", () => clearTimeout(liveTimer));
+  // Clicking the big rank sets off the confetti again.
+  $("reward-ranks").addEventListener("click", e => { if (e.target.classList?.contains("on")) celebrateWin(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) followResults(); });
 
   // Match the country at the time of the play, including historical roster changes.
   const flagCodes = new Map(Object.entries({
@@ -415,13 +488,14 @@
     $("reward-event").textContent = puzzle.event;
     $("reward-profile").href = "https://www.vlr.gg" + (id ? "/player/" + id : "");
     showNumbers("reward-numbers", stats);
-    showDifficulty(window.VCTDifficulty?.rate({
+    showPrediction(window.VCTDifficulty?.rate({
       posts: window.POPULARITY?.clips?.[puzzle.id], followers: window.POPULARITY?.players?.[id],
     }));
-    showFact(window.FACTS?.players?.[id]);
+    showResults(null);
     say("", "reward-note");
     $("reward").showModal();
     updateClock();
+    followResults();
   }
 
   function renderStats() {
@@ -572,6 +646,7 @@
       if (saved.finished) game = saved;
       else game = rules.giveUp(game, isDaily && rules.dayKey() === today);
       saveGame();
+      sendResult();
       render();
       say("");
       $("answer").focus();

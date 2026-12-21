@@ -4,6 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../difficulty.js");
 const { MODEL, rate } = globalThis.VCTDifficulty;
+const { VCTDifficulty } = globalThis;
 const hardest = MODEL.levels.length;
 
 // Inputs are built from the model, so these tests still hold after its numbers are updated.
@@ -257,4 +258,16 @@ test("rating doesn't change its input", () => {
   const input = { posts: sites.map(name => Object.freeze(post(name))), followers: Object.freeze({ x: 5 }) };
   Object.freeze(input.posts);
   assert.deepEqual(rate(Object.freeze(input)), rate(input));
+});
+
+test("players' results set the difficulty once enough have finished", () => {
+  const { enough } = MODEL.results;
+  assert.equal(VCTDifficulty.fromResults({ players: enough - 1, solved: enough - 1, guesses: enough - 1 }), null);
+  assert.equal(VCTDifficulty.fromResults(null), null);
+  const quick = VCTDifficulty.fromResults({ players: 100, solved: 100, guesses: 120 });
+  const slow = VCTDifficulty.fromResults({ players: 100, solved: 80, guesses: 320 });
+  const nobody = VCTDifficulty.fromResults({ players: 100, solved: 0, guesses: 0 });
+  assert.equal(quick.level, 1);
+  assert.ok(slow.level > quick.level && slow.level < nobody.level);
+  assert.equal(nobody.level, MODEL.levels.length);
 });

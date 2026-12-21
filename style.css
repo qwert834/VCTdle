@@ -193,26 +193,35 @@ h1, h2 { text-transform: uppercase; }
   .site-name { gap: 10px; font-size: 1.375rem; }
   .site-name::before { width: 3px; border: 0; background: var(--accent); }
 }
-/* The switch between light and night mode. The one that is on is filled in. */
-.switch { display: flex; border: 1px solid var(--edge); }
+/* The switch between light and night mode. A colored knob slides under the mode that is on: orange
+   under the sun, purple under the moon. The icon coming on turns in as it lands. */
+.switch { position: relative; display: flex; border: 1px solid var(--edge); isolation: isolate; }
+.switch::before {
+  content: ""; position: absolute; inset: 0 auto 0 0; z-index: -1; width: 50%;
+  background: #5638b8; transform: translateX(100%);
+  transition: transform 0.38s cubic-bezier(0.34, 1.45, 0.5, 1), background-color 0.38s;
+}
+[data-theme="light"] .switch::before { background: #ff9a3d; transform: translateX(0); }
 /* The icons are white. On anything light they are turned black. */
-.switch img { width: 27px; height: 23px; padding: 2px 4px; object-fit: contain; }
-:root:not([data-theme="light"]) .switch img:first-child { opacity: 0.55; }
-:root:not([data-theme="light"]) .switch img:last-child { background: #5638b8; }
-[data-theme="light"] .switch img:first-child { background: #ff9a3d; }
-[data-theme="light"] .switch img:last-child { filter: brightness(0); opacity: 0.55; }
-/* Pointing at the switch lights up one icon's box, not the whole button */
+.switch img {
+  width: 27px; height: 23px; padding: 2px 4px; object-fit: contain;
+  transition: opacity 0.3s, filter 0.3s, transform 0.45s cubic-bezier(0.34, 1.45, 0.5, 1), background-color 0.2s;
+}
+:root:not([data-theme="light"]) .switch img:first-child { opacity: 0.55; transform: rotate(-90deg) scale(0.8); }
+[data-theme="light"] .switch img:last-child { filter: brightness(0); opacity: 0.55; transform: rotate(90deg) scale(0.8); }
+/* Pointing at the switch lights up the mode you'd switch to */
 #theme:hover { background: var(--row); }
 @media (hover: hover) {
   :root:not([data-theme="light"]) .switch img:first-child:hover, [data-theme="light"] .switch img:last-child:hover { background: var(--row-hover); opacity: 1; }
-  :root:not([data-theme="light"]) .switch img:last-child:hover { background: #6f4ee0; }
-  [data-theme="light"] .switch img:first-child:hover { background: #ea7a17; }
+  #theme:hover .switch::before { filter: brightness(1.15); }
 }
+@media (prefers-reduced-motion: reduce) { .switch::before, .switch img { transition: none; } }
 /* The smallest phones only have room for that one */
 @media (max-width: 374px) {
   .top .pill { padding-inline: 6px; }
   .site-name { gap: 8px; padding-right: 6px; }
   :root:not([data-theme="light"]) .switch img:first-child, [data-theme="light"] .switch img:last-child { display: none; }
+  .switch::before, [data-theme="light"] .switch::before { width: 100%; transform: none; }
 }
 /* Phones: the logo, name and night switch on one row, then the four menu buttons as equal boxes under them. */
 @media (max-width: 639px) {
@@ -631,11 +640,29 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 .slot { margin-top: 8px; padding: 10px 12px 12px 14px; background: var(--row); box-shadow: inset 3px 0 var(--row-hover); }
 #reward-ranks { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
 #reward-ranks img { flex: 0 1 34px; min-width: 0; aspect-ratio: 1; filter: brightness(0.6); }
-#reward-ranks .on { flex-basis: 72px; filter: none; }
+#reward-ranks .on { flex-basis: 72px; filter: none; cursor: pointer; }
+#reward-ranks .on { transition: flex-basis 0.5s cubic-bezier(0.3, 0, 0.2, 1), filter 0.25s, opacity 0.5s, scale 0.2s ease-out; }
+@media (hover: hover) {
+  #reward-ranks .on:hover { scale: 1.025; }
+}
+#reward-ranks .on:active { scale: 0.92; }
+#reward-ranks img { transition: flex-basis 0.5s cubic-bezier(0.3, 0, 0.2, 1), filter 0.5s, opacity 0.5s; }
+/* A dot by the difficulty: green and pulsing while players' results come in, gray before there are enough */
+#reward-level.live, #reward-level.waiting { display: inline-flex; align-items: center; gap: 6px; }
+#reward-level.live::before, #reward-level.waiting::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: live-dot 1.6s infinite; }
+#reward-level.waiting::before { background: var(--muted); animation: none; }
+@keyframes live-dot { 50% { opacity: 0.25; } }
+.rank-stats { margin-top: 8px; font-variant-numeric: tabular-nums; }
+.prediction { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.prediction img { width: 46px; height: 46px; flex: none; }
+.prediction strong { display: block; font-size: 1.0625rem; }
+#guess-why:empty { display: none; }
+.slot .guess-verdict { margin-top: 2px; color: var(--text); }
+.guess-verdict:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { #reward-ranks img { transition: none; } #reward-level.live::before { animation: none; } }
 /* On a light card, faded ones step back and dark ones don't. The outline is for Radiant, which is nearly white. */
 [data-theme="light"] #reward-ranks img { filter: none; opacity: 0.45; }
 [data-theme="light"] #reward-ranks .on { filter: drop-shadow(0 0 1px #0f1923) drop-shadow(0 1px 3px rgb(15 25 35 / 0.5)); opacity: 1; }
-#reward-text { min-height: 2.8em; margin-top: 4px; color: var(--text); font-size: 0.9375rem; text-wrap: pretty; }
 .next-play {
   display: flex;
   align-items: center;

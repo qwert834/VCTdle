@@ -5,8 +5,10 @@
   "compatibility_date": "2026-12-17",
   "build": { "command": "node build.mjs" },
   "main": "worker.js",
-  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/clips/*"] },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/clips/*", "/api/*"] },
   "r2_buckets": [{ "binding": "CLIPS", "bucket_name": "vctdle-clips" }],
+  // Players' results for the difficulty on the player card. The table is in results.sql.
+  "d1_databases": [{ "binding": "RESULTS", "database_name": "vctdle-results", "database_id": "ade8f0fc-f9da-4781-87ec-c95ece1c0333" }],
   "workers_dev": true,
   "preview_urls": false
 }

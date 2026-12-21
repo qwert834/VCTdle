@@ -27,7 +27,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=34">
+  <link rel="stylesheet" href="style.css?v=43">
   <link rel="stylesheet" href="player.css?v=4">
 </head>
 <body>
@@ -205,10 +205,12 @@
 
   <dialog id="privacy" class="page" aria-labelledby="privacy-title">
     <h2 id="privacy-title">Privacy Policy</h2>
-    <p class="updated">Last updated December 20, 2026</p>
+    <p class="updated">Last updated December 21, 2026</p>
     <p>VCTdle has no accounts, no ads and no tracking. Here is everything that touches your data.</p>
     <h3>What the game saves</h3>
-    <p>Your guesses, streak, stats and whether you picked light or night mode are saved in your browser's local storage, on your device. They are never sent to us. Clear your browser's site data to delete them.</p>
+    <p>Your guesses, streak, stats and whether you picked light or night mode are saved in your browser's local storage, on your device. Only the result of each finished game is sent to us, as described below. Clear your browser's site data to delete them.</p>
+    <h3>Results we keep</h3>
+    <p>When you finish a puzzle, the game sends us which puzzle it was, how many guesses it took and whether you solved it, with a random code your browser makes up so each game counts once. We use these to show how hard each puzzle is. They include no name, account or IP address, and nothing links them to you.</p>
     <h3>Cookies and analytics</h3>
     <p>We don't use cookies, analytics or advertising trackers.</p>
     <h3>Hosting</h3>
@@ -257,20 +259,29 @@
       </div>
       <ul id="reward-numbers" class="numbers"></ul>
     </div>
-    <!-- Filled in from popularity.js and facts.js. What is written here shows when they have nothing. -->
+    <!-- Difficulty comes from how players did, and updates while the card is open. Until enough have
+         finished, it shows our prediction, from popularity.js. What is written here shows when there is nothing. -->
     <section class="slot">
       <div class="heading">
         <h3>Difficulty</h3>
         <p id="reward-level">Not rated yet</p>
       </div>
       <div id="reward-ranks"></div>
+      <p class="rank-stats" id="reward-stats" hidden></p>
     </section>
-    <section class="slot" id="reward-fact">
+    <section class="slot">
       <div class="heading">
-        <h3>Fun fact</h3>
-        <p id="reward-source"></p>
+        <h3>Our prediction</h3>
+        <p>Made before anyone played</p>
       </div>
-      <p id="reward-text">Coming soon</p>
+      <div class="prediction">
+        <img id="guess-icon" alt="" hidden>
+        <div>
+          <strong id="guess-name">Not rated yet</strong>
+          <p id="guess-why"></p>
+          <p class="guess-verdict" id="guess-verdict"></p>
+        </div>
+      </div>
     </section>
     <div class="next-play">
       <span>Next play in</span>
@@ -289,10 +300,9 @@
   <script src="puzzles.js"></script>
   <script src="intel.js"></script>
   <script src="popularity.js"></script>
-  <script src="facts.js"></script>
   <script src="rules.js?v=5"></script>
-  <script src="difficulty.js"></script>
+  <script src="difficulty.js?v=2"></script>
   <script src="player.js?v=5"></script>
-  <script src="game.js?v=27"></script>
+  <script src="game.js?v=38"></script>
 </body>
 </html>

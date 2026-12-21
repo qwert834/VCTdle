@@ -9,8 +9,21 @@ import webbrowser
 ROOT = Path(__file__).resolve().parent
 
 class GameHandler(SimpleHTTPRequestHandler):
+    def do_POST(self):
+        # Finished games are accepted and dropped, so local play never adds to the real results.
+        if urlsplit(self.path).path == "/api/result":
+            self.send_response(204)
+            self.end_headers()
+        else:
+            self.send_error(404)
+
     def send_head(self):
         url = unquote(urlsplit(self.path).path)
+        if re.fullmatch(r"/api/difficulty/[0-9]+", url):
+            self.send_response(307)
+            self.send_header("Location", "https://vctdle.phlee2007.workers.dev" + url)
+            self.end_headers()
+            return None
         if re.fullmatch(r"/clips/(batch [0-9]+/)?clip-[0-9]+(-unblurred)?\.mp4", url):
             self.send_response(307)
             self.send_header("Location", "https://vctdle.phlee2007.workers.dev" + quote(url))

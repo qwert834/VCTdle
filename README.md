@@ -31,7 +31,7 @@ These are the only scheduled puzzles. The solved player card counts down to midn
 - **The reveal.** After a win or a surrender, closing the player card plays one ability animation from `reveals/` over the clip, which replays with the names showing (`clip.reveal`). It's the puzzle's own agent if there is an animation for them; otherwise they take turns by puzzle number. To add one, put it in `REVEALS` in `game.js` under the agent's name. **Hide names** and **Show names** switch between the two. If the unblurred clip can't load, the blurred one stays.
 - A wrong guess shakes the guess box at once. The rest of the update waits until the Winnings tile has flipped, and a correct guess keeps the answer out of the side panel until the player card closes.
 - Team shows and scores appearances at international Masters, Champions, LOCK//IN and VCT international leagues. League membership is checked per season, so Challengers guest spots do not count. Only players with qualifying appearances can be guessed. Older guesses remain on saved boards. Team search and Region use each eligible player’s full VCT history.
-- A correct guess opens the player card with the pro’s headshot, their stats from the event, and share and archive buttons. **Player card** in the result panel reopens it. It also shows a [difficulty rank and a fun fact](#difficulty-and-fun-facts). A player without a fact shows **Coming soon**.
+- A correct guess opens the player card with the pro’s headshot, their stats from the event, and share and archive buttons. **Player card** in the result panel reopens it. It also shows the [difficulty](#difficulty-and-fun-facts), which updates live from players' results, and **Our prediction**, the rank we gave the puzzle before anyone played.
 - **On phones** the top bar has the logo and night switch on one row and Archive, How to play, Stats and Donate as four equal boxes under them. The question sits above the guess box, with square enter and Skip buttons beside it.
 - The footer links to the **Privacy Policy**, **FAQ**, **Contact us** (bugs, business inquiries and clip creators) and **Donate!** on Ko-fi.
 - The switch to the left of **Archive** changes between light and night mode. Each has its own colors and arena photo. The game starts in night mode and remembers the choice.
@@ -109,7 +109,11 @@ The script uses Python’s standard library and `curl`. The first run reads ever
 
 Both work for any player with a VLR.gg profile. The number in the profile’s address is the player’s ID.
 
-**Difficulty** uses VALORANT’s nine ranks, from **Iron** (easiest) to **Radiant** (hardest). The card shows all nine icons in a line, with the puzzle’s rank big. A famous clip of a famous player is easy. The model combines two scores:
+**Difficulty** uses VALORANT’s nine ranks, from **Iron** (easiest) to **Radiant** (hardest). The card shows all nine icons in a line, with the puzzle’s rank big.
+
+Once 20 people have finished a puzzle, its rank comes from how they did: more guesses (skips count) and more surrenders make it harder. The card checks for new results every 10 seconds while it's open. The cut-offs are in `MODEL.results` in `difficulty.js`. Each finished game sends the Worker its puzzle, guess count, whether it was solved and a random id the browser keeps, so a game counts once. They're stored in the D1 database `vctdle-results` (table in [results.sql](results.sql)), and `/api/difficulty/<puzzle id>` adds them up. Local play with `play.py` reads the real totals but never adds to them.
+
+Before then, and in the card's **Our prediction** section, the rank comes from how famous the clip and the player are. A famous clip of a famous player is easy. The model combines two scores:
 
 - The clip: views, likes, comments, reposts, shares and saves on YouTube, Twitch, X and TikTok.
 - The player: followers on those four and Instagram.
@@ -129,7 +133,7 @@ python update_facts.py 438 17976
 python update_facts.py --show 438
 ```
 
-**Fun facts** come from the player’s VLR.gg profile. The script finds everything it can say, scores each fact by how interesting and how rare it is, and keeps the best one. Without IDs it covers the players in `puzzles.js`. `--show` prints every candidate and saves nothing. A player with nothing interesting enough is left out. To use a fact from an interview, write it in `facts.js` with its source and the kind `interview`, and remove the player’s automatic one. The script never overwrites those.
+**Fun facts** are no longer on the player card. The script and `facts.js` are kept for later. They come from the player’s VLR.gg profile. The script finds everything it can say, scores each fact by how interesting and how rare it is, and keeps the best one. Without IDs it covers the players in `puzzles.js`. `--show` prints every candidate and saves nothing. A player with nothing interesting enough is left out. To use a fact from an interview, write it in `facts.js` with its source and the kind `interview`, and remove the player’s automatic one. The script never overwrites those.
 
 ## Verify changes
 

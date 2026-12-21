@@ -88,6 +88,16 @@ globalThis.VCTDifficulty = (() => {
         tiktok: { worth: 0.6, typical: 10000 }, // one viral video can bring in casual followers
       },
     },
+
+    // Once enough people have finished a puzzle, the card's difficulty comes from how they did, and the
+    // numbers above become our prediction. All of these are guesses until real results come in.
+    results: {
+      enough: 20,       // fewer players than this, and the card shows the prediction
+      easy: 1.5,        // average guesses (of those who solved it) that alone scores Iron
+      hard: 8,          // ...and Radiant
+      gaveUp: 0.5,      // share giving up that alone scores Radiant
+      weights: { guesses: 0.7, gaveUp: 0.3 },
+    },
   };
 
   const usable = n => typeof n === "number" && Number.isFinite(n) && n >= 0;
@@ -196,5 +206,19 @@ globalThis.VCTDifficulty = (() => {
     return { ...result, level: index + 1, label: levels[index].label, fame };
   }
 
-  return { MODEL, rate };
+  // The level from players' results, or null if too few have finished. guesses adds up the guesses of
+  // those who solved it, skips included.
+  function fromResults(results) {
+    const { players = 0, solved = 0, guesses = 0 } = results || {};
+    const { enough, easy, hard, gaveUp, weights } = MODEL.results;
+    if (players < enough) return null;
+    const share = value => Math.max(0, Math.min(1, value));
+    const average = solved ? guesses / solved : hard;
+    const score = weights.guesses * share((average - easy) / (hard - easy))
+      + weights.gaveUp * share((1 - solved / players) / gaveUp);
+    const index = Math.round(score * (MODEL.levels.length - 1));
+    return { level: index + 1, label: MODEL.levels[index].label, average: round(average, 1), solvedShare: solved / players };
+  }
+
+  return { MODEL, rate, fromResults };
 })();

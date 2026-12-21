@@ -1,4 +1,5 @@
-// Serves the clips from the private R2 bucket. Cloudflare serves every other file by itself.
+// Serves the clips from the private R2 bucket, and players' results under /api/. Cloudflare serves
+// every other file by itself.
 // Phones and seeking need byte ranges, which Cloudflare's own file hosting doesn't support.
 const CLIP = /^\/clips\/((?:batch \d+\/)?clip-\d+(-unblurred)?\.mp4)$/;
 
@@ -10,16 +11,64 @@ function clipName(url) {
   }
 }
 
+const todayInNewYork = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+const readPuzzles = async (request, env) => (await env.ASSETS.fetch(new URL("/puzzles.js", request.url))).text();
+
 // An unblurred clip gives the answer away, so it is only served once its puzzle is out (Eastern Time).
 async function isReleased(name, request, env) {
-  const puzzles = await (await env.ASSETS.fetch(new URL("/puzzles.js", request.url))).text();
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+  const puzzles = await readPuzzles(request, env);
+  const today = todayInNewYork();
   const entries = puzzles.matchAll(/\bdate: "(\d{4}-\d\d-\d\d)"(?:(?!\bdate: ")[^])*?\breveal: "clips\/([^"]+)"/g);
   return [...entries].some(([, date, clip]) => clip === name && date <= today);
 }
 
+/* ---------- Players' results, for the difficulty on the player card ---------- */
+
+// Each finished game sends how many guesses it took and whether it was solved, with a random id the
+// browser made up so a game counts once. Nothing else about the player is kept.
+const json = (body, status = 200, cache = "no-store") =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": cache } });
+
+async function isOut(puzzle, request, env) {
+  const puzzles = await readPuzzles(request, env);
+  const today = todayInNewYork();
+  return [...puzzles.matchAll(/\bid: (\d+),(?:(?!\bid: \d)[^])*?\bdate: "(\d{4}-\d\d-\d\d)"/g)]
+    .some(([, id, date]) => Number(id) === puzzle && date <= today);
+}
+
+async function results(request, env, path) {
+  if (!env.RESULTS) return json({ error: "No results here" }, 404);
+  if (path === "/api/result") {
+    if (request.method !== "POST") return json({ error: "Use POST" }, 405);
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "Not JSON" }, 400); }
+    const { puzzle, player, guesses, solved } = body ?? {};
+    if (!Number.isInteger(puzzle) || typeof player !== "string" || !/^[a-z0-9]{16,40}$/.test(player)
+      || !Number.isInteger(guesses) || guesses < 1 || guesses > 100 || typeof solved !== "boolean") {
+      return json({ error: "Bad result" }, 400);
+    }
+    if (!await isOut(puzzle, request, env)) return json({ error: "No such puzzle" }, 404);
+    // The first result from a browser stands: replaying a puzzle can't change it.
+    await env.RESULTS.prepare("INSERT OR IGNORE INTO results (puzzle, player, guesses, solved) VALUES (?, ?, ?, ?)")
+      .bind(puzzle, player, guesses, solved ? 1 : 0).run();
+    return json({ saved: true });
+  }
+  const id = path.match(/^\/api\/difficulty\/(\d+)$/)?.[1];
+  if (!id) return json({ error: "Not found" }, 404);
+  if (request.method !== "GET") return json({ error: "Use GET" }, 405);
+  const row = await env.RESULTS.prepare(
+    "SELECT COUNT(*) AS players, COALESCE(SUM(solved), 0) AS solved, COALESCE(SUM(CASE WHEN solved = 1 THEN guesses END), 0) AS guesses FROM results WHERE puzzle = ?",
+  ).bind(Number(id)).first();
+  // A few seconds of caching keeps a busy day cheap; the card checks again every 10 seconds.
+  const response = json({ players: row.players, solved: row.solved, guesses: row.guesses }, 200, "public, max-age=5");
+  response.headers.set("Access-Control-Allow-Origin", "*"); // public totals; lets the local preview read them
+  return response;
+}
+
 export default {
   async fetch(request, env) {
+    const path = new URL(request.url).pathname;
+    if (path.startsWith("/api/")) return results(request, env, path);
     const [, name, unblurred] = clipName(request.url);
     if (!name) return env.ASSETS.fetch(request);
     if (request.method !== "GET" && request.method !== "HEAD") {
