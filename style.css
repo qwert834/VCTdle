@@ -553,6 +553,7 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 /* Footer */
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; padding-block: 12px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.8125rem; }
 footer a { color: inherit; }
+footer > p { font-size: 0.6875rem; } /* the Riot notice and the VLR.gg credit */
 footer .links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; flex-basis: 100%; margin-top: 4px; }
 footer .links button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 footer .links button:hover, footer .links a:hover { color: var(--text); }
@@ -717,7 +718,7 @@ body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the p
 .no-home .home { display: none; } /* #N links go straight to the game */
 .home { position: fixed; inset: 0; z-index: 20; overflow-y: auto; background: #0c1318; color: #f4f7f9; transition: opacity 0.3s, visibility 0.3s; }
 .home::before { content: ""; position: fixed; inset: -30px; background: url("arena.jpg") center / cover; filter: blur(6px) brightness(0.55) saturate(1.1); }
-.home::after { content: ""; position: fixed; inset: 0; border-left: 6px solid #4be9c3; background: radial-gradient(ellipse at center, rgb(12 19 24 / 0.88) 0 35%, rgb(12 19 24 / 0.55) 80%); }
+.home::after { content: ""; position: fixed; inset: 0; background: radial-gradient(ellipse at center, rgb(12 19 24 / 0.88) 0 35%, rgb(12 19 24 / 0.55) 80%); }
 .home.gone { opacity: 0; visibility: hidden; }
 .home[hidden] { display: none; }
 :root:has(.home:not(.gone):not([hidden])) { overflow: hidden; }
