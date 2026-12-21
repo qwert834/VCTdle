@@ -356,8 +356,8 @@
   }
 
   let predicted = null, liveTimer = 0;
-  // Hidden for now: how many people have played. Set to true to show it on the card again.
-  const SHOW_PLAYER_COUNT = false;
+  // How many people a puzzle's difficulty is based on stays hidden until this many have finished it.
+  const SHOW_PLAYER_COUNT_FROM = 100;
   function rankRow() {
     const row = $("reward-ranks");
     if (!row.children.length) {
@@ -396,10 +396,11 @@
     const n = results?.players ?? 0;
     level.classList.toggle("live", Boolean(live));
     level.classList.toggle("waiting", Boolean(results && !live));
-    stats.hidden = !results || (!live && !SHOW_PLAYER_COUNT);
+    const showCount = n >= SHOW_PLAYER_COUNT_FROM;
+    stats.hidden = !results || (!live && !showCount);
     if (live) {
       showRank(live.level);
-      level.textContent = SHOW_PLAYER_COUNT ? `${live.label} · ${n.toLocaleString()} players` : live.label;
+      level.textContent = showCount ? `${live.label} · ${n.toLocaleString()} players` : live.label;
       stats.textContent = `${live.average.toLocaleString()} guesses on average · ${Math.round(100 * live.solvedShare)}% solved it`;
       const off = predicted ? predicted.level - live.level : null;
       verdict.textContent = off === null ? "" : off === 0 ? "Spot on so far."
