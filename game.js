@@ -643,34 +643,59 @@
     closeOptions();
     takeTurn(guess);
   });
-  // By Guess 7 there is nothing left for a skip to unlock, so Skip turns into /ff?, which gives up.
-  let ffSince = null; // when it turned, or null while it's still Skip
+  // By Guess 7 there is nothing left for a skip to unlock, so Skip turns into /ff?, which opens the vote.
   function showFf(show) {
-    if (show === (ffSince !== null)) return;
-    ffSince = show ? Date.now() : null;
     $("skip").classList.toggle("ff", show);
     $("skip").textContent = show ? "/ff?" : "Skip";
-    if (show) $("skip").setAttribute("aria-label", "/ff? Give up and show the answer");
+    if (show) $("skip").setAttribute("aria-label", "/ff? Vote to surrender");
     else $("skip").removeAttribute("aria-label");
+    if (over()) showSurrender(false);
   }
-  function giveUp() {
-    if (over()) return;
-    const saved = openGame();
-    if (saved.finished) game = saved;
-    else game = rules.giveUp(game, isDaily && rules.dayKey() === today);
-    saveGame();
-    sendResult();
-    render();
-    say("");
-    $("answer").focus();
-    $("reward").addEventListener("close", () => revealClip(true), { once: true });
-    openReward();
+  // The surrender vote. You're the only vote, so Yes passes it.
+  function showSurrender(show) {
+    const box = $("surrender");
+    if (show === !box.hidden && !box.classList.contains("leaving")) return;
+    box.classList.remove("leaving", "voted");
+    box.hidden = !show;
+    box.classList.toggle("counting", show);
   }
+  function declineSurrender() {
+    const box = $("surrender");
+    if (box.hidden || box.classList.contains("leaving")) return;
+    if (box.contains(document.activeElement)) $("skip").focus();
+    box.classList.remove("counting");
+    box.classList.add("leaving");
+    const done = () => { if (box.classList.contains("leaving")) { box.hidden = true; box.classList.remove("leaving"); } };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) done();
+    else setTimeout(done, 300);
+  }
+  $("surrender-no").addEventListener("click", declineSurrender);
+  $("surrender").addEventListener("animationend", e => {
+    if (e.animationName === "vote-time") declineSurrender();
+  });
+  $("surrender-yes").addEventListener("click", () => {
+    const box = $("surrender");
+    if (over() || box.classList.contains("leaving") || box.classList.contains("voted")) return;
+    box.classList.add("voted");
+    // A beat to see your vote land, then the answer.
+    setTimeout(() => {
+      const saved = openGame();
+      if (saved.finished) game = saved;
+      else game = rules.giveUp(game, isDaily && rules.dayKey() === today);
+      saveGame();
+      sendResult();
+      render();
+      say("");
+      $("answer").focus();
+      $("reward").addEventListener("close", () => revealClip(true), { once: true });
+      openReward();
+    }, 450);
+  });
 
   $("skip").addEventListener("click", () => {
-    if (ffSince !== null) {
-      // Clicking Skip quickly shouldn't run on into giving up.
-      if (Date.now() - ffSince > 1000) giveUp();
+    if ($("skip").classList.contains("ff")) {
+      showSurrender(true);
+      $("surrender-no").focus(); // brings the vote into view, on the safe answer
       return;
     }
     picked = null;

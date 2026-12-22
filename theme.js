@@ -6,7 +6,14 @@
   const root = document.documentElement;
   const isLight = () => root.dataset.theme === "light";
 
+  // How far the switch's icons have turned, in degrees. It only ever goes up, so they always spin clockwise.
+  // The sun is upright at every full turn, and the night icon half a turn later.
+  let turn;
+
   function show(light) {
+    if (turn === undefined) turn = light ? 0 : 180;
+    else if (light !== isLight()) turn += 180;
+    root.style.setProperty("--turn", `${turn}deg`);
     root.dataset.theme = light ? "light" : "night";
     // Colours the browser's own bar on phones
     document.querySelector('meta[name="theme-color"]').content = light ? "#ece8e1" : "#0c1318";

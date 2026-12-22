@@ -252,13 +252,16 @@ h1, h2 { text-transform: uppercase; }
 }
 [data-theme="light"] .switch { background: #f4d2ac; box-shadow: inset 0 1px 3px rgb(90 50 0 / 0.3), 0 0 0 1px var(--edge); }
 [data-theme="light"] .switch::before { background: #ff8a24; translate: 0 0; }
-/* The icons are white. The one off the knob is faded, and black on the light track. */
+/* The icons are white. The one off the knob is faded, and black on the light track.
+   Both do a 180 when you switch, always clockwise: theme.js adds to --turn. */
 .switch img {
   width: calc(var(--h) - 2 * var(--pad)); height: calc(var(--h) - 2 * var(--pad)); padding: 4px; object-fit: contain;
-  transition: opacity 0.3s, filter 0.3s, rotate 0.45s cubic-bezier(0.34, 1.35, 0.5, 1);
+  rotate: var(--turn);
+  transition: opacity 0.3s, filter 0.3s, rotate 0.6s cubic-bezier(0.34, 1.35, 0.5, 1);
 }
-:root:not([data-theme="light"]) .switch img:first-child { opacity: 0.4; rotate: -90deg; }
-[data-theme="light"] .switch img:last-child { filter: brightness(0); opacity: 0.35; rotate: 90deg; }
+.switch img:last-child { rotate: calc(var(--turn) + 180deg); }
+:root:not([data-theme="light"]) .switch img:first-child { opacity: 0.4; }
+[data-theme="light"] .switch img:last-child { filter: brightness(0); opacity: 0.35; }
 #theme, #theme:hover { background: none; }
 @media (hover: hover) {
   #theme:hover .switch::before { filter: brightness(1.12); }
@@ -396,6 +399,63 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 
 /* Guess box */
 
+/* The surrender vote: /ff? opens it. Yes gives up, No or the timer running out dismisses it. */
+#surrender {
+  --vote-time: 15s;
+  /* Night colors; day mode swaps them below. */
+  --sv-bg: #23282c;
+  --sv-outline: rgb(255 255 255 / 0.18);
+  --sv-inner: rgb(255 255 255 / 0.1);
+  --sv-shine: rgb(255 255 255 / 0.07);
+  --sv-icon: rgb(255 255 255 / 0.28);
+  --sv-track: rgb(255 255 255 / 0.22);
+  --sv-title: #ef6a66;
+  container-type: inline-size;
+  margin-bottom: 12px;
+  padding: 6px;
+  border: 1px solid var(--sv-outline);
+  background: linear-gradient(115deg, var(--sv-shine) 0 38%, transparent 38%), var(--sv-bg);
+  box-shadow: inset 0 0 0 3px var(--sv-bg), inset 0 0 0 4px var(--sv-inner);
+  color: #f4f7f9;
+}
+[data-theme="light"] #surrender {
+  --sv-bg: #f9f7f3;
+  --sv-outline: rgb(15 25 35 / 0.22);
+  --sv-inner: rgb(15 25 35 / 0.1);
+  --sv-shine: rgb(15 25 35 / 0.04);
+  --sv-icon: rgb(15 25 35 / 0.3);
+  --sv-track: rgb(15 25 35 / 0.14);
+  --sv-title: #e0443f;
+  color: #0f1923;
+}
+#surrender[hidden] { display: none; }
+.surrender-vote { display: flex; align-items: center; gap: 10px; padding: 4px 4px 8px 8px; border-bottom: 1px solid var(--sv-outline); }
+.surrender-text { flex: 1; min-width: 0; line-height: 1; text-align: center; }
+#surrender-title { margin: 0; color: var(--sv-title); font: 400 clamp(1.2rem, 7.5cqw, 2.6rem)/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.01em; }
+.surrender-text small { display: block; margin-top: 2px; font-weight: 700; font-size: clamp(0.6rem, 2.6cqw, 0.85rem); text-transform: uppercase; letter-spacing: 0.02em; }
+.surrender-team { display: flex; flex-shrink: 0; gap: 3px; }
+.surrender-team svg { width: clamp(9px, 3cqw, 16px); height: auto; fill: var(--sv-icon); transition: fill 0.2s; }
+/* Your four teammates have already voted yes. The last one is you. */
+.surrender-team svg:not(.you), #surrender.voted .surrender-team svg.you { fill: #4fb59a; }
+#surrender :is(#surrender-yes, #surrender-no) { display: grid; place-items: center; flex-shrink: 0; width: clamp(44px, 14cqw, 64px); height: clamp(44px, 12.5cqw, 58px); padding: 0; border: 1px solid var(--sv-outline); border-radius: 0; background: var(--vote); box-shadow: inset 0 0 0 3px var(--vote), inset 0 0 0 4px var(--sv-inner); /* the same double outline as the box */ color: #f4f7f9; font: 700 0.95rem var(--font-text); cursor: pointer; transition: filter 0.15s; }
+#surrender-yes { --vote: #4fb59a; color: #18232a !important; }
+#surrender-yes svg { display: none; width: 30px; }
+/* It says Yes until you vote, then shows the check, like the in-game vote. */
+#surrender.voted #surrender-yes svg { display: block; }
+#surrender.voted #surrender-yes .vote-label { display: none; }
+#surrender-no { --vote: #e0605c; margin-left: -6px; }
+#surrender :is(#surrender-yes, #surrender-no):hover { filter: brightness(1.12); }
+.surrender-timer { height: 14px; margin-top: 6px; background: var(--sv-track); }
+.surrender-timer span { display: block; height: 100%; background: #4fb59a; transform-origin: left; }
+#surrender.counting .surrender-timer span { animation: vote-time var(--vote-time) linear forwards; }
+#surrender.voted .surrender-timer span { animation: none; }
+@keyframes vote-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  #surrender { animation: surrender-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+  #surrender.leaving { animation: surrender-out 0.3s ease-in forwards; }
+}
+@keyframes surrender-in { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes surrender-out { to { opacity: 0; transform: translateX(40px); } }
 .side .panel { position: relative; z-index: 1; padding: 12px 12px 0; background: none; }
 #form { display: grid; grid-template: "left left" auto "field field" auto "enter skip" auto / minmax(0, 1fr) auto; }
 #left { grid-area: left; padding: 7px 12px; border: solid var(--edge); border-width: 1px 1px 0; background: var(--solid); font-weight: 700; }
@@ -403,10 +463,10 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 .enter { grid-area: enter; min-height: 44px; margin: 8px 8px 0 0; }
 .enter svg { width: 26px; }
 #skip { grid-area: skip; min-height: 44px; margin-top: 8px; }
-/* From Guess 7 it's /ff?, which gives up. Same yellow and red as the guess tiles. */
-#skip.ff { background: var(--partial); color: #0f1920; text-transform: none; transition: background 0.15s, color 0.15s; }
-@media (hover: hover) { #skip.ff:hover { background: var(--wrong); color: #fff; } }
-#skip.ff:active { background: var(--wrong); color: #fff; }
+/* From Guess 7 it's /ff?, which opens the vote. Grey like Skip, and the yellow of the guess tiles on hover. */
+#skip.ff { text-transform: none; transition: background 0.15s, color 0.15s; }
+@media (hover: hover) { #skip.ff:hover { background: var(--partial); color: #0f1920; } }
+#skip.ff:active { background: var(--partial); color: #0f1920; }
 #player {
   display: block;
   width: 100%;

@@ -27,7 +27,7 @@ These are the only scheduled puzzles. The solved player card counts down to midn
 - **Guesses are unlimited.** Start with the agent, map and event. A wrong guess or skip unlocks the masked **first frame**, then a second unlocks the muted **clip**. Use the tabs to revisit clues. After six misses or skips (`SOUND_AFTER` in `rules.js`), you can unmute. The masks stay on while guessing. Solving also unlocks optional audio and name reveal.
 - Games previously closed as missed can be resumed. A later archive solve leaves the original daily outcome intact. Shares report the exact total and show up to the last ten turns.
 - The board compares **team, country, region and winnings**. Green means the same, gold means some overlap, and red means none. Winnings are career prize money from VLR.gg: gold means within 25% of the answer, and an arrow shows whether the answer earned more or less.
-- **/ff?** From Guess 7 (six misses, `FF_AFTER` in `game.js`), **Skip** turns into a yellow **/ff?** button, red on hover. It gives up and shows the answer straight away, which counts as a loss. It ignores clicks for its first second, so clicking Skip quickly can't give up by accident.
+- **/ff?** From Guess 7 (six misses, `FF_AFTER` in `game.js`), **Skip** turns into **/ff?**, grey and yellow on hover. It opens a VALORANT-style surrender vote above the guess box. Four of the five teammates have already voted yes (green), and yours is the last one. **Yes** gives up and shows the answer, which counts as a loss. **No**, or the 15-second timer running out, closes it, and **/ff?** opens it again.
 - **The reveal.** After a win or a surrender, closing the player card plays one ability animation from `reveals/` over the clip, which replays with the names showing (`clip.reveal`). It's the puzzle's own agent if there is an animation for them; otherwise they take turns by puzzle number. To add one, put it in `REVEALS` in `game.js` under the agent's name. **Hide names** and **Show names** switch between the two. If the unblurred clip can't load, the blurred one stays.
 - A wrong guess shakes the guess box at once. The rest of the update waits until the Winnings tile has flipped, and a correct guess keeps the answer out of the side panel until the player card closes.
 - Team shows and scores appearances at international Masters, Champions, LOCK//IN and VCT international leagues. League membership is checked per season, so Challengers guest spots do not count. Only players with qualifying appearances can be guessed. Older guesses remain on saved boards. Team search and Region use each eligible player’s full VCT history.
@@ -50,7 +50,7 @@ These are the only scheduled puzzles. The solved player card counts down to midn
 | [arena.jpg](arena.jpg), [crowd.jpg](crowd.jpg) | The backgrounds of night and light mode. `body::before` in `style.css` blurs and dims them. |
 | [fonts/](fonts) | Anton and DINish, with their licenses |
 | [rules.js](rules.js) | Turn progression, audio unlock, release selection, roster merging, comparisons and streaks |
-| [game.js](game.js) | Start screen, search, turns, clues, /ff?, archive, persistence, sharing and UI events |
+| [game.js](game.js) | Start screen, search, turns, clues, surrender vote, archive, persistence, sharing and UI events |
 | [reveals/](reveals) | The ability animations for the reveal. The top half of each video is the color and the bottom half is how solid each pixel is |
 | [player.js](player.js), [player.css](player.css) | Clip playback, masking, seek controls and post-game name reveal |
 | [puzzles.js](puzzles.js) | Live puzzle schedule, answers and source timestamps |
@@ -147,7 +147,7 @@ python -B -m unittest discover -s tests
 node --test
 ```
 
-For a gameplay smoke test, open the homepage in a fresh browser session and check the start screen, then press Play. Skip once for the first frame and again for the clip. Verify that turn seven offers optional sound, that **Skip** has turned into **/ff?**, and that turn eight still accepts guesses. Reload, solve, check the share grid and open the archive. Playing an older day should leave daily stats unchanged. Switch themes and reload to check that the choice stays.
+For a gameplay smoke test, open the homepage in a fresh browser session and check the start screen, then press Play. Skip once for the first frame and again for the clip. Verify that turn seven offers optional sound, that **Skip** has turned into **/ff?**, that it opens the vote and **No** closes it, and that turn eight still accepts guesses. Reload, solve, check the share grid and open the archive. Playing an older day should leave daily stats unchanged. Switch themes and reload to check that the choice stays.
 
 ## Credits
 
