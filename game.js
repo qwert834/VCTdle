@@ -222,8 +222,10 @@
     }
     const face = el("div", { className: "face" });
     showFace(face, guess.photo);
+    row.dataset.pro = guess.key;
     row.append(el("div", { className: "portrait" }, face,
-      el("span", { className: "who", textContent: guess.name })));
+      el("span", { className: "who" }, guess.name, el("span", { className: "who-count" }))));
+    showPickCount(row);
     for (const { state, label, verdict, values, mark, arrow } of rules.results(guess, solution)) {
       const symbol = el("span", { className: "tile-mark" + (arrow ? arrow === "↑" ? " up" : " down" : ""), textContent: mark });
       symbol.setAttribute("aria-hidden", "true");
@@ -351,13 +353,29 @@
     if (!over() || load(sent, false)) return;
     sending = fetch("/api/result", {
       method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
-      body: JSON.stringify({ puzzle: puzzle.id, player: playerId(), guesses: game.guesses.length, solved: solved() }),
+      body: JSON.stringify({
+        puzzle: puzzle.id, player: playerId(), guesses: game.guesses.length, solved: solved(),
+        picks: [...new Set(game.guesses.filter(Boolean).map(guess => guess.key))],
+      }),
     }).then(response => { if (response.ok) save(sent, true); }).catch(() => { /* offline: the card shows the prediction */ });
   }
 
   let predicted = null, liveTimer = 0;
   // How many people a puzzle's difficulty is based on stays hidden until this many have finished it.
   const SHOW_PLAYER_COUNT_FROM = 100;
+
+  // How many finished games guessed each pro, under their name in the guesses. Shown at any count.
+  let pickCounts = null;
+  function showPickCount(row) {
+    const count = row.querySelector(".who-count");
+    if (!count) return;
+    const n = pickCounts?.[row.dataset.pro] ?? 0;
+    count.textContent = pickCounts ? `${n.toLocaleString()} ${n === 1 ? "guess" : "guesses"}` : "";
+  }
+  function showPickCounts(results) {
+    pickCounts = results?.picks ?? null;
+    for (const row of $("guesses").children) showPickCount(row);
+  }
   function rankRow() {
     const row = $("reward-ranks");
     if (!row.children.length) {
@@ -380,6 +398,15 @@
   }
 
 
+  // A rank picked by hand in puzzles.js, like prediction: "Gold". null if none, or not a rank's name.
+  function pickedRank(label) {
+    if (!label) return null;
+    const levels = window.VCTDifficulty?.MODEL.levels ?? [];
+    const i = levels.findIndex(l => l.label.toLowerCase() === String(label).trim().toLowerCase());
+    if (i < 0) { console.warn(`prediction: "${label}" isn't a rank in difficulty.js`); return null; }
+    return { level: i + 1, label: levels[i].label };
+  }
+
   function showPrediction(rating) {
     predicted = rating?.level ? rating : null;
     const iconShown = $("guess-icon");
@@ -391,6 +418,7 @@
 
   // results is null when they couldn't be loaded (offline, or the local preview).
   function showResults(results) {
+    if (results) showPickCounts(results);
     const live = window.VCTDifficulty.fromResults(results);
     const level = $("reward-level"), stats = $("reward-stats"), verdict = $("guess-verdict");
     const n = results?.players ?? 0;
@@ -489,7 +517,7 @@
     $("reward-event").textContent = puzzle.event;
     $("reward-profile").href = "https://www.vlr.gg" + (id ? "/player/" + id : "");
     showNumbers("reward-numbers", stats);
-    showPrediction(window.VCTDifficulty?.rate({
+    showPrediction(pickedRank(puzzle.prediction) ?? window.VCTDifficulty?.rate({
       posts: window.POPULARITY?.clips?.[puzzle.id], followers: window.POPULARITY?.players?.[id],
     }));
     showResults(null);
@@ -892,4 +920,6 @@
   render();
   revealClip(false);
   showHome();
+  // The counts under the guesses, once. While the player card is open they update with it.
+  fetch(`/api/difficulty/${puzzle.id}`).then(r => r.ok ? r.json() : null).then(showPickCounts).catch(() => {});
 })();

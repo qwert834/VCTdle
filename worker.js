@@ -24,10 +24,13 @@ async function isReleased(name, request, env) {
 
 /* ---------- Players' results, for the difficulty on the player card ---------- */
 
-// Each finished game sends how many guesses it took and whether it was solved, with a random id the
-// browser made up so a game counts once. Nothing else about the player is kept.
+// Each finished game sends how many guesses it took, whether it was solved and which pros it guessed,
+// with a random id the browser made up so a game counts once. Nothing else about the player is kept.
 const json = (body, status = 200, cache = "no-store") =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": cache } });
+
+// A guessed pro, as the game names them: "vlr:" and their VLR id, or their name in lower case
+const PICK = /^(vlr:\d{1,9}|[\p{L}\p{N} ._'-]{1,40})$/u;
 
 async function isOut(puzzle, request, env) {
   const puzzles = await readPuzzles(request, env);
@@ -42,15 +45,22 @@ async function results(request, env, path) {
     if (request.method !== "POST") return json({ error: "Use POST" }, 405);
     let body;
     try { body = await request.json(); } catch { return json({ error: "Not JSON" }, 400); }
-    const { puzzle, player, guesses, solved } = body ?? {};
+    const { puzzle, player, guesses, solved, picks = [] } = body ?? {};
     if (!Number.isInteger(puzzle) || typeof player !== "string" || !/^[a-z0-9]{16,40}$/.test(player)
-      || !Number.isInteger(guesses) || guesses < 1 || guesses > 100 || typeof solved !== "boolean") {
+      || !Number.isInteger(guesses) || guesses < 1 || guesses > 100 || typeof solved !== "boolean"
+      || !Array.isArray(picks) || picks.length > guesses || !picks.every(pick => typeof pick === "string" && PICK.test(pick))) {
       return json({ error: "Bad result" }, 400);
     }
     if (!await isOut(puzzle, request, env)) return json({ error: "No such puzzle" }, 404);
     // The first result from a browser stands: replaying a puzzle can't change it.
-    await env.RESULTS.prepare("INSERT OR IGNORE INTO results (puzzle, player, guesses, solved) VALUES (?, ?, ?, ?)")
+    const saved = await env.RESULTS.prepare("INSERT OR IGNORE INTO results (puzzle, player, guesses, solved) VALUES (?, ?, ?, ?)")
       .bind(puzzle, player, guesses, solved ? 1 : 0).run();
+    // The pros it guessed, each once, and only with the game's first result.
+    const unique = [...new Set(picks)];
+    if (saved.meta?.changes && unique.length) {
+      const pick = env.RESULTS.prepare("INSERT OR IGNORE INTO picks (puzzle, player, pro) VALUES (?, ?, ?)");
+      await env.RESULTS.batch(unique.map(pro => pick.bind(puzzle, player, pro)));
+    }
     return json({ saved: true });
   }
   const id = path.match(/^\/api\/difficulty\/(\d+)$/)?.[1];
@@ -59,8 +69,12 @@ async function results(request, env, path) {
   const row = await env.RESULTS.prepare(
     "SELECT COUNT(*) AS players, COALESCE(SUM(solved), 0) AS solved, COALESCE(SUM(CASE WHEN solved = 1 THEN guesses END), 0) AS guesses FROM results WHERE puzzle = ?",
   ).bind(Number(id)).first();
+  // How many games guessed each pro, for the counts under the guesses
+  const { results: counts = [] } = await env.RESULTS.prepare("SELECT pro, COUNT(*) AS n FROM picks WHERE puzzle = ? GROUP BY pro")
+    .bind(Number(id)).all();
+  const picks = Object.fromEntries(counts.map(({ pro, n }) => [pro, n]));
   // A few seconds of caching keeps a busy day cheap; the card checks again every 10 seconds.
-  const response = json({ players: row.players, solved: row.solved, guesses: row.guesses }, 200, "public, max-age=5");
+  const response = json({ players: row.players, solved: row.solved, guesses: row.guesses, picks }, 200, "public, max-age=5");
   response.headers.set("Access-Control-Allow-Origin", "*"); // public totals; lets the local preview read them
   return response;
 }

@@ -193,35 +193,42 @@ h1, h2 { text-transform: uppercase; }
   .site-name { gap: 10px; font-size: 1.375rem; }
   .site-name::before { width: 3px; border: 0; background: var(--accent); }
 }
-/* The switch between light and night mode. A colored knob slides under the mode that is on: orange
-   under the sun, purple under the moon. The icon coming on turns in as it lands. */
-.switch { position: relative; display: flex; border: 1px solid var(--edge); isolation: isolate; }
+/* The switch between light and night mode: a track with the sun on the left and the moon on the right,
+   and a square knob that slides over the mode that is on, orange for light and purple for night. */
+.switch {
+  --h: 28px; --pad: 3px;
+  position: relative; display: flex; align-items: center; justify-content: space-between;
+  width: calc(var(--h) * 2 + 6px); height: var(--h); padding: 0 var(--pad);
+  background: #241c4d; box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.45), 0 0 0 1px var(--edge);
+  isolation: isolate; transition: background-color 0.35s;
+}
 .switch::before {
-  content: ""; position: absolute; inset: 0 auto 0 0; z-index: -1; width: 50%;
-  background: #5638b8; transform: translateX(100%);
-  transition: transform 0.38s cubic-bezier(0.34, 1.45, 0.5, 1), background-color 0.38s;
+  content: ""; position: absolute; top: var(--pad); left: var(--pad); z-index: -1;
+  width: calc(var(--h) - 2 * var(--pad)); aspect-ratio: 1;
+  background: #6a4ae0; box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  translate: calc(100% + 6px + 2 * var(--pad)) 0;
+  transition: translate 0.35s cubic-bezier(0.34, 1.35, 0.5, 1), background-color 0.35s;
 }
-[data-theme="light"] .switch::before { background: #ff9a3d; transform: translateX(0); }
-/* The icons are white. On anything light they are turned black. */
+[data-theme="light"] .switch { background: #f4d2ac; box-shadow: inset 0 1px 3px rgb(90 50 0 / 0.3), 0 0 0 1px var(--edge); }
+[data-theme="light"] .switch::before { background: #ff8a24; translate: 0 0; }
+/* The icons are white. The one off the knob is faded, and black on the light track. */
 .switch img {
-  width: 27px; height: 23px; padding: 2px 4px; object-fit: contain;
-  transition: opacity 0.3s, filter 0.3s, transform 0.45s cubic-bezier(0.34, 1.45, 0.5, 1), background-color 0.2s;
+  width: calc(var(--h) - 2 * var(--pad)); height: calc(var(--h) - 2 * var(--pad)); padding: 4px; object-fit: contain;
+  transition: opacity 0.3s, filter 0.3s, rotate 0.45s cubic-bezier(0.34, 1.35, 0.5, 1);
 }
-:root:not([data-theme="light"]) .switch img:first-child { opacity: 0.55; transform: rotate(-90deg) scale(0.8); }
-[data-theme="light"] .switch img:last-child { filter: brightness(0); opacity: 0.55; transform: rotate(90deg) scale(0.8); }
-/* Pointing at the switch lights up the mode you'd switch to */
-#theme:hover { background: var(--row); }
+:root:not([data-theme="light"]) .switch img:first-child { opacity: 0.4; rotate: -90deg; }
+[data-theme="light"] .switch img:last-child { filter: brightness(0); opacity: 0.35; rotate: 90deg; }
+#theme, #theme:hover { background: none; }
 @media (hover: hover) {
-  :root:not([data-theme="light"]) .switch img:first-child:hover, [data-theme="light"] .switch img:last-child:hover { background: var(--row-hover); opacity: 1; }
-  #theme:hover .switch::before { filter: brightness(1.15); }
+  #theme:hover .switch::before { filter: brightness(1.12); }
+  #theme:hover .switch img { opacity: 1; }
+  #theme:active .switch::before { scale: 0.9; }
 }
-@media (prefers-reduced-motion: reduce) { .switch::before, .switch img { transition: none; } }
-/* The smallest phones only have room for that one */
+@media (prefers-reduced-motion: reduce) { .switch, .switch::before, .switch img { transition: none; } }
+/* The smallest phones: tighter menu buttons */
 @media (max-width: 374px) {
   .top .pill { padding-inline: 6px; }
   .site-name { gap: 8px; padding-right: 6px; }
-  :root:not([data-theme="light"]) .switch img:first-child, [data-theme="light"] .switch img:last-child { display: none; }
-  .switch::before, [data-theme="light"] .switch::before { width: 100%; transform: none; }
 }
 /* Phones: the logo, name and night switch on one row, then the four menu buttons as equal boxes under them. */
 @media (max-width: 639px) {
@@ -230,7 +237,6 @@ h1, h2 { text-transform: uppercase; }
   .site-name { grid-column: 1 / 4; min-height: 48px; gap: 10px; font-size: 1.5rem; }
   .site-name::before { width: 44px; border-right: 3px solid var(--accent); background: var(--logo) center / 30px no-repeat; }
   .top #theme { grid-column: 4; justify-self: end; align-self: center; padding-inline: 10px; }
-  :root:not([data-theme="light"]) .switch img:first-child, [data-theme="light"] .switch img:last-child { display: block; }
   main.game { padding-top: 40px; } /* a gap the height of a menu button between the menu and the video */
   .top nav > :not(#theme) { display: grid; place-items: center; min-height: 40px; padding-inline: 2px; font-size: clamp(0.72rem, 3.4vw, 0.95rem); text-align: center; }
 }
@@ -249,7 +255,7 @@ main {
   :root { --gutter: 12px; --top: 62px; }
   .top .pill { padding-inline: min(22px, 2.4vw); font-size: 1.0625rem; }
   .top #theme { padding-inline: 14px; }
-  .switch img { width: min(36px, 5vw); height: 30px; padding: 4px 5px; }
+  .switch { --h: 32px; }
   .site-name { gap: 16px; font-size: 2.375rem; }
   .site-name::before { width: 66px; background-size: 46px; }
 }
@@ -493,6 +499,8 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 .face:empty::after { content: ""; background: top / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23727b83' d='M50 6c11 0 18 8 18 20 0 9-3 16-8 20v5l20 8c9 4 12 10 12 22v19H8V81c0-12 3-18 12-22l20-8v-5c-5-4-8-11-8-20C32 14 39 6 50 6z'/%3E%3C/svg%3E"); }
 .portrait { display: grid; position: relative; }
 .guess .who { grid-area: 1 / 1; z-index: 1; align-self: end; min-height: 0; padding: 30px 8px 6px 12px; background: linear-gradient(transparent, color-mix(in srgb, var(--fade) 45%, transparent) 40%, color-mix(in srgb, var(--fade) 80%, transparent) 70%, var(--fade)); /* eased, so there's no hard edge */ font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.who-count { display: block; margin-top: 3px; font-size: 0.75rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; opacity: 0.72; }
+.who-count:empty { display: none; }
 .guess.skipped > .who { grid-column: 1 / -1; padding: 10px 12px; background: linear-gradient(var(--row), var(--row)), var(--panel); color: var(--muted); font-weight: 500; }
 
 /* Right and wrong: a fill and a brighter edge, like the score blocks */

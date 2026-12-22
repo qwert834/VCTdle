@@ -75,37 +75,51 @@ test("unblurred clips are only served once their puzzle is out", async () => {
 });
 
 test("finished games are saved once and added up per puzzle", async () => {
-  const rows = new Map();
+  const rows = new Map(), picks = new Set();
   const RESULTS = {
     prepare(sql) {
       return {
         bind: (...values) => ({
           async run() {
+            if (sql.includes("INTO picks")) { picks.add(values.join(":")); return { meta: { changes: 1 } }; }
             const [puzzle, player, guesses, solved] = values;
-            if (!rows.has(`${puzzle}:${player}`)) rows.set(`${puzzle}:${player}`, { puzzle, guesses, solved });
+            if (rows.has(`${puzzle}:${player}`)) return { meta: { changes: 0 } };
+            rows.set(`${puzzle}:${player}`, { puzzle, guesses, solved });
+            return { meta: { changes: 1 } };
           },
           async first() {
             const mine = [...rows.values()].filter(row => row.puzzle === values[0]);
             const won = mine.filter(row => row.solved);
             return { players: mine.length, solved: won.length, guesses: won.reduce((sum, row) => sum + row.guesses, 0) };
           },
+          async all() {
+            const counts = {};
+            for (const key of picks) {
+              const [puzzle, , ...pro] = key.split(":");
+              if (Number(puzzle) === values[0]) counts[pro.join(":")] = (counts[pro.join(":")] ?? 0) + 1;
+            }
+            return { results: Object.entries(counts).map(([pro, n]) => ({ pro, n })) };
+          },
         }),
       };
     },
+    batch: statements => Promise.all(statements.map(statement => statement.run())),
   };
   const puzzles = `{ id: 12, date: "2020-01-02" }, { id: 13, date: "2999-01-01" },`;
   const site = { ASSETS: { fetch: async () => new Response(puzzles) }, RESULTS };
   const send = body => worker.fetch(new Request("https://example.test/api/result", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   }), site);
-  const player = "0123456789abcdef01234567";
-  assert.equal((await send({ puzzle: 12, player, guesses: 3, solved: true })).status, 200);
-  assert.equal((await send({ puzzle: 12, player, guesses: 9, solved: false })).status, 200); // a replay doesn't count
-  assert.equal((await send({ puzzle: 12, player: player.replace("0", "f"), guesses: 7, solved: false })).status, 200);
+  const player = "0123456789abcdef01234567", other = player.replace("0", "f");
+  assert.equal((await send({ puzzle: 12, player, guesses: 3, solved: true, picks: ["vlr:1", "vlr:2", "vlr:3"] })).status, 200);
+  assert.equal((await send({ puzzle: 12, player, guesses: 9, solved: false, picks: ["vlr:4"] })).status, 200); // a replay doesn't count
+  assert.equal((await send({ puzzle: 12, player: other, guesses: 7, solved: false, picks: ["vlr:1", "vlr:1", "less"] })).status, 200);
   assert.equal((await send({ puzzle: 13, player, guesses: 1, solved: true })).status, 404); // not out yet
   assert.equal((await send({ puzzle: 12, player, guesses: 0, solved: true })).status, 400);
   assert.equal((await send({ puzzle: 12, player: "x", guesses: 2, solved: true })).status, 400);
+  assert.equal((await send({ puzzle: 12, player, guesses: 1, solved: true, picks: ["vlr:1", "vlr:2"] })).status, 400); // more pros than guesses
+  assert.equal((await send({ puzzle: 12, player, guesses: 2, solved: true, picks: ["<b>"] })).status, 400);
   const totals = await worker.fetch(new Request("https://example.test/api/difficulty/12"), site);
-  assert.deepEqual(await totals.json(), { players: 2, solved: 1, guesses: 3 });
+  assert.deepEqual(await totals.json(), { players: 2, solved: 1, guesses: 3, picks: { "vlr:1": 2, "vlr:2": 1, "vlr:3": 1, less: 1 } });
   assert.equal((await worker.fetch(new Request("https://example.test/api/difficulty/12", { method: "DELETE" }), site)).status, 405);
 });
