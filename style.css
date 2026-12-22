@@ -135,6 +135,7 @@ h1, h2, .site-name, .numbers strong, #reward-name {
   letter-spacing: -0.005em;
   word-spacing: -0.05em;
 }
+.site-name { letter-spacing: 0.03em; } /* the same as on the start screen */
 h1, h2 { text-transform: uppercase; }
 
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -186,9 +187,13 @@ h1, h2 { text-transform: uppercase; }
 .site-name { display: flex; align-items: center; gap: 6px; padding-right: 12px; color: inherit; font-size: 1.5rem; text-decoration: none; white-space: nowrap; }
 /* The spike by the question, for the holidays. It pulses white every two seconds, and pointing
    at it or tapping it shows the time left on the player card's clock. game.js runs it. */
-.spike { display: grid; flex: none; place-items: center; padding: 0 2px; border: 0; background: none; cursor: pointer; }
-.spike > img { display: block; height: 30px; aspect-ratio: 404 / 358; }
+.spike { display: grid; flex: none; place-items: center; padding: 0 2px; border: 0; background: none; cursor: pointer; user-select: none; touch-action: manipulation; /* fast taps don't zoom */ }
+/* Each click adds one full turn around its top right corner, always clockwise. */
+.spike > img { display: block; height: 30px; aspect-ratio: 404 / 358; transform-origin: 96% 6%; rotate: calc(var(--spins, 0) * 360deg); transition: rotate 0.8s cubic-bezier(0.25, 0.8, 0.3, 1); }
 @media (max-width: 639px) { .spike > img { height: 26px; } }
+.spike.gone { opacity: 0; cursor: default; }
+.spike.flying { position: fixed; z-index: 100; pointer-events: none; }
+.spike.flying > img { transform-origin: center; }
 .spike.beep > img { animation: spike-pulse 0.5s ease-out; }
 @keyframes spike-pulse {
   0% { filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.5)); scale: 1.03; }
@@ -204,9 +209,19 @@ h1, h2 { text-transform: uppercase; }
 .spike-time {
   position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; width: clamp(480px, 48vw, 680px); translate: 0 -4px;
   padding: 16px 20px; background: #fff; box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
-  opacity: 0; pointer-events: none; transition: opacity 0.15s, translate 0.15s;
+  visibility: hidden; opacity: 0; pointer-events: none;
+  /* It lingers for a moment, so there's time to get from the spike to the box under the note. */
+  transition: opacity 0.15s 0.6s, translate 0.15s 0.6s, visibility 0s 0.75s;
 }
 @media (max-width: 639px) { .spike-time { width: 100%; padding: 10px; } }
+/* Hangs off the bottom right of the note. Only this part catches the mouse: the note lets clicks through. */
+.spike-art {
+  position: absolute; top: 100%; right: 0; padding: 9px 16px; border: 0; border-top: 1px solid rgb(15 25 35 / 0.2);
+  background: #fff; color: #0f1923; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; pointer-events: auto;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45); clip-path: inset(0 -24px -30px -24px); transition: background 0.15s;
+}
+@media (hover: hover) { .spike-art:hover { background: var(--partial); } }
+.spike-art:active { background: var(--partial); }
 /* The handwritten note. --u is one pixel of the 780 x 330 drawing, so the numbers land where they were
    drawn at any size. holiday-digits.png has 0 to 9 across and one set of handwriting per wheel down. */
 .spike-note { position: relative; display: block; aspect-ratio: 780 / 330; container-type: inline-size; --u: calc(100cqw / 780); }
@@ -221,8 +236,11 @@ h1, h2 { text-transform: uppercase; }
   display: block; flex: none; height: calc(52 * var(--u)); font-size: 0;
   background: url(icons/holiday-digits.png?v=2) calc(var(--d) * -40 * var(--u)) calc(var(--set) * -52 * var(--u)) / calc(400 * var(--u)) calc(312 * var(--u)) no-repeat;
 }
-.spike:is(:hover, :focus-visible, .open) .spike-time { opacity: 1; translate: 0; }
-@media (prefers-reduced-motion: reduce) { .spike.beep > img { animation: none; } }
+.spike:is(:hover, :focus-visible, .open) ~ .spike-time, .spike-time:is(:hover, :has(:focus-visible)) {
+  visibility: visible; opacity: 1; translate: 0; transition: opacity 0.15s, translate 0.15s;
+}
+.spike:is(.gone, [hidden]) ~ .spike-time { display: none; }
+@media (prefers-reduced-motion: reduce) { .spike.beep > img { animation: none; } .spike > img { transition: none; } }
 .site-name::before {
   content: "";
   align-self: stretch;
@@ -458,6 +476,7 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 @keyframes surrender-out { to { opacity: 0; transform: translateX(40px); } }
 .side .panel { position: relative; z-index: 1; padding: 12px 12px 0; background: none; }
 #form { display: grid; grid-template: "left left" auto "field field" auto "enter skip" auto / minmax(0, 1fr) auto; }
+[data-theme="light"] #form { --edge: #0f1923; } /* the outline of the guess box and its list */
 #left { grid-area: left; padding: 7px 12px; border: solid var(--edge); border-width: 1px 1px 0; background: var(--solid); font-weight: 700; }
 .field { position: relative; grid-area: field; }
 .enter { grid-area: enter; min-height: 44px; margin: 8px 8px 0 0; }
@@ -619,7 +638,7 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 /* Footer */
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; padding-block: 12px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.8125rem; }
 footer a { color: inherit; }
-footer > p { font-size: 0.6875rem; } /* the Riot notice and the VLR.gg credit */
+footer > p { font-size: 0.6875rem; } /* the artwork link and the VLR.gg credit */
 footer .links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; flex-basis: 100%; margin-top: 4px; }
 footer :is(.links button, .text-link) { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 footer :is(.links button, .links a, .text-link):hover { color: var(--text); }
@@ -809,7 +828,7 @@ body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the p
 .home-inner { position: relative; z-index: 1; display: grid; align-content: center; gap: 24px; width: min(480px, 100%); min-height: 100%; margin: 0 auto; padding: 40px 24px; }
 .home-brand { display: flex; align-items: center; gap: 14px; }
 .home-brand img { width: clamp(48px, 13vw, 64px); height: auto; }
-.home-brand h1 { margin: 0; font: 400 clamp(60px, 17vw, 84px)/0.9 var(--font-display, Anton); letter-spacing: 0.005em; text-transform: none; }
+.home-brand h1 { margin: 0; font: 400 clamp(60px, 17vw, 84px)/0.9 var(--font-display, Anton); letter-spacing: 0.03em; text-transform: none; }
 .home-words::before { content: ""; display: block; width: 64px; height: 4px; margin-bottom: 14px; background: #4be9c3; }
 .home-tag { margin: 0; font: 400 clamp(26px, 7.5vw, 32px)/1.08 var(--font-display, Anton); text-transform: uppercase; }
 .home-credit { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-weight: 500; font-size: 14px; color: rgb(255 255 255 / 0.45); }

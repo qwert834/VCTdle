@@ -27,8 +27,8 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=86">
-  <link rel="stylesheet" href="player.css?v=4">
+  <link rel="stylesheet" href="style.css?v=95">
+  <link rel="stylesheet" href="player.css?v=5">
 </head>
 <body>
   <!-- The start screen. game.js fills in the puzzle number and button, and hides it for archive links. -->
@@ -83,14 +83,15 @@
           <h1 id="question">Who made this play?</h1>
           <button type="button" class="spike" id="spike" aria-label="Happy Holidays! Time until the new year" aria-describedby="spike-time" hidden>
             <img src="icons/spike.png" alt="">
-            <span class="spike-time" id="spike-time" role="tooltip">
-              <span class="spike-note">
-                <img src="icons/holidays.png?v=2" alt="Happy Holidays! From mylifeisamovie and isotopichero. Time until 1/1/27:">
-                <span id="spike-days"></span>
-                <span class="clock" id="spike-clock" role="timer"></span>
-              </span>
-            </span>
           </button>
+          <div class="spike-time">
+            <div class="spike-note" id="spike-time" role="tooltip">
+              <img src="icons/holidays.png?v=2" alt="Happy Holidays! From mylifeisamovie and isotopichero. Time until 1/1/27:">
+              <span id="spike-days"></span>
+              <span class="clock" id="spike-clock" role="timer"></span>
+            </div>
+            <button type="button" class="spike-art" data-opens="artwork">Submit your artwork!</button>
+          </div>
         </div>
         <p id="hint"></p>
       </div>
@@ -152,7 +153,6 @@
     </section>
 
     <footer>
-      <p>VCTdle was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>
       <p><button type="button" class="text-link" data-opens="artwork">Want to submit your artwork?</button></p>
       <p>Player details from <a href="https://www.vlr.gg" target="_blank" rel="noopener">VLR.gg</a><span id="as-of"></span>.</p>
       <nav class="links" aria-label="About VCTdle">
@@ -242,6 +242,8 @@
     <p>Donations go through Ko-fi. We never see your payment details. Ko-fi's <a href="https://more.ko-fi.com/privacy" target="_blank" rel="noopener">privacy policy</a> covers anything you share with them.</p>
     <h3>Children</h3>
     <p>VCTdle doesn't collect personal information from anyone, including children.</p>
+    <h3>Riot Games</h3>
+    <p>VCTdle was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>
     <h3>Changes and contact</h3>
     <p>If this policy changes, we'll update the date above. Questions? Email <a href="mailto:VCTdle2007@gmail.com">VCTdle2007@gmail.com</a>.</p>
     <form method="dialog"><button class="pill filled">Close</button></form>
@@ -323,7 +325,7 @@
   <script src="popularity.js"></script>
   <script src="rules.js?v=5"></script>
   <script src="difficulty.js?v=2"></script>
-  <script src="player.js?v=5"></script>
-  <script src="game.js?v=49"></script>
+  <script src="player.js?v=6"></script>
+  <script src="game.js?v=54"></script>
 </body>
 </html>

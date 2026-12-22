@@ -748,24 +748,16 @@
     if (name === "video" && !video) {
       video = window.createPlayer($("video"), {
         clip: puzzle.clip, blurs: puzzle.blurs, tags: puzzle.tags, hide: puzzle.hide, ...videoAccess(),
-        transition: revealFor(puzzle),
+        transition: REVEAL,
       });
     }
     renderClues();
   }
 
-  // One ability animation plays per reveal: the puzzle's own agent if there is one for them.
-  // Otherwise they take turns by puzzle number. cover is the second at which it hides the whole
-  // picture, when the clip underneath is swapped.
-  const REVEALS = {
-    Clove: { file: "reveals/clove.mp4", cover: 1.37 },
-    Deadlock: { file: "reveals/deadlock.mp4", cover: 0.88 },
-    Fade: { file: "reveals/fade.mp4", cover: 1.4 },
-    Vyse: { file: "reveals/vyse.mp4", cover: 1.6 },
-    Phoenix: { file: "reveals/phoenix.mp4", cover: 1.1 },
-  };
-  const revealFor = ({ agent, number }) =>
-    REVEALS[agent] ?? Object.values(REVEALS)[number % Object.keys(REVEALS).length];
+  // Every reveal plays Clove's animation. cover is the second at which it hides the whole picture,
+  // when the clip underneath is swapped. pace is how fast it plays from each second on: the throw
+  // and the burst are slowed down so that the start and the end last longer.
+  const REVEAL = { file: "reveals/clove.mp4", cover: 1.37, pace: [[0, 0.6], [0.45, 1], [1.1, 0.5]] };
 
   // Once the answer is out, the clip switches to the one with the names showing. Right after the
   // game it also comes into view and plays from the start.
@@ -975,7 +967,55 @@
     tick();
     beep();
     // Phones have nothing to point with: a tap shows the countdown, and a tap anywhere else hides it.
-    spike.addEventListener("click", event => { event.stopPropagation(); spike.classList.toggle("open"); });
+    const picture = spike.querySelector("img");
+    const FAST = 7; // clicks a second
+    let spins = 0;
+    let clicks = [];
+    spike.addEventListener("click", event => {
+      event.stopPropagation();
+      if (spike.classList.contains("gone")) return;
+      spike.classList.toggle("open");
+      spike.style.setProperty("--spins", ++spins);
+      if (!event.detail) return; // holding Enter down isn't clicking
+      clicks = [...clicks, event.timeStamp].slice(-FAST);
+      if (clicks.length === FAST && clicks.at(-1) - clicks[0] <= (FAST - 1) * 1000 / FAST) flyAway();
+    });
+    // Clicked too fast, it comes loose and flies off the screen the way it was moving at that moment,
+    // like a stone from a sling. A refresh brings it back.
+    function flyAway() {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const box = spike.getBoundingClientRect();
+      const angle = parseFloat(getComputedStyle(picture).rotate) || 0;
+      const turn = angle * Math.PI / 180;
+      // From the corner it swings around (96% 6%) to its middle: at rest, and turned as it is now
+      const [restX, restY] = [-0.46 * picture.offsetWidth, 0.44 * picture.offsetHeight];
+      const armX = restX * Math.cos(turn) - restY * Math.sin(turn);
+      const armY = restX * Math.sin(turn) + restY * Math.cos(turn);
+      // Swinging clockwise, it moves at a right angle to that
+      const arm = Math.hypot(armX, armY);
+      const [goX, goY] = [-armY / arm, armX / arm];
+      const [fromX, fromY] = [armX - restX, armY - restY];
+      const x = box.left + box.width / 2 + fromX;
+      const y = box.top + box.height / 2 + fromY;
+      const edge = 40; // far enough out to be out of sight
+      const distance = Math.min(
+        (goX > 0 ? innerWidth + edge - x : x + edge) / Math.abs(goX),
+        (goY > 0 ? innerHeight + edge - y : y + edge) / Math.abs(goY),
+      );
+      const duration = Math.max(500, distance / 0.9);
+      const flying = el("span", { className: "spike flying", ariaHidden: "true" });
+      Object.assign(flying.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+      flying.append(picture.cloneNode());
+      document.body.append(flying);
+      // The unseen button stays until the flight is over, to catch the clicks that are still coming.
+      spike.classList.add("gone");
+      flying.firstChild.animate({ rotate: [`${angle}deg`, `${angle + duration * 1.5}deg`] }, { duration });
+      flying.animate({ translate: [`${fromX}px ${fromY}px`, `${fromX + goX * distance}px ${fromY + goY * distance}px`] },
+        { duration }).onfinish = () => {
+          flying.remove();
+          spike.style.visibility = "hidden";
+        };
+    }
     document.addEventListener("click", () => spike.classList.remove("open"));
   })();
 

@@ -137,6 +137,9 @@
     const pictureReady = () => video.readyState >= 2 && !video.seeking;
     const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
+    // How fast the snippet plays at this second of it
+    const paceAt = (at) => (transition.pace ?? []).reduce((speed, [from, next]) => at >= from ? next : speed, 1);
+
     // Plays the snippet over the blurred picture and swaps to the unblurred clip while it's covered.
     async function revealWithSnippet() {
       cancelReveal();
@@ -178,11 +181,14 @@
       if (mine !== run) return;
       picture.draw();
       frame.after(picture.canvas);
+      film.playbackRate = paceAt(0);
       film.play().catch(() => { if (mine === run) cancelReveal(); });
       let waitingSince;
       (function step(now) {
         if (mine !== run) return;
         picture.draw();
+        const pace = paceAt(film.currentTime);
+        if (film.playbackRate !== pace) film.playbackRate = pace;
         if (holding && film.currentTime >= transition.cover) {
           waitingSince ??= now;
           if (pictureReady() || now - waitingSince > 8000) {
@@ -191,7 +197,11 @@
             if (film.paused && !film.ended) film.play().catch(() => cancelReveal());
           } else film.pause(); // stay covered until the unblurred clip is in
         }
-        if (film.ended && !holding) return cancelReveal();
+        if (film.ended && !holding) { // its last picture fades away over the unblurred clip
+          picture.canvas.addEventListener("animationend", () => { if (mine === run) cancelReveal(); });
+          picture.canvas.classList.add("done");
+          return;
+        }
         requestAnimationFrame(step);
       })(performance.now());
     }

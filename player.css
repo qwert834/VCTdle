@@ -13,6 +13,8 @@
 /* The reveal: an ability animation from reveals/ covers the picture while the clip is swapped */
 .clip-snippet { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; animation: clip-snippet 0.12s; }
 @keyframes clip-snippet { from { opacity: 0; } }
+.clip-snippet.done { animation: clip-snippet-done 0.4s ease-in forwards; }
+@keyframes clip-snippet-done { to { opacity: 0; } }
 
 /* Show names, or no snippet: the blurred picture slides away behind an accent line */
 .clip-wipe { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
