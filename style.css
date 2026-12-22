@@ -179,7 +179,43 @@ h1, h2 { text-transform: uppercase; }
 .top { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2px; min-height: var(--top); border-bottom: 1px solid var(--line); background: var(--bar); }
 .top nav { display: flex; flex: 0 1 auto; gap: 2px; }
 .top .pill { min-height: 100%; }
+.brand { display: flex; align-items: center; }
 .site-name { display: flex; align-items: center; gap: 12px; padding-right: 12px; color: inherit; font-size: 1.5rem; text-decoration: none; white-space: nowrap; }
+/* The spike by the name, for the holidays. It pulses white every two seconds, and pointing
+   at it or tapping it shows the time left on the player card's clock. game.js runs it. */
+.spike { position: relative; display: grid; place-items: center; height: 100%; padding: 0 10px 0 2px; border: 0; background: none; cursor: pointer; }
+.spike img { display: block; height: 30px; aspect-ratio: 404 / 358; }
+@media (max-width: 639px) { .spike img { height: 26px; } }
+/* Who made the site, quietly, after the spike */
+/* One line along the bottom of the bar, just after the spike */
+.spike-spot { align-self: stretch; display: flex; align-items: flex-end; }
+.spike-spot .spike { align-self: stretch; }
+.credit { padding: 0 12px 6px 0; color: var(--muted); font-size: 0.6875rem; font-weight: 500; line-height: 1; white-space: nowrap; opacity: 0.8; }
+/* On phones there's no room beside the spike */
+@media (max-width: 499px) { .credit { display: none; } }
+@media (max-width: 599px) { .credit { font-size: 0.625rem; padding-bottom: 4px; } }
+.spike.beep img { animation: spike-pulse 0.5s ease-out; }
+@keyframes spike-pulse {
+  0% { filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.5)); scale: 1.03; }
+  100% { filter: drop-shadow(0 0 6px rgb(255 255 255 / 0)); scale: 1; }
+}
+[data-theme="light"] .spike img { filter: brightness(0.12); }
+[data-theme="light"] .spike.beep img { animation-name: spike-pulse-light; }
+@keyframes spike-pulse-light {
+  0% { filter: brightness(0.12) drop-shadow(0 0 2px rgb(255 255 255 / 0.6)); scale: 1.03; }
+  100% { filter: brightness(0.12) drop-shadow(0 0 6px rgb(255 255 255 / 0)); scale: 1; }
+}
+.spike-time {
+  position: absolute; top: calc(100% + 6px); left: 50%; z-index: 5; display: grid; justify-items: center; gap: 2px; width: max-content; translate: -50% -4px;
+  padding: 10px 14px; background: #0f1923; color: #f4f7f9; box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+  font-size: 0.8125rem; font-weight: 500; line-height: 1.25; white-space: nowrap; text-align: center; text-transform: none; letter-spacing: 0;
+  opacity: 0; pointer-events: none; transition: opacity 0.15s, translate 0.15s;
+}
+.spike-time strong { font-size: 1.0625rem; font-weight: 700; }
+.spike-time > span:not(.spike-clock) { color: rgb(255 255 255 / 0.65); }
+.spike-clock { display: flex; align-items: center; gap: 6px; margin-top: 3px; color: var(--accent); font-size: 1.0625rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.spike:is(:hover, :focus-visible, .open) .spike-time { opacity: 1; translate: -50% 0; }
+@media (prefers-reduced-motion: reduce) { .spike.beep img { animation: none; } }
 .site-name::before {
   content: "";
   align-self: stretch;
@@ -234,7 +270,8 @@ h1, h2 { text-transform: uppercase; }
 @media (max-width: 639px) {
   .top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding-bottom: 2px; }
   .top nav { display: contents; }
-  .site-name { grid-column: 1 / 4; min-height: 48px; gap: 10px; font-size: 1.5rem; }
+  .brand { grid-column: 1 / 4; }
+  .site-name { min-height: 48px; gap: 10px; font-size: 1.5rem; }
   .site-name::before { width: 44px; border-right: 3px solid var(--accent); background: var(--logo) center / 30px no-repeat; }
   .top #theme { grid-column: 4; justify-self: end; align-self: center; padding-inline: 10px; }
   main.game { padding-top: 40px; } /* a gap the height of a menu button between the menu and the video */
@@ -683,18 +720,18 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 #next-play { font-size: 1.5rem; font-variant-numeric: tabular-nums; color: var(--accent); }
 /* Combination-lock wheels: a window onto a reel of digits. The window fades out at the
    top and bottom, so a number fades in as it rolls in and fades out as it rolls away. */
-#next-play .wheels { display: inline-flex; align-items: center; line-height: 1; }
-#next-play .wheel {
+.clock .wheels { display: inline-flex; align-items: center; line-height: 1; }
+.clock .wheel {
   width: 1ch;
   height: 1.3em;
   overflow: hidden;
   mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
 }
-#next-play .reel { display: flex; flex-direction: column; transform: translateY(calc(var(--row, 2) * -1.3em)); }
-#next-play .reel span { display: grid; place-items: center; height: 1.3em; }
+.clock .reel { display: flex; flex-direction: column; transform: translateY(calc(var(--row, 2) * -1.3em)); }
+.clock .reel span { display: grid; place-items: center; height: 1.3em; }
 /* A quick turn that overshoots a little and settles, like a detent clicking in. */
-#next-play .reel.rolling { transition: transform 0.45s cubic-bezier(0.34, 1.45, 0.55, 1); }
-#next-play .colon { padding-inline: 1px; }
+.clock .reel.rolling { transition: transform 0.45s cubic-bezier(0.34, 1.45, 0.55, 1); }
+.clock .colon { padding-inline: 1px; }
 .next-play small { color: var(--muted); }
 #reward-note:not(:empty) { margin-top: 10px; white-space: pre-line; }
 #reward .actions { margin-top: 10px; }

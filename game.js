@@ -856,9 +856,9 @@
   // number in from above. Rows 0 and 1 repeat the digits above 0, so 0 can roll on to the
   // top digit (and bounce past it) before snapping back to the real one.
   const WHEEL_TOPS = [9, 9, 5, 9, 5, 9]; // hh:mm:ss
-  const wheels = [];
-  function buildClock() {
-    const clock = $("next-play");
+  // A clock of combination-lock wheels for hh:mm:ss. show() turns them to a time, rolling if asked.
+  function makeClock(clock) {
+    const wheels = [];
     const said = el("span", { className: "sr" });
     const face = el("span", { className: "wheels" });
     face.setAttribute("aria-hidden", "true");
@@ -870,9 +870,12 @@
       wheels.push({ reel, top, value: null, snap: 0 });
     });
     clock.replaceChildren(said, face);
-    return said;
+    return (text, roll) => {
+      said.textContent = text;
+      [...text.replaceAll(":", "")].forEach((d, i) => turn(wheels[i], Number(d), roll));
+    };
   }
-  const spoken = buildClock();
+  const showClock = makeClock($("next-play"));
 
   function turn(wheel, digit, roll) {
     if (wheel.value === digit) return;
@@ -892,11 +895,6 @@
     wheel.value = digit;
   }
 
-  function showClock(text, roll) {
-    spoken.textContent = text;
-    [...text.replaceAll(":", "")].forEach((d, i) => turn(wheels[i], Number(d), roll));
-  }
-
   let clockTimer, clockShown = false;
   function updateClock() {
     clearTimeout(clockTimer);
@@ -912,6 +910,44 @@
   window.addEventListener("pageshow", updateClock);
   document.addEventListener("visibilitychange", updateClock);
   updateClock();
+
+  /* ---------- The spike by the name: a countdown to the New Year ---------- */
+
+  // It beeps with a white pulse every two seconds until midnight on New Year's Eve (the player's own time).
+  // Pointing at it or tapping it shows the time left on the player card's clock. It goes away after the
+  // first week of January.
+  (() => {
+    const spike = $("spike");
+    const now = new Date();
+    const year = now.getMonth() === 0 && now.getDate() <= 7 ? now.getFullYear() : now.getFullYear() + 1;
+    const newYear = new Date(year, 0, 1);
+    const left = () => newYear - Date.now();
+    if (left() < -7 * 86400000 || left() > 30 * 86400000) return;
+    spike.hidden = false;
+    const showSpikeClock = makeClock($("spike-clock"));
+    let rolled = false;
+    function tick() {
+      const ms = Math.max(0, left());
+      const days = Math.floor(Math.ceil(ms / 1000) / 86400);
+      $("spike-days").textContent = days ? `${days}d` : "";
+      showSpikeClock(rules.countdown(ms % 86400000 || (ms ? 86400000 : 0)).slice(-8), rolled);
+      rolled = true;
+      if (ms) setTimeout(tick, ms % 1000 || 1000);
+    }
+    function beep() {
+      const ms = left();
+      if (ms <= 0) return;
+      spike.classList.remove("beep");
+      void spike.offsetWidth;
+      spike.classList.add("beep");
+      setTimeout(beep, 2000);
+    }
+    tick();
+    beep();
+    // Phones have nothing to point with: a tap shows the countdown, and a tap anywhere else hides it.
+    spike.addEventListener("click", event => { event.stopPropagation(); spike.classList.toggle("open"); });
+    document.addEventListener("click", () => spike.classList.remove("open"));
+  })();
 
   /* ---------- Start ---------- */
 
