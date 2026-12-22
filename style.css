@@ -98,6 +98,8 @@
 [hidden] { display: none !important; }
 ::selection { background: var(--text); color: var(--ink); }
 
+/* No rubber-band bounce past the top or bottom on laptops, which pulled the top bar away from the edge */
+html, body { overscroll-behavior-y: none; }
 html { background: var(--page); }
 body {
   display: flex;
