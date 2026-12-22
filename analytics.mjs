@@ -65,15 +65,27 @@ const firstDay = "2026-12-21";
 const cutoff = boundary(firstDay);
 const activity = "SELECT player, started AS at FROM starts WHERE started >= ? UNION ALL SELECT player, finished FROM results WHERE finished >= ?";
 
+// D1 stores UTC. New York switches on the second Sunday of March at 07:00 UTC
+// and switches back on the first Sunday of November at 06:00 UTC.
+const easternDay = time => `date(${time}, CASE
+  WHEN ${time} >= datetime(${time}, 'start of year', '+2 months', '+7 days', 'weekday 0', '+7 hours')
+   AND ${time} < datetime(${time}, 'start of year', '+10 months', 'weekday 0', '+6 hours')
+  THEN '-4 hours' ELSE '-5 hours' END)`;
+
 export async function report(db, now = Date.now()) {
   const today = eastern.format(now);
   const days = Array.from({ length: 31 }, (_, i) => stamp(Date.parse(today) + (i - 29) * 86400000).slice(0, 10));
   const bounds = days.map(boundary);
   const periods = days.slice(0, 30).map((_, i) => "(" + i + ", ?, ?)").join(",");
   const [totals, trend, games] = await db.batch([
-    db.prepare(`WITH people AS (SELECT player, MAX(at) AS last FROM (${activity}) GROUP BY player)
-      SELECT COUNT(*) AS total, COUNT(CASE WHEN last >= ? THEN 1 END) AS monthly,
-      COUNT(CASE WHEN last >= ? THEN 1 END) AS weekly FROM people`).bind(cutoff, cutoff, bounds[0], bounds[23]),
+    db.prepare(`WITH people AS (SELECT MIN(at) AS first, MAX(at) AS last FROM (${activity}) GROUP BY player),
+      visits AS MATERIALIZED (SELECT last, ${easternDay("first")} < ${easternDay("last")} AS returned FROM people)
+      SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE returned) AS totalReturning,
+        COUNT(*) FILTER (WHERE last >= ?) AS monthly,
+        COUNT(*) FILTER (WHERE last >= ? AND returned) AS monthlyReturning,
+        COUNT(*) FILTER (WHERE last >= ?) AS weekly,
+        COUNT(*) FILTER (WHERE last >= ? AND returned) AS weeklyReturning
+      FROM visits`).bind(cutoff, cutoff, bounds[0], bounds[0], bounds[23], bounds[23]),
     db.prepare(`WITH days(i,lo,hi) AS (VALUES ${periods}),
       events AS (${activity}),
       firsts AS (SELECT player, MIN(at) AS first FROM events GROUP BY player),

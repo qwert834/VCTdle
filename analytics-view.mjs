@@ -29,8 +29,10 @@ export function render({ today, firstDay, totals, rows, games }, puzzles) {
   const complete = rows.slice(0,-2);
   const sum = key => complete.reduce((n,r) => n + r[key],0);
   const cards = [
-    ["Active today", number(current.active)], ["Last 7 days", number(totals.weekly)],
-    ["Last 30 days", number(totals.monthly)], ["Since "+date(firstDay)+", "+firstDay.slice(0,4), number(totals.total)]
+    ["Active today", current.active, current.active - current.fresh],
+    ["Last 7 days", totals.weekly, totals.weeklyReturning],
+    ["Last 30 days", totals.monthly, totals.monthlyReturning],
+    ["Since "+date(firstDay)+", "+firstDay.slice(0,4), totals.total, totals.totalReturning]
   ];
   const chart = rows.map((r,i) => {
     const label = date(r.day) + " · " + number(r.active) + " active · " + number(r.fresh) + " new";
@@ -58,6 +60,7 @@ header span{letter-spacing:2px;font-size:12px}h1,h2,strong{font:normal 24px Anto
 h1{font-size:clamp(32px,5vw,54px);margin:32px 0 18px}strong{display:block;font-size:clamp(28px,4vw,44px);color:white}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}article,section{background:#16212b;padding:clamp(14px,2.4vw,28px)}
 article{border-top:3px solid #35434e}article:first-child{border-color:#52e2ca}section{margin-top:18px}
+article span{display:block;color:#bbaaff;margin-top:5px;font-size:clamp(14px,1.4vw,17px)}
 small,p,article,th,summary{color:#abbac6}p{margin:12px 0 0}small{font-size:13px}summary{cursor:pointer;padding-top:18px}
 .chart{display:flex;gap:1%;height:180px;margin:20px 0 40px;border-bottom:1px solid #52606a;background:linear-gradient(#31404b 1px,transparent 1px) 0 0/100% 50%}
 .day{flex:1;display:flex;flex-direction:column-reverse;position:relative}.day:hover{background:#ffffff10}.day i:first-child{background:#52e2ca}
@@ -72,7 +75,8 @@ header button:hover{background:#425260}
 <main><header><a href="/">VCTdle</a><span>PRIVATE ANALYTICS</span>
 <form method="post" action="/analytics"><button name="action" value="logout">Sign out</button></form></header>
 <div class="line"><h1>Unique players</h1><small>${today} · Eastern time · <a href="/analytics">Refresh</a></small></div>
-<div class="grid">${cards.map(([label,value])=>`<article>${label}<strong>${value}</strong></article>`).join("")}</div>
+<div class="grid">${cards.map(([label,value,returning])=>`<article>${label}<strong>${number(value)}</strong><span>${number(returning)} returning</span></article>`).join("")}</div>
+<p>Returning players were active during the period and had played on an earlier Eastern calendar day. Each player counts once per card.</p>
 <section><div class="line"><h2>Daily activity</h2><span>Today &nbsp; <b>● ${number(current.fresh)} new</b> &nbsp; <b style="color:#bbaaff">● ${number(current.active-current.fresh)} returning</b></span></div>
 <p>${rows.length ? date(rows[0].day) + (rows.length > 1 ? " – " + date(today) : "") : "No activity yet"} · Peak ${number(Math.max(0,...rows.map(r=>r.active)))} players</p>
 <div class="chart">${chart}</div>

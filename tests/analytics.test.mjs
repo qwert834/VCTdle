@@ -80,7 +80,7 @@ test("counts browsers once, handles Eastern DST, unfinished games and first-gues
     INSERT INTO results VALUES (1,'alpha',2,1,'2027-03-14 05:01:00'), (3,'charlie',1,1,'2027-03-16 04:00:00'),
     (3,'alpha',7,0,'2027-03-16 05:00:00');`);
   const data = await report(db,now);
-  assert.deepEqual({...data.totals},{total:4,monthly:3,weekly:3});
+  assert.deepEqual({...data.totals},{total:4,monthly:3,weekly:3,totalReturning:1,monthlyReturning:1,weeklyReturning:1});
   assert.deepEqual(data.rows.slice(-3).map(r=>[r.active,r.fresh,r.retained]),[[1,1,1],[2,1,0],[2,1,0]]);
   assert.deepEqual({...data.games.find(g=>g.puzzle===3)},{puzzle:3,started:3,finished:2,won:1,average:1});
   const html = render(data,[{id:3,date:data.today,player:{name:"<name>"}}]);
@@ -95,11 +95,25 @@ test("reporting starts at Eastern midnight Dec 21 without renumbering puzzles", 
     (3,'same','2026-12-21 05:00:00'),(4,'same','2026-12-22 05:00:00');
     INSERT INTO results VALUES (2,'same',1,1,'2026-12-21 04:59:59'),(3,'new',1,1,'2026-12-21 05:00:00');`);
   const data = await report(db,Date.parse("2026-12-22T12:00:00Z"));
-  assert.deepEqual({...data.totals},{total:2,monthly:2,weekly:2});
+  assert.deepEqual({...data.totals},{total:2,monthly:2,weekly:2,totalReturning:1,monthlyReturning:1,weeklyReturning:1});
   assert.deepEqual(data.rows.map(r=>[r.day,r.active,r.fresh,r.retained]),[["2026-12-21",2,2,1],["2026-12-22",1,0,0]]);
   assert.deepEqual(data.games.map(g=>g.puzzle).sort(),[3,4]);
   const html = render(data,[19,20,21,22].map(id=>({id:id-18,date:"2026-12-"+id,player:{name:"test"}})));
   assert.match(html,/href="\/#3"/);
   assert.doesNotMatch(html,/Dec 19|Dec 20|href="\/#1"/);
+  sql.close();
+});
+
+test("returning counts deduplicate by Eastern day and include earlier visits outside each window", async () => {
+  const {db,sql} = fixture();
+  sql.exec(`INSERT INTO starts VALUES
+    (1,'old','2026-12-22 12:00:00'),(2,'old','2026-12-23 12:00:00'),
+    (1,'month','2027-01-01 12:00:00'),(2,'month','2027-03-01 12:00:00'),
+    (1,'week','2027-03-13 12:00:00'),(2,'week','2027-03-14 05:00:00'),
+    (1,'today','2027-03-16 03:59:59'),(2,'today','2027-03-16 04:00:00'),
+    (3,'today','2027-03-16 04:30:00'),(1,'once','2027-03-15 23:55:00');
+    INSERT INTO results VALUES (1,'once',1,1,'2027-03-16 00:05:00');`);
+  const html = render(await report(db,Date.parse("2027-03-16T12:00:00Z")),[]);
+  assert.deepEqual([...html.matchAll(/<span>(\d+) returning<\/span>/g)].map(m=>Number(m[1])),[1,2,3,4]);
   sql.close();
 });
