@@ -6,8 +6,8 @@
   background: repeating-linear-gradient(120deg, #f0303f 0 11px, #fff 12px 15px, #f0303f 16px) text;
   color: transparent;
 }
-/* On the light bar, white stripes would cut the letters up, so they are pink there */
-[data-theme="light"].holiday .site-name { background-image: repeating-linear-gradient(120deg, #c8142a 0 12px, #ff9aa3 13px 16px, #c8142a 17px); }
+/* On the light bar, white stripes would vanish, so they are green there */
+[data-theme="light"].holiday .site-name { background-image: repeating-linear-gradient(120deg, #c8142a 0 12px, #18806a 13px 16px, #c8142a 17px); }
 
 /* Snow along the bottom of the top bar, from a pile at the logo to the first button. In light mode, the sun on the
    light and night switch melts all the snow around the switch. The snow is cut away with a mask, which waits above the

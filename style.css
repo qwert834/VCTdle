@@ -220,10 +220,11 @@ h1, h2 { text-transform: uppercase; }
 .spike-art {
   position: absolute; top: 100%; right: 0; padding: 9px 16px; border: 0; border-top: 1px solid rgb(15 25 35 / 0.2);
   background: #fff; color: #0f1923; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; pointer-events: auto;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45); clip-path: inset(0 -24px -30px -24px); transition: background 0.15s;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45); clip-path: inset(0 -24px -30px -24px); transition: background 0.15s, box-shadow 0.15s;
 }
-@media (hover: hover) { .spike-art:hover { background: var(--partial); } }
-.spike-art:active { background: var(--partial); }
+/* Pointed at or while pressed, it turns green and glows. Only then, so it does not stay lit after a click. */
+.spike-art:active { background: var(--green); box-shadow: 0 0 8px rgb(75 233 195 / 0.4), 0 6px 18px rgb(0 0 0 / 0.45); }
+@media (hover: hover) { .spike-art:hover { background: var(--green); box-shadow: 0 0 8px rgb(75 233 195 / 0.4), 0 6px 18px rgb(0 0 0 / 0.45); } }
 /* The handwritten note. --u is one pixel of the 780 x 330 drawing, so the numbers land where they were
    drawn at any size. holiday-digits.png has 0 to 9 across and one set of handwriting per wheel down. */
 .spike-note { position: relative; display: block; aspect-ratio: 780 / 330; container-type: inline-size; --u: calc(100cqw / 780); }
