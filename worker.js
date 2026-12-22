@@ -1,5 +1,5 @@
-// Serves the clips from the private R2 bucket, and players' results under /api/. Cloudflare serves
-// every other file by itself.
+// Serves the clips from the private R2 bucket, the puzzles that are out as /puzzles.js, and players'
+// results under /api/. Cloudflare serves every other file by itself.
 // Phones and seeking need byte ranges, which Cloudflare's own file hosting doesn't support.
 const CLIP = /^\/clips\/((?:batch \d+\/)?clip-\d+(-unblurred)?\.mp4)$/;
 
@@ -11,15 +11,30 @@ function clipName(url) {
   }
 }
 
-const todayInNewYork = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
-const readPuzzles = async (request, env) => (await env.ASSETS.fetch(new URL("/puzzles.js", request.url))).text();
+const dayInNewYork = time => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(time);
+const todayInNewYork = () => dayInNewYork(Date.now());
+
+// The full schedule has the answers of puzzles that aren't out yet, so it is never published as a file.
+// site.mjs hands it over as env.SCHEDULE, and the game only gets the puzzles up to today (Eastern Time).
+// Open pages reload at midnight by their own clock, which may be a little fast: hence the minute early.
+const EARLY = 60_000;
+function releasedPuzzles(request, { SCHEDULE: { firstDay, puzzles } }) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
+  }
+  const today = dayInNewYork(Date.now() + EARLY);
+  const released = puzzles.filter(({ date }) => date <= today);
+  const script = `window.FIRST_DAY = ${JSON.stringify(firstDay)};\nwindow.PUZZLES = ${JSON.stringify(released)};\n`;
+  // Browsers must ask again every time, or they would miss the next puzzle.
+  return new Response(request.method === "HEAD" ? null : script, {
+    headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" },
+  });
+}
 
 // An unblurred clip gives the answer away, so it is only served once its puzzle is out (Eastern Time).
-async function isReleased(name, request, env) {
-  const puzzles = await readPuzzles(request, env);
+function isReleased(name, { SCHEDULE }) {
   const today = todayInNewYork();
-  const entries = puzzles.matchAll(/\bdate: "(\d{4}-\d\d-\d\d)"(?:(?!\bdate: ")[^])*?\breveal: "clips\/([^"]+)"/g);
-  return [...entries].some(([, date, clip]) => clip === name && date <= today);
+  return SCHEDULE.puzzles.some(({ date, clip }) => clip.reveal === `clips/${name}` && date <= today);
 }
 
 /* ---------- Players' results, for the difficulty on the player card ---------- */
@@ -32,11 +47,9 @@ const json = (body, status = 200, cache = "no-store") =>
 // A guessed pro, as the game names them: "vlr:" and their VLR id, or their name in lower case
 const PICK = /^(vlr:\d{1,9}|[\p{L}\p{N} ._'-]{1,40})$/u;
 
-async function isOut(puzzle, request, env) {
-  const puzzles = await readPuzzles(request, env);
+function isOut(puzzle, { SCHEDULE }) {
   const today = todayInNewYork();
-  return [...puzzles.matchAll(/\bid: (\d+),(?:(?!\bid: \d)[^])*?\bdate: "(\d{4}-\d\d-\d\d)"/g)]
-    .some(([, id, date]) => Number(id) === puzzle && date <= today);
+  return SCHEDULE.puzzles.some(({ id, date }) => id === puzzle && date <= today);
 }
 
 async function results(request, env, path) {
@@ -51,7 +64,7 @@ async function results(request, env, path) {
       || !Array.isArray(picks) || picks.length > guesses || !picks.every(pick => typeof pick === "string" && PICK.test(pick))) {
       return json({ error: "Bad result" }, 400);
     }
-    if (!await isOut(puzzle, request, env)) return json({ error: "No such puzzle" }, 404);
+    if (!isOut(puzzle, env)) return json({ error: "No such puzzle" }, 404);
     // The first result from a browser stands: replaying a puzzle can't change it.
     const saved = await env.RESULTS.prepare("INSERT OR IGNORE INTO results (puzzle, player, guesses, solved) VALUES (?, ?, ?, ?)")
       .bind(puzzle, player, guesses, solved ? 1 : 0).run();
@@ -83,13 +96,14 @@ export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (path.startsWith("/api/")) return results(request, env, path);
+    if (path === "/puzzles.js") return releasedPuzzles(request, env);
     const [, name, unblurred] = clipName(request.url);
     if (!name) return env.ASSETS.fetch(request);
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
     }
 
-    if (unblurred && !await isReleased(name, request, env)) {
+    if (unblurred && !isReleased(name, env)) {
       return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
     }
 

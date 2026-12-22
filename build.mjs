@@ -1,13 +1,15 @@
-import { cp, mkdir, rm } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const output = join(root, "dist");
-// Only publish the game. The Worker serves /clips/ directly from R2.
+// Only publish the game. The Worker serves /clips/ directly from R2, and /puzzles.js without the
+// puzzles that aren't out yet: never add puzzles.js here, because it has their answers.
 const assets = [
   "index.html", "style.css", "player.css", "holiday.css", "theme.js", "game.js", "wheel.js", "player.js",
-  "players.js", "puzzles.js", "intel.js", "popularity.js", "facts.js", "rules.js",
+  "players.js", "intel.js", "popularity.js", "facts.js", "rules.js",
   "difficulty.js", "arena.jpg", "crowd.jpg", "bind.jpg", "fonts", "icons", "stills", "reveals",
 ];
 
@@ -16,3 +18,10 @@ await mkdir(output);
 for (const asset of assets) {
   await cp(join(root, asset), join(output, asset), { recursive: true });
 }
+
+// The whole schedule goes into the Worker's code, which visitors can't read.
+const window = {};
+runInNewContext(await readFile(join(root, "puzzles.js"), "utf8"), { window });
+const { FIRST_DAY: firstDay, PUZZLES: puzzles } = window;
+if (!firstDay || !puzzles?.length) throw new Error("puzzles.js has no puzzles");
+await writeFile(join(root, "schedule.mjs"), `export default ${JSON.stringify({ firstDay, puzzles })};\n`);

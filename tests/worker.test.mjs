@@ -57,13 +57,14 @@ test("only clips come from the bucket", async () => {
 });
 
 test("unblurred clips are only served once their puzzle is out", async () => {
-  const puzzles = `
+  const puzzles = [
     { date: "2999-01-01", clip: { file: "clips/clip-003.mp4", reveal: "clips/batch 1/clip-003-unblurred.mp4" } },
     { date: "2020-01-02", clip: { file: "clips/clip-002.mp4" } },
-    { date: "2020-01-01", clip: { file: "clips/clip-001.mp4", reveal: "clips/batch 1/clip-001-unblurred.mp4" } },`;
+    { date: "2020-01-01", clip: { file: "clips/clip-001.mp4", reveal: "clips/batch 1/clip-001-unblurred.mp4" } },
+  ];
   const asked = [];
   const bucket = {
-    ASSETS: { fetch: async () => new Response(puzzles) },
+    SCHEDULE: { firstDay: "2020-01-01", puzzles },
     CLIPS: { get: async name => (asked.push(name), { ...details, body: bytes }) },
   };
   const status = async path => (await worker.fetch(new Request("https://example.test" + path), bucket)).status;
@@ -72,6 +73,42 @@ test("unblurred clips are only served once their puzzle is out", async () => {
   assert.equal(await status("/clips/batch%201/clip-004-unblurred.mp4"), 404); // not scheduled
   assert.equal(await status("/clips/clip-001-unblurred.mp4"), 404);
   assert.deepEqual(asked, ["batch 1/clip-001-unblurred.mp4"]);
+});
+
+test("the game only gets the puzzles that are out", async t => {
+  const puzzles = ["2026-12-24", "2026-12-23", "2026-12-22"].map(date => ({ date, player: { name: "pro of " + date } }));
+  const site = { SCHEDULE: { firstDay: "2026-12-22", puzzles }, ASSETS: { fetch: async () => new Response("", { status: 404 }) } };
+  const get = (path, options) => worker.fetch(new Request("https://example.test" + path, options), site);
+  const dates = async () => {
+    const window = {};
+    new Function("window", await (await get("/puzzles.js?v=2")).text())(window);
+    assert.equal(window.FIRST_DAY, "2026-12-22");
+    return window.PUZZLES.map(({ date }) => date);
+  };
+  t.mock.timers.enable({ apis: ["Date"] });
+  // Midnight in New York is 05:00 UTC in winter.
+  t.mock.timers.setTime(Date.parse("2026-12-23T04:58:59Z"));
+  assert.deepEqual(await dates(), ["2026-12-22"]);
+  assert.doesNotMatch(await (await get("/puzzles.js")).text(), /12-2[34]/);
+  t.mock.timers.setTime(Date.parse("2026-12-23T04:59:00Z")); // a minute early, for clocks that are fast
+  assert.deepEqual(await dates(), ["2026-12-23", "2026-12-22"]);
+  t.mock.timers.setTime(Date.parse("2026-12-24T12:00:00Z"));
+  assert.deepEqual(await dates(), ["2026-12-24", "2026-12-23", "2026-12-22"]);
+
+  // An old ETag must not get "not modified", and other spellings of the address find nothing.
+  const again = await get("/puzzles.js", { headers: { "If-None-Match": '"old"' } });
+  assert.equal(again.status, 200);
+  assert.equal(again.headers.get("Cache-Control"), "no-cache");
+  assert.equal(again.headers.get("Content-Type"), "text/javascript; charset=utf-8");
+  assert.equal(await (await get("/puzzles.js", { method: "HEAD" })).text(), "");
+  assert.equal((await get("/puzzles.js", { method: "POST" })).status, 405);
+  for (const path of ["/puzzles%2Ejs", "//puzzles.js", "/PUZZLES.js", "/schedule.mjs"]) assert.equal((await get(path)).status, 404);
+});
+
+test("the build keeps the schedule out of the published files", async () => {
+  const build = await readFile(new URL("../build.mjs", import.meta.url), "utf8");
+  const [, assets] = build.match(/const assets = \[([^\]]+)\]/);
+  assert.doesNotMatch(assets, /puzzles|schedule/);
 });
 
 test("finished games are saved once and added up per puzzle", async () => {
@@ -105,8 +142,8 @@ test("finished games are saved once and added up per puzzle", async () => {
     },
     batch: statements => Promise.all(statements.map(statement => statement.run())),
   };
-  const puzzles = `{ id: 12, date: "2020-01-02" }, { id: 13, date: "2999-01-01" },`;
-  const site = { ASSETS: { fetch: async () => new Response(puzzles) }, RESULTS };
+  const puzzles = [{ id: 12, date: "2020-01-02" }, { id: 13, date: "2999-01-01" }];
+  const site = { SCHEDULE: { firstDay: "2020-01-02", puzzles }, RESULTS };
   const send = body => worker.fetch(new Request("https://example.test/api/result", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   }), site);
