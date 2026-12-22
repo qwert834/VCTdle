@@ -66,6 +66,42 @@
   font-variant-numeric: tabular-nums;
 }
 .clip-controls input { flex: 1; min-width: 0; height: 32px; margin: 0; accent-color: white; cursor: pointer; }
+
+/* The speaker, and the volume slider that stands on it while it's pointed at, tapped or has the keyboard */
+.clip-sound { position: relative; display: flex; flex: none; }
+.clip-speaker {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.clip-speaker::before { content: ""; display: block; width: 24px; height: 24px; margin: auto; background: center / contain no-repeat; }
+.clip-speaker.off::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M3 9v6h4l5 5V4L7 9z'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2' d='M15.5 9l6 6m0-6l-6 6'/%3E%3C/svg%3E"); }
+.clip-speaker.low::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M3 9v6h4l5 5V4L7 9z'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2' d='M15 8.5a4.5 4.5 0 0 1 0 7'/%3E%3C/svg%3E"); }
+.clip-speaker.high::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M3 9v6h4l5 5V4L7 9z'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2' d='M15 8.5a4.5 4.5 0 0 1 0 7m2.5-10a8.2 8.2 0 0 1 0 13'/%3E%3C/svg%3E"); }
+.clip-level {
+  position: absolute;
+  bottom: 100%; /* touching the speaker, so the pointer can get to it */
+  left: 4px;
+  width: 28px;
+  padding: 8px 0;
+  background: rgb(0 0 0 / 0.8);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.15s, visibility 0.15s;
+}
+.clip-controls .clip-level input {
+  display: block;
+  width: 100%;
+  height: 76px;
+  writing-mode: vertical-lr;
+  direction: rtl; /* loud at the top */
+  touch-action: none;
+}
+.clip-sound:is(:hover, :active) .clip-level { visibility: visible; opacity: 1; }
+.clip-sound:has(:focus-visible) .clip-level { visibility: visible; opacity: 1; }
+@media (hover: none) { .clip-sound:focus-within .clip-level { visibility: visible; opacity: 1; } }
 .clip-controls .pill { background: rgb(0 0 0 / 0.64); padding-inline: 12px; }
 .clip-controls .pill:hover { background: #383838; }
 .clip-controls .pill:disabled { color: #aaa; cursor: wait; }

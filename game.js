@@ -876,6 +876,10 @@
       if (button.dataset.opens === "reward") return openReward();
       if (button.dataset.opens === "stats") renderStats();
       if (button.dataset.opens === "archive") renderArchive();
+      // A hint for those who came from the bottom of the page, while the spike is there to click
+      if (button.dataset.opens === "artwork") {
+        $("click-spike").hidden = button.matches(".spike-art") || $("spike").hidden || $("spike").matches(".gone");
+      }
       $(button.dataset.opens).showModal();
     });
   }

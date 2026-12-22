@@ -5,6 +5,21 @@
   const button = (textContent, onclick) => make("button", { type: "button", className: "pill", textContent, onclick });
   const clock = (time) => `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, "0")}`;
 
+  // iPhones and iPads only change the volume with their own buttons, so the slider is left out there.
+  // They can seem to accept a new volume and then put it back, hence the wait.
+  const probe = make("video");
+  probe.volume = 0.5;
+  const setsVolume = new Promise((done) => setTimeout(() => done(probe.volume === 0.5)));
+
+  // The volume is remembered for the next clip. Clips still start muted.
+  const VOLUME = "guess-the-pro:volume";
+  function savedVolume() {
+    try {
+      const saved = Number(localStorage.getItem(VOLUME));
+      return saved > 0 && saved <= 1 ? saved : 1;
+    } catch { return 1; }
+  }
+
   // A track is one appearance of a moving name, sampled at keyframes in source time.
   function position(track, time) {
     if (!track.length || time < track[0][0]) return null;
@@ -73,12 +88,41 @@
     let holding = false, run = 0, snippetFile, stopSnippet;
 
     const play = button("Play", toggle);
-    const sound = button("Unmute", () => {
-      if (!unmuteAllowed) return;
+    // The speaker mutes and unmutes. Its slider stands above it while it's pointed at (player.css).
+    // On a touch screen the first tap opens the slider, so it only mutes once the slider is up.
+    let opening = false;
+    const sound = button("", () => {
+      if (!unmuteAllowed || (opening && slides && !video.muted)) return;
+      if (video.muted) video.volume = kept;
       video.muted = !video.muted;
-      sound.textContent = video.muted ? "Unmute" : "Mute";
+      showVolume();
     });
-    sound.hidden = !unmuteAllowed;
+    sound.onpointerdown = (event) => {
+      opening = event.pointerType === "touch" && !speaker.contains(document.activeElement);
+    };
+    sound.onkeydown = () => { opening = false; };
+    const speaker = make("div", { className: "clip-sound" });
+    let kept = video.volume = savedVolume(); // what Unmute goes back to
+    let slides = false;
+    const volume = make("input", { type: "range", min: 0, max: 1, step: 0.05 });
+    volume.setAttribute("aria-label", "Volume");
+    const level = make("div", { className: "clip-level" });
+    volume.oninput = () => {
+      if (!unmuteAllowed) return;
+      const loud = volume.valueAsNumber;
+      if (loud) video.volume = loud;
+      video.muted = !loud;
+      showVolume();
+    };
+    volume.onchange = () => { // let go of
+      if (!unmuteAllowed || !volume.valueAsNumber) return;
+      kept = volume.valueAsNumber;
+      try { localStorage.setItem(VOLUME, kept); } catch { /* not remembered */ }
+    };
+    setsVolume.then((can) => {
+      slides = can;
+      showVolume();
+    });
     const big = button("", toggle);
     big.className = "clip-play";
     big.hidden = true;
@@ -89,8 +133,21 @@
     const time = make("span", { textContent: "Loading…" });
     const controls = make("div", { className: "clip-controls" });
     play.disabled = seek.disabled = true;
-    controls.append(play, seek, time, sound);
+    level.append(volume);
+    speaker.append(sound, level);
+    controls.append(play, seek, time, speaker);
+    showVolume();
     host.replaceChildren(frame, big, controls);
+
+    function showVolume() {
+      speaker.hidden = !unmuteAllowed;
+      level.hidden = !slides;
+      const loud = video.muted ? 0 : video.volume;
+      sound.className = `clip-speaker ${!loud ? "off" : loud < 0.5 ? "low" : "high"}`;
+      sound.setAttribute("aria-label", video.muted ? "Unmute" : "Mute");
+      volume.value = loud;
+      volume.setAttribute("aria-valuetext", `${Math.round(loud * 100)}%`);
+    }
 
     function block([x, y, w, h]) {
       const sx = frame.width / 100, sy = frame.height / 100;
@@ -302,7 +359,7 @@
     };
     video.onvolumechange = () => {
       if (!unmuteAllowed && !video.muted) video.muted = true;
-      sound.textContent = video.muted ? "Unmute" : "Mute";
+      showVolume();
     };
     video.onended = finish;
     video.onerror = () => {
@@ -338,11 +395,8 @@
       },
       setCanUnmute(allowed) {
         unmuteAllowed = Boolean(allowed);
-        sound.hidden = !unmuteAllowed;
-        if (!unmuteAllowed) {
-          video.muted = true;
-          sound.textContent = "Unmute";
-        }
+        if (!unmuteAllowed) video.muted = true;
+        showVolume();
       },
       loadSnippet,
       pause() {

@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 // Exercise the real player controls without fetching media.
-function playerFor(clip) {
+function playerFor(clip, { fixedVolume = false, storage = new Map() } = {}) {
   let video, masked;
   const context = {
     clearRect() {},
@@ -15,21 +15,32 @@ function playerFor(clip) {
   };
   function element(tag) {
     const node = {
-      tag, children: [], isConnected: true, classList: { add() {} }, setAttribute() {}, dispatchEvent() {},
+      tag, children: [], isConnected: true, classList: { add() {} }, dispatchEvent() {}, attributes: {},
+      setAttribute(name, value) { this.attributes[name] = value; },
+      contains(other) { return this === other || this.children.includes(other); },
       append(...nodes) { this.children.push(...nodes); },
       replaceChildren(...nodes) { this.children = nodes; },
       getContext() { return context; },
       pause() {}, load() {}, removeAttribute() {},
     };
-    if (tag === "video") video = node;
+    if (tag === "video") {
+      video = node;
+      if (fixedVolume) Object.defineProperty(node, "volume", { get: () => 1, set() {} }); // like an iPhone
+    }
+    // The page keeps a range's value as text and as a number.
+    if (tag === "input") Object.defineProperty(node, "valueAsNumber", { get: () => Number(node.value) });
     return node;
   }
   const host = element("div");
+  const document = { createElement: element, activeElement: null };
   const window = {};
   vm.runInNewContext(fs.readFileSync(require.resolve("../player.js"), "utf8"),
-    { window, document: { createElement: element }, Event });
+    {
+      window, document, Event, setTimeout,
+      localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)) },
+    });
   const player = window.createPlayer(host, { clip, blurs: [[5, 5, 10, 10]] });
-  return { player, host, video, masked: () => masked };
+  return { player, host, video, document, masked: () => masked };
 }
 
 test("optional audio does not remove local masks or reveal names", () => {
@@ -37,12 +48,13 @@ test("optional audio does not remove local masks or reveal names", () => {
   Object.assign(video, { videoWidth: 160, videoHeight: 90, duration: 11, readyState: 2 });
   video.onloadedmetadata();
   video.onloadeddata();
-  const sound = host.children.at(-1).children.at(-1);
-  assert.equal(sound.hidden, true);
+  const speaker = host.children.at(-1).children.at(-1);
+  const [sound] = speaker.children;
+  assert.equal(speaker.hidden, true);
   sound.onclick();
   assert.equal(video.muted, true);
   player.setAccess({ solved: false, canUnmute: true });
-  assert.equal(sound.hidden, false);
+  assert.equal(speaker.hidden, false);
   assert.equal(video.muted, true);
   sound.onclick();
   assert.equal(video.muted, false);
@@ -56,6 +68,61 @@ test("optional audio does not remove local masks or reveal names", () => {
   assert.equal(masked(), false);
   player.showNames(false);
   assert.equal(masked(), true);
+});
+
+test("the volume slider unlocks with the sound and is remembered", async () => {
+  const storage = new Map();
+  const open = async options => {
+    const view = playerFor({ file: "test.mp4", start: 1, end: 10 }, { storage, ...options });
+    await new Promise(done => setTimeout(done, 5));
+    const speaker = view.host.children.at(-1).children.at(-1);
+    const [sound, level] = speaker.children;
+    const [volume] = level.children;
+    const says = () => sound.attributes["aria-label"];
+    const slide = (value, release = true) => {
+      volume.value = value;
+      volume.oninput();
+      if (release) volume.onchange();
+    };
+    return { ...view, speaker, sound, level, volume, slide, says };
+  };
+  const { player, video, document, speaker, sound, level, volume, slide, says } = await open();
+  assert.equal(speaker.hidden, true);
+  slide(0.5);
+  assert.equal(video.muted, true); // still locked
+  storage.clear();
+
+  player.setAccess({ solved: false, canUnmute: true });
+  assert.deepEqual([speaker.hidden, level.hidden], [false, false]);
+  assert.equal(volume.value, 0); // muted until asked
+  slide(0.4);
+  assert.deepEqual([video.muted, video.volume, says()], [false, 0.4, "Mute"]);
+  sound.onclick();
+  assert.deepEqual([video.muted, volume.value, says()], [true, 0, "Unmute"]);
+  sound.onclick();
+  assert.deepEqual([video.muted, volume.value], [false, 0.4]);
+  // Dragged down to nothing, it mutes, and Unmute goes back to where the drag began.
+  slide(0.05, false);
+  slide(0);
+  assert.deepEqual([video.muted, says()], [true, "Unmute"]);
+  sound.onclick();
+  assert.deepEqual([video.muted, video.volume], [false, 0.4]);
+
+  // A tap opens the slider without muting. With the slider up, the next tap mutes.
+  const tap = () => { sound.onpointerdown({ pointerType: "touch" }); sound.onclick(); document.activeElement = sound; };
+  tap();
+  assert.equal(video.muted, false);
+  tap();
+  assert.equal(video.muted, true);
+  document.activeElement = null;
+  tap();
+  assert.equal(video.muted, false); // opens it and unmutes
+
+  const next = await open();
+  assert.deepEqual([next.video.muted, next.video.volume], [true, 0.4]);
+  const phone = await open({ fixedVolume: true });
+  phone.player.setAccess({ solved: false, canUnmute: true });
+  assert.deepEqual([phone.speaker.hidden, phone.level.hidden], [false, true]);
 });
 
 function checkError({ player, host }) {

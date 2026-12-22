@@ -28,8 +28,8 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=105">
-  <link rel="stylesheet" href="player.css?v=5">
+  <link rel="stylesheet" href="style.css?v=106">
+  <link rel="stylesheet" href="player.css?v=6">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
   <link rel="stylesheet" href="holiday.css?v=3">
@@ -245,7 +245,7 @@
     <h3>Size</h3>
     <p><strong>920 × 1354 px</strong>, portrait (about 2:3), to fit the player card.</p>
     <p>Link any socials and what you want to be credited as!</p>
-    <form method="dialog"><button class="pill filled">Close</button></form>
+    <form method="dialog"><span id="click-spike" hidden>(click the spike)</span><button class="pill filled">Close</button></form>
   </dialog>
 
   <dialog id="privacy" class="page" aria-labelledby="privacy-title">
@@ -253,7 +253,7 @@
     <p class="updated">Last updated December 22, 2026</p>
     <p>VCTdle has no accounts and no ads, and we don't track who you are. Here is everything that touches your data.</p>
     <h3>What the game saves</h3>
-    <p>Your guesses, streak, stats and whether you picked light or night mode are saved in your browser's local storage, on your device. Only which puzzles you start, the result of each finished game and basic visit counts are sent, as described below. Clear your browser's site data to delete them.</p>
+    <p>Your guesses, streak, stats, clip volume and whether you picked light or night mode are saved in your browser's local storage, on your device. Only which puzzles you start, the result of each finished game and basic visit counts are sent, as described below. Clear your browser's site data to delete them.</p>
     <h3>Results we keep</h3>
     <p>When you make your first guess or skip, the game tells us which puzzle you started. When you finish a puzzle, it sends us which puzzle it was, how many guesses it took, whether you solved it and which pros you guessed. Both come with a random code your browser makes up so each game counts once. We use these to show how hard each puzzle is and how many people guessed each pro, and to see how many people finish. They include no name, account or IP address, and nothing links them to you. To stop spam, we limit how many of these can come from one IP address each minute, but we don't save the address.</p>
     <h3>Cookies and analytics</h3>
@@ -353,9 +353,9 @@
   <script src="popularity.js"></script>
   <script src="rules.js?v=5"></script>
   <script src="difficulty.js?v=2"></script>
-  <script src="player.js?v=6"></script>
+  <script src="player.js?v=7"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=64"></script>
+  <script src="game.js?v=65"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "34cbe8ac3d7e4362a73dd0cf7cd3ad94"}'></script>
 </body>
