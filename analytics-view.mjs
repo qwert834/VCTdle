@@ -23,22 +23,24 @@ ${message ? '<p role="alert">'+escape(message)+'</p>' : ""}
 <button>Sign in</button></form><small>Sessions expire after 4 hours.</small></main></html>`;
 }
 
-export function render({ today, totals, rows, games }, puzzles) {
-  const current = rows.at(-1);
+export function render({ today, firstDay, totals, rows, games }, puzzles) {
+  const current = rows.at(-1) ?? { active: 0, fresh: 0 };
   const peak = Math.max(1, ...rows.map(r => r.active));
   const complete = rows.slice(0,-2);
   const sum = key => complete.reduce((n,r) => n + r[key],0);
   const cards = [
     ["Active today", number(current.active)], ["Last 7 days", number(totals.weekly)],
-    ["Last 30 days", number(totals.monthly)], ["All time", number(totals.total)]
+    ["Last 30 days", number(totals.monthly)], ["Since "+date(firstDay)+", "+firstDay.slice(0,4), number(totals.total)]
   ];
   const chart = rows.map((r,i) => {
     const label = date(r.day) + " · " + number(r.active) + " active · " + number(r.fresh) + " new";
     return `<div class="day" title="${label}" aria-label="${label}" role="img">
       <i style="height:${100*r.fresh/peak}%"></i><i style="height:${100*(r.active-r.fresh)/peak}%"></i>
-      ${i%7 === 0 ? "<small>"+date(r.day)+"</small>" : ""}</div>`;
+      ${i % Math.ceil(rows.length/5) === 0 ? "<small>"+date(r.day)+"</small>" : ""}</div>`;
   }).join("");
   const entries = puzzles.map((p,i) => {
+    // Keep the original archive number even when earlier rows are hidden.
+    if (p.date < firstDay) return "";
     const g = games.find(row => row.puzzle === p.id) || { started:0, finished:0, won:0 };
     return `<tr><th scope="row"><a href="/#${i+1}">#${i+1}</a> ${escape(p.player.name)} <small>${date(p.date)}</small></th>
       <td>${number(g.started)}</td><td>${number(g.finished)}</td><td>${rate(g.finished,g.started)}</td>
@@ -72,7 +74,7 @@ header button:hover{background:#425260}
 <div class="line"><h1>Unique players</h1><small>${today} · Eastern time · <a href="/analytics">Refresh</a></small></div>
 <div class="grid">${cards.map(([label,value])=>`<article>${label}<strong>${value}</strong></article>`).join("")}</div>
 <section><div class="line"><h2>Daily activity</h2><span>Today &nbsp; <b>● ${number(current.fresh)} new</b> &nbsp; <b style="color:#bbaaff">● ${number(current.active-current.fresh)} returning</b></span></div>
-<p>Last 30 days · Peak ${number(peak === 1 && !rows.some(r=>r.active) ? 0 : peak)} players</p>
+<p>${rows.length ? date(rows[0].day) + (rows.length > 1 ? " – " + date(today) : "") : "No activity yet"} · Peak ${number(Math.max(0,...rows.map(r=>r.active)))} players</p>
 <div class="chart">${chart}</div>
 <div>Next-day retention &nbsp; <b>${rate(sum("retained"),sum("fresh"))}</b></div>
 <p>${number(sum("retained"))} of ${number(sum("fresh"))} new players returned the next day. Excludes today and yesterday so everyone had a full day to return.</p>
@@ -80,7 +82,7 @@ header button:hover{background:#425260}
 ${rows.map((r,i)=>`<tr><th>${date(r.day)}</th><td>${number(r.active)}</td><td>${number(r.fresh)}</td><td>${number(r.active-r.fresh)}</td><td>${i<complete.length?rate(r.retained,r.fresh):"—"}</td></tr>`).reverse().join("")}
 </tbody></table></div></details></section>
 <section><h2>Puzzle performance</h2><div class="scroll"><table><thead><tr><th>Puzzle</th><th>Started</th><th>Finished</th><th>Completion</th><th>Wins / finishes</th><th>Avg turns on wins</th></tr></thead>
-<tbody>${entries}</tbody></table></div><p>Lifetime totals include archive games. Turns include skips.</p></section>
+<tbody>${entries}</tbody></table></div><p>Totals include archive plays of puzzles released since ${date(firstDay)}, ${firstDay.slice(0,4)}. Turns include skips.</p></section>
 <p>Players are distinct browser IDs with a recorded start or finish. Browsers and devices count separately. Visits without a guess or skip and repeat attempts without a new record are excluded.</p>
 </main></html>`;
 }

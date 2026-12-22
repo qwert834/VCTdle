@@ -61,7 +61,9 @@ function boundary(day) {
   return stamp(eastern.format(early) === day ? early : early + 3600000);
 }
 
-const activity = "SELECT player, started AS at FROM starts UNION ALL SELECT player, finished FROM results";
+const firstDay = "2026-12-21";
+const cutoff = boundary(firstDay);
+const activity = "SELECT player, started AS at FROM starts WHERE started >= ? UNION ALL SELECT player, finished FROM results WHERE finished >= ?";
 
 export async function report(db, now = Date.now()) {
   const today = eastern.format(now);
@@ -71,7 +73,7 @@ export async function report(db, now = Date.now()) {
   const [totals, trend, games] = await db.batch([
     db.prepare(`WITH people AS (SELECT player, MAX(at) AS last FROM (${activity}) GROUP BY player)
       SELECT COUNT(*) AS total, COUNT(CASE WHEN last >= ? THEN 1 END) AS monthly,
-      COUNT(CASE WHEN last >= ? THEN 1 END) AS weekly FROM people`).bind(bounds[0], bounds[23]),
+      COUNT(CASE WHEN last >= ? THEN 1 END) AS weekly FROM people`).bind(cutoff, cutoff, bounds[0], bounds[23]),
     db.prepare(`WITH days(i,lo,hi) AS (VALUES ${periods}),
       events AS (${activity}),
       firsts AS (SELECT player, MIN(at) AS first FROM events GROUP BY player),
@@ -79,15 +81,16 @@ export async function report(db, now = Date.now()) {
         JOIN days ON at >= lo AND at < hi)
       SELECT d.i, COUNT(d.player) AS active, SUM(d.fresh) AS fresh, COUNT(n.player) AS retained
       FROM daily d LEFT JOIN daily n ON n.player = d.player AND n.i = d.i + 1 AND d.fresh
-      GROUP BY d.i`).bind(...bounds.slice(0,-1).flatMap((b,i) => [b, bounds[i+1]])),
-    db.prepare(`WITH games AS (SELECT puzzle,player FROM starts UNION SELECT puzzle,player FROM results)
+      GROUP BY d.i`).bind(...bounds.slice(0,-1).flatMap((b,i) => [b, bounds[i+1]]), cutoff, cutoff),
+    db.prepare(`WITH finishes AS (SELECT * FROM results WHERE finished >= ?),
+      games AS (SELECT puzzle,player FROM starts WHERE started >= ? UNION SELECT puzzle,player FROM finishes)
       SELECT puzzle, COUNT(*) AS started, COUNT(finished) AS finished, COALESCE(SUM(solved),0) AS won,
       AVG(CASE WHEN solved THEN guesses END) AS average
-      FROM games LEFT JOIN results USING(puzzle,player) GROUP BY puzzle`)
+      FROM games LEFT JOIN finishes USING(puzzle,player) GROUP BY puzzle`).bind(cutoff, cutoff)
   ]);
   const rows = days.slice(0,30).map(day => ({ day, active: 0, fresh: 0, retained: 0 }));
   for (const row of trend.results) Object.assign(rows[row.i], row);
-  return { today, totals: totals.results[0], rows, games: games.results };
+  return { today, firstDay, totals: totals.results[0], rows: rows.filter(r => r.day >= firstDay), games: games.results };
 }
 
 export async function dashboard(request, env, schedule) {

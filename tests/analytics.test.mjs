@@ -49,7 +49,7 @@ test("missing settings, bad passwords and throttled requests do not read D1", as
 });
 
 test("signed sessions support expiry, password rotation and sign-out", async t => {
-  t.mock.timers.enable({apis:["Date"],now:Date.parse("2026-03-10T12:00:00Z")});
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2027-03-16T12:00:00Z")});
   const signed = await dashboard(post({password}),env);
   assert.equal(signed.status,303);
   assert.equal(signed.headers.get("Location"),"/analytics");
@@ -73,12 +73,12 @@ test("signed sessions support expiry, password rotation and sign-out", async t =
 
 test("counts browsers once, handles Eastern DST, unfinished games and first-guess wins", async () => {
   const {db,sql} = fixture();
-  const now = Date.parse("2026-03-10T12:00:00Z");
+  const now = Date.parse("2027-03-16T12:00:00Z");
   assert.equal((await report(db,now)).totals.total,0);
-  sql.exec(`INSERT INTO starts VALUES (1,'alpha','2026-03-08 05:00:00'),(2,'alpha','2026-03-09 04:00:00'),
-    (3,'bravo','2026-03-10 03:59:59'),(4,'delta','2025-01-01 01:00:00');
-    INSERT INTO results VALUES (1,'alpha',2,1,'2026-03-08 05:01:00'), (3,'charlie',1,1,'2026-03-10 04:00:00'),
-    (3,'alpha',7,0,'2026-03-10 05:00:00');`);
+  sql.exec(`INSERT INTO starts VALUES (1,'alpha','2027-03-14 05:00:00'),(2,'alpha','2027-03-15 04:00:00'),
+    (3,'bravo','2027-03-16 03:59:59'),(4,'delta','2027-01-01 01:00:00');
+    INSERT INTO results VALUES (1,'alpha',2,1,'2027-03-14 05:01:00'), (3,'charlie',1,1,'2027-03-16 04:00:00'),
+    (3,'alpha',7,0,'2027-03-16 05:00:00');`);
   const data = await report(db,now);
   assert.deepEqual({...data.totals},{total:4,monthly:3,weekly:3});
   assert.deepEqual(data.rows.slice(-3).map(r=>[r.active,r.fresh,r.retained]),[[1,1,1],[2,1,0],[2,1,0]]);
@@ -86,5 +86,20 @@ test("counts browsers once, handles Eastern DST, unfinished games and first-gues
   const html = render(data,[{id:3,date:data.today,player:{name:"<name>"}}]);
   assert.match(html,/66.7%/);
   assert.doesNotMatch(html,/alpha|bravo|charlie|<name>/);
+  sql.close();
+});
+
+test("reporting starts at Eastern midnight Dec 21 without renumbering puzzles", async () => {
+  const {db,sql} = fixture();
+  sql.exec(`INSERT INTO starts VALUES (1,'early','2026-12-21 04:59:59'),(2,'same','2026-12-20 14:00:00'),
+    (3,'same','2026-12-21 05:00:00'),(4,'same','2026-12-22 05:00:00');
+    INSERT INTO results VALUES (2,'same',1,1,'2026-12-21 04:59:59'),(3,'new',1,1,'2026-12-21 05:00:00');`);
+  const data = await report(db,Date.parse("2026-12-22T12:00:00Z"));
+  assert.deepEqual({...data.totals},{total:2,monthly:2,weekly:2});
+  assert.deepEqual(data.rows.map(r=>[r.day,r.active,r.fresh,r.retained]),[["2026-12-21",2,2,1],["2026-12-22",1,0,0]]);
+  assert.deepEqual(data.games.map(g=>g.puzzle).sort(),[3,4]);
+  const html = render(data,[19,20,21,22].map(id=>({id:id-18,date:"2026-12-"+id,player:{name:"test"}})));
+  assert.match(html,/href="\/#3"/);
+  assert.doesNotMatch(html,/Dec 19|Dec 20|href="\/#1"/);
   sql.close();
 });
