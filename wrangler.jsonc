@@ -6,12 +6,15 @@
   "compatibility_date": "2026-12-17",
   "build": { "command": "node build.mjs" },
   "main": "site.mjs",
-  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/clips/*", "/api/*", "/puzzles.js"] },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/clips/*", "/api/*", "/puzzles.js", "/analytics"] },
   "r2_buckets": [{ "binding": "CLIPS", "bucket_name": "vctdle-clips" }],
   // Players' results for the difficulty on the player card. The table is in results.sql.
   "d1_databases": [{ "binding": "RESULTS", "database_name": "vctdle-results", "database_id": "ade8f0fc-f9da-4781-87ec-c95ece1c0333" }],
   // How many results one connection can send: 10 every 60 seconds.
-  "ratelimits": [{ "name": "RESULT_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
+  "ratelimits": [
+    { "name": "RESULT_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "LOGIN_LIMIT", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
+  ],
   // The old address, vctdle.phlee2007.workers.dev, is off. The site is on vctdle.org, set up in the dashboard.
   "workers_dev": false,
   "preview_urls": false

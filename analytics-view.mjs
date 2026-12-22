@@ -1,0 +1,86 @@
+const number = n => n.toLocaleString("en-US");
+const rate = (n,d) => d ? (100 * n / d).toFixed(1) + "%" : "—";
+const date = day => new Date(day).toLocaleDateString("en-US", {month:"short",day:"numeric",timeZone:"UTC"});
+const escape = s => String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+
+export function login(message = "") {
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · VCTdle Analytics</title>
+<style>
+@font-face{font-family:Anton;src:url(/fonts/Anton-latin.woff2)}
+@font-face{font-family:DIN;src:url(/fonts/DINish-Medium.woff2)}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#0b1218;color:#f4f7fa;font:17px DIN,Arial,sans-serif}
+main{width:min(88%,420px)}a{color:white;text-decoration:none;font:30px Anton}
+form{background:#16212b;padding:clamp(20px,5vw,32px);margin:16px 0;border-top:3px solid #52e2ca}
+h1{font:34px Anton;text-transform:uppercase;margin:0 0 24px}label{color:#c0ccd6}
+input,button{display:block;width:100%;box-sizing:border-box;font:inherit;padding:14px;border:1px solid #647580}
+input{margin:8px 0 18px;background:#0b1218;color:white}button{background:#52e2ca;color:#0b1218;border:0;font-weight:bold;cursor:pointer}
+button:hover{background:#91f5e3}p{color:#ff9eaa}small{color:#abbac6}
+</style><main><a href="/">VCTdle</a>
+<form method="post" action="/analytics"><h1>Private analytics</h1>
+<label>Dashboard password<input type="password" name="password" autocomplete="current-password" required></label>
+${message ? '<p role="alert">'+escape(message)+'</p>' : ""}
+<button>Sign in</button></form><small>Sessions expire after 4 hours.</small></main></html>`;
+}
+
+export function render({ today, totals, rows, games }, puzzles) {
+  const current = rows.at(-1);
+  const peak = Math.max(1, ...rows.map(r => r.active));
+  const complete = rows.slice(0,-2);
+  const sum = key => complete.reduce((n,r) => n + r[key],0);
+  const cards = [
+    ["Active today", number(current.active)], ["Last 7 days", number(totals.weekly)],
+    ["Last 30 days", number(totals.monthly)], ["All time", number(totals.total)]
+  ];
+  const chart = rows.map((r,i) => {
+    const label = date(r.day) + " · " + number(r.active) + " active · " + number(r.fresh) + " new";
+    return `<div class="day" title="${label}" aria-label="${label}" role="img">
+      <i style="height:${100*r.fresh/peak}%"></i><i style="height:${100*(r.active-r.fresh)/peak}%"></i>
+      ${i%7 === 0 ? "<small>"+date(r.day)+"</small>" : ""}</div>`;
+  }).join("");
+  const entries = puzzles.map((p,i) => {
+    const g = games.find(row => row.puzzle === p.id) || { started:0, finished:0, won:0 };
+    return `<tr><th scope="row"><a href="/#${i+1}">#${i+1}</a> ${escape(p.player.name)} <small>${date(p.date)}</small></th>
+      <td>${number(g.started)}</td><td>${number(g.finished)}</td><td>${rate(g.finished,g.started)}</td>
+      <td>${rate(g.won,g.finished)}</td><td>${g.average?.toFixed(2) ?? "—"}</td></tr>`;
+  }).reverse().join("");
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Player analytics · VCTdle</title>
+<style>
+@font-face{font-family:Anton;src:url(/fonts/Anton-latin.woff2)}
+@font-face{font-family:DIN;src:url(/fonts/DINish-Medium.woff2)}
+*{box-sizing:border-box}body{margin:0;background:#0b1218;color:#f4f7fa;font:16px/1.45 DIN,Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,92%);margin:0 auto 64px}header,.line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:20px 0;border-bottom:1px solid #36434c}header a{font:26px Anton;color:white}a,b,header span{color:#52e2ca;text-decoration:none}
+header span{letter-spacing:2px;font-size:12px}h1,h2,strong{font:normal 24px Anton;text-transform:uppercase;margin:0}
+h1{font-size:clamp(32px,5vw,54px);margin:32px 0 18px}strong{display:block;font-size:clamp(28px,4vw,44px);color:white}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}article,section{background:#16212b;padding:clamp(14px,2.4vw,28px)}
+article{border-top:3px solid #35434e}article:first-child{border-color:#52e2ca}section{margin-top:18px}
+small,p,article,th,summary{color:#abbac6}p{margin:12px 0 0}small{font-size:13px}summary{cursor:pointer;padding-top:18px}
+.chart{display:flex;gap:1%;height:180px;margin:20px 0 40px;border-bottom:1px solid #52606a;background:linear-gradient(#31404b 1px,transparent 1px) 0 0/100% 50%}
+.day{flex:1;display:flex;flex-direction:column-reverse;position:relative}.day:hover{background:#ffffff10}.day i:first-child{background:#52e2ca}
+.day i+i{background:#9981f4}.day small{position:absolute;top:104%;white-space:nowrap}.day:last-child small,.day:nth-last-child(2) small{right:0}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;margin-top:12px}
+td,th{padding:12px 9px;border-bottom:1px solid #30404b;font-weight:400}th:first-child{text-align:left}tbody th{color:white}
+th small,th a{margin:0 6px}thead{font-size:14px}details{margin-top:6px}
+@media(max-width:660px){.grid{grid-template-columns:1fr 1fr}.chart{height:132px}.day small{font-size:11px}body{font-size:15px}}
+header button{background:#293947;color:white;font:inherit;padding:8px 14px;border:0;cursor:pointer}
+header button:hover{background:#425260}
+</style>
+<main><header><a href="/">VCTdle</a><span>PRIVATE ANALYTICS</span>
+<form method="post" action="/analytics"><button name="action" value="logout">Sign out</button></form></header>
+<div class="line"><h1>Unique players</h1><small>${today} · Eastern time · <a href="/analytics">Refresh</a></small></div>
+<div class="grid">${cards.map(([label,value])=>`<article>${label}<strong>${value}</strong></article>`).join("")}</div>
+<section><div class="line"><h2>Daily activity</h2><span>Today &nbsp; <b>● ${number(current.fresh)} new</b> &nbsp; <b style="color:#bbaaff">● ${number(current.active-current.fresh)} returning</b></span></div>
+<p>Last 30 days · Peak ${number(peak === 1 && !rows.some(r=>r.active) ? 0 : peak)} players</p>
+<div class="chart">${chart}</div>
+<div>Next-day retention &nbsp; <b>${rate(sum("retained"),sum("fresh"))}</b></div>
+<p>${number(sum("retained"))} of ${number(sum("fresh"))} new players returned the next day. Excludes today and yesterday so everyone had a full day to return.</p>
+<details><summary>Daily breakdown</summary><div class="scroll"><table><thead><tr><th>Date</th><th>Active</th><th>New</th><th>Returning</th><th>Back next day</th></tr></thead><tbody>
+${rows.map((r,i)=>`<tr><th>${date(r.day)}</th><td>${number(r.active)}</td><td>${number(r.fresh)}</td><td>${number(r.active-r.fresh)}</td><td>${i<complete.length?rate(r.retained,r.fresh):"—"}</td></tr>`).reverse().join("")}
+</tbody></table></div></details></section>
+<section><h2>Puzzle performance</h2><div class="scroll"><table><thead><tr><th>Puzzle</th><th>Started</th><th>Finished</th><th>Completion</th><th>Wins / finishes</th><th>Avg turns on wins</th></tr></thead>
+<tbody>${entries}</tbody></table></div><p>Lifetime totals include archive games. Turns include skips.</p></section>
+<p>Players are distinct browser IDs with a recorded start or finish. Browsers and devices count separately. Visits without a guess or skip and repeat attempts without a new record are excluded.</p>
+</main></html>`;
+}

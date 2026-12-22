@@ -6,6 +6,8 @@
 /part2.js
 __pycache__/
 /dist/
+/node_modules/
+/.dev.vars*
 # Written by build.mjs, with every upcoming answer.
 /schedule.mjs
 # API keys for update_popularity.py. Never commit these.

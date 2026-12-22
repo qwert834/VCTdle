@@ -88,6 +88,14 @@ Pushes to `main` trigger **Workers Builds: vctdle**. [Wrangler](wrangler.jsonc) 
 - **D1** binds `vctdle-results` as `RESULTS`. [results.sql](results.sql) defines the `starts`, `results` and `picks` tables and includes a query for starts versus finishes.
 - **Cloudflare Web Analytics** tracks visits separately from gameplay. Keep the privacy notice in [index.html](index.html) current when data collection changes.
 
+## Private player analytics
+
+The Worker renders `/analytics` from D1 on demand. It counts distinct browser IDs with recorded starts or finishes by Eastern calendar day. Next-day retention measures the share of newly seen IDs active the following day. No dashboard data is included in the static build.
+
+In **Workers & Pages > vctdle > Settings > Variables and Secrets**, add a **Secret** named `ANALYTICS_PASSWORD`. Use a password manager to generate at least 20 random characters. Share it privately with the other dashboard user. Never commit the value.
+
+Open `https://vctdle.org/analytics` after deployment. Anyone with the shared password can see the report. Sign out on shared devices. The Worker checks a signed, secure HTTP-only cookie before querying D1. Sessions expire after four hours. Rotating the password invalidates all sessions. The separate `LOGIN_LIMIT` binding limits attempts to five per minute per IP per Cloudflare location. Missing settings disable the dashboard. The Python preview serves only the game.
+
 ## Development
 
 | Area | Files |
@@ -103,7 +111,7 @@ To refresh the roster, add the event to `roster_events.json` in chronological or
 
 ### Verify changes
 
-Run the offline tests with Python 3 and Node.js 20 or newer.
+Run the offline tests with Python 3 and Node.js 22.13 or newer.
 
 ```sh
 python -B -m unittest discover -s tests
