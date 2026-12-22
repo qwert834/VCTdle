@@ -24,6 +24,7 @@ Anyone who knows a clip URL can watch it through the Worker, so cover identifyin
 | [#4](https://vctdle.phlee2007.workers.dev/#4) Split | 2026-12-22 | `clips/batch 2/clip-126.mp4` |
 | [#5](https://vctdle.phlee2007.workers.dev/#5) Breeze | 2026-12-23 | `clips/batch 2/clip-123.mp4` |
 | [#6](https://vctdle.phlee2007.workers.dev/#6) Abyss | 2026-12-24 | `clips/batch 2/clip-127.mp4` |
+| [#7](https://vctdle.phlee2007.workers.dev/#7) Split | 2026-12-25 | `clips/clip-009.mp4` |
 
 These are the only scheduled puzzles. The solved player card counts down to midnight Eastern Time (America/New_York), when the next scheduled day begins. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<number>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is December 19, 2026, the first day with a puzzle. Days without a puzzle are greyed out.
 

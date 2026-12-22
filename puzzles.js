@@ -32,6 +32,18 @@ window.FIRST_DAY = "2026-12-19";
 
 window.PUZZLES = [
   {
+    id: 11,
+    matchId: "670469", round: 15,
+    date: "2026-12-25",
+    title: "A clutch on Split",
+    event: "VCT 2026 Masters London",
+    player: { id: "7378", name: "Jinggg", team: "Paper Rex", region: "Pacific", country: "Singapore", role: "Duelist" },
+    agent: "Raze", map: "Split", still: "stills/11.jpg",
+    clip: { file: "clips/clip-009.mp4", reveal: "clips/batch 1/clip-009-unblurred.mp4", start: 0, end: 19.2, censored: true },
+    summary: "Jinggg won round 15 for Paper Rex against Team Vitality on Split, VCT 2026 Masters London.",
+    stats: [["ACS", "226"], ["K:D", "1.19"], ["ADR", "153.8"], ["Most kills", "30"]],
+  },
+  {
     id: 127,
     matchId: "449011", round: 18,
     date: "2026-12-24",
