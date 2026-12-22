@@ -52,6 +52,16 @@ function isOut(puzzle, { SCHEDULE }) {
   return SCHEDULE.puzzles.some(({ id, date }) => id === puzzle && date <= today);
 }
 
+// Who to count a result against: the IP address, or for IPv6 its first half, because one connection
+// has all the addresses that share it. It's only used to count and never saved.
+function connection(request) {
+  const ip = request.headers.get("CF-Connecting-IP") ?? "";
+  if (!ip.includes(":")) return ip;
+  const [start, end] = ip.split("::").map(part => part.split(":").filter(Boolean));
+  const groups = end ? [...start, ...Array(Math.max(0, 8 - start.length - end.length)).fill("0"), ...end] : start;
+  return groups.slice(0, 4).map(group => parseInt(group, 16).toString(16)).join(":");
+}
+
 async function results(request, env, path) {
   if (!env.RESULTS) return json({ error: "No results here" }, 404);
   if (path === "/api/result") {
@@ -65,6 +75,11 @@ async function results(request, env, path) {
       return json({ error: "Bad result" }, 400);
     }
     if (!isOut(puzzle, env)) return json({ error: "No such puzzle" }, 404);
+    // At most 10 a minute from one connection (wrangler.jsonc), so a script can't flood the totals.
+    // The game sends a refused result again after a minute, or when the puzzle is next opened.
+    if (env.RESULT_LIMIT && !(await env.RESULT_LIMIT.limit({ key: connection(request) })).success) {
+      return json({ error: "Too many results" }, 429);
+    }
     // The first result from a browser stands: replaying a puzzle can't change it.
     const saved = await env.RESULTS.prepare("INSERT OR IGNORE INTO results (puzzle, player, guesses, solved) VALUES (?, ?, ?, ?)")
       .bind(puzzle, player, guesses, solved ? 1 : 0).run();

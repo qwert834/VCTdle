@@ -10,6 +10,8 @@
   "r2_buckets": [{ "binding": "CLIPS", "bucket_name": "vctdle-clips" }],
   // Players' results for the difficulty on the player card. The table is in results.sql.
   "d1_databases": [{ "binding": "RESULTS", "database_name": "vctdle-results", "database_id": "ade8f0fc-f9da-4781-87ec-c95ece1c0333" }],
+  // How many results one connection can send: 10 every 60 seconds.
+  "ratelimits": [{ "name": "RESULT_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
   "workers_dev": true,
   "preview_urls": false
 }

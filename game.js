@@ -368,7 +368,10 @@
         puzzle: puzzle.id, player: playerId(), guesses: game.guesses.length, solved: solved(),
         picks: [...new Set(game.guesses.filter(Boolean).map(guess => guess.key))],
       }),
-    }).then(response => { if (response.ok) save(sent, true); }).catch(() => { /* offline: the card shows the prediction */ });
+    }).then(response => {
+      if (response.ok) save(sent, true);
+      else if (response.status === 429) setTimeout(sendResult, 65000); // too many from this connection in a minute
+    }).catch(() => { /* offline: the card shows the prediction */ });
   }
 
   let predicted = null, liveTimer = 0;
@@ -1047,6 +1050,7 @@
   render();
   revealClip(false);
   showHome();
+  sendResult(); // in case this game's result didn't get through last time
   // The counts under the guesses, once. While the player card is open they update with it.
   fetch(`/api/difficulty/${puzzle.id}`).then(r => r.ok ? r.json() : null).then(showPickCounts).catch(() => {});
 })();

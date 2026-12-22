@@ -111,6 +111,31 @@ test("the build keeps the schedule out of the published files", async () => {
   assert.doesNotMatch(assets, /puzzles|schedule/);
 });
 
+test("one connection can only send so many results", async () => {
+  const counts = {}, saved = [];
+  const site = {
+    SCHEDULE: { firstDay: "2020-01-02", puzzles: [{ id: 12, date: "2020-01-02" }] },
+    RESULT_LIMIT: { limit: async ({ key }) => ({ success: (counts[key] = (counts[key] ?? 0) + 1) <= 10 }) },
+    RESULTS: { prepare: () => ({ bind: (...values) => ({ run: async () => (saved.push(values), { meta: { changes: 1 } }) }) }) },
+  };
+  const send = async (ip, guesses = 3) => (await worker.fetch(new Request("https://example.test/api/result", {
+    method: "POST", headers: { "CF-Connecting-IP": ip },
+    body: JSON.stringify({ puzzle: 12, player: "0123456789abcdef" + saved.length, guesses, solved: true }),
+  }), site)).status;
+  for (let i = 0; i < 10; i++) assert.equal(await send("192.0.2.1"), 200);
+  assert.equal(await send("192.0.2.1"), 429);
+  assert.equal(saved.length, 10); // nothing is written once it's over the limit
+  assert.equal(await send("192.0.2.2"), 200); // others can still send
+  assert.equal(await send("192.0.2.3", 0), 400);
+  assert.equal(counts["192.0.2.3"], undefined); // a bad result doesn't count
+
+  // Addresses in the same half of IPv6 are one connection, however they are written.
+  for (const ip of ["2001:db8:0:5::1", "2001:db8::5:1:2:3:4", "2001:0db8:0000:0005:aaaa:bbbb:cccc:dddd"]) await send(ip);
+  assert.equal(counts["2001:db8:0:5"], 3);
+  await send("2001:db8::1");
+  assert.equal(counts["2001:db8:0:0"], 1);
+});
+
 test("finished games are saved once and added up per puzzle", async () => {
   const rows = new Map(), picks = new Set();
   const RESULTS = {
