@@ -823,7 +823,7 @@
     const text = shareText();
     try {
       await navigator.clipboard.writeText(text);
-      say("Result copied. Paste it anywhere.", where);
+      say("Copied!", where);
     } catch {
       say(text, where); // copying is blocked, so show it to copy by hand
     }

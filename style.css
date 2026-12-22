@@ -182,7 +182,7 @@ h1, h2 { text-transform: uppercase; }
 .top nav { display: flex; flex: 0 1 auto; gap: 2px; }
 .top .pill { min-height: 100%; }
 .brand { display: flex; align-items: center; }
-.site-name { display: flex; align-items: center; gap: 12px; padding-right: 12px; color: inherit; font-size: 1.5rem; text-decoration: none; white-space: nowrap; }
+.site-name { display: flex; align-items: center; gap: 6px; padding-right: 12px; color: inherit; font-size: 1.5rem; text-decoration: none; white-space: nowrap; }
 /* The spike by the name, for the holidays. It pulses white every two seconds, and pointing
    at it or tapping it shows the time left on the player card's clock. game.js runs it. */
 .spike { position: relative; display: grid; place-items: center; height: 100%; padding: 0 10px 0 2px; border: 0; background: none; cursor: pointer; }
@@ -223,13 +223,11 @@ h1, h2 { text-transform: uppercase; }
   align-self: stretch;
   width: 47px;
   min-height: 44px;
-  border-right: 3px solid var(--accent);
   background: var(--logo) center / 32px no-repeat;
 }
 @media (max-width: 500px) {
   .top .pill { padding-inline: 9px; }
-  .site-name { gap: 10px; font-size: 1.375rem; }
-  .site-name::before { width: 3px; border: 0; background: var(--accent); }
+  .site-name { gap: 5px; font-size: 1.375rem; }
 }
 /* The switch between light and night mode: a track with the sun on the left and the moon on the right,
    and a square knob that slides over the mode that is on, orange for light and purple for night. */
@@ -266,15 +264,15 @@ h1, h2 { text-transform: uppercase; }
 /* The smallest phones: tighter menu buttons */
 @media (max-width: 374px) {
   .top .pill { padding-inline: 6px; }
-  .site-name { gap: 8px; padding-right: 6px; }
+  .site-name { gap: 4px; padding-right: 6px; }
 }
 /* Phones: the logo, name and night switch on one row, then the four menu buttons as equal boxes under them. */
 @media (max-width: 639px) {
   .top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding-bottom: 2px; }
   .top nav { display: contents; }
   .brand { grid-column: 1 / 4; }
-  .site-name { min-height: 48px; gap: 10px; font-size: 1.5rem; }
-  .site-name::before { width: 44px; border-right: 3px solid var(--accent); background: var(--logo) center / 30px no-repeat; }
+  .site-name { min-height: 48px; gap: 5px; font-size: 1.5rem; }
+  .site-name::before { width: 44px; background: var(--logo) center / 30px no-repeat; }
   .top #theme { grid-column: 4; justify-self: end; align-self: center; padding-inline: 10px; }
   main.game { padding-top: 40px; } /* a gap the height of a menu button between the menu and the video */
   .top nav > :not(#theme) { display: grid; place-items: center; min-height: 40px; padding-inline: 2px; font-size: clamp(0.72rem, 3.4vw, 0.95rem); text-align: center; }
@@ -295,7 +293,7 @@ main {
   .top .pill { padding-inline: min(22px, 2.4vw); font-size: 1.0625rem; }
   .top #theme { padding-inline: 14px; }
   .switch { --h: 32px; }
-  .site-name { gap: 16px; font-size: 2.375rem; }
+  .site-name { gap: 8px; font-size: 2.375rem; }
   .site-name::before { width: 66px; background-size: 46px; }
 }
 
