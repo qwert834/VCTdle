@@ -136,6 +136,31 @@ test("one connection can only send so many results", async () => {
   assert.equal(counts["2001:db8:0:0"], 1);
 });
 
+test("a started game is saved once it's valid", async () => {
+  const saved = [], keys = [];
+  const site = {
+    SCHEDULE: { firstDay: "2020-01-02", puzzles: [{ id: 12, date: "2020-01-02" }, { id: 13, date: "2999-01-01" }] },
+    RESULT_LIMIT: { limit: async ({ key }) => ({ success: keys.push(key) <= 2 }) },
+    RESULTS: { prepare: sql => ({ bind: (...values) => ({ run: async () => saved.push([sql, ...values]) }) }) },
+  };
+  const send = async (body, method = "POST") => (await worker.fetch(new Request("https://example.test/api/start", {
+    method, headers: { "CF-Connecting-IP": "192.0.2.1" }, ...(method === "POST" && { body: JSON.stringify(body) }),
+  }), site)).status;
+  const player = "0123456789abcdef01234567";
+  assert.equal(await send({ puzzle: 12, player }), 200);
+  assert.equal(await send({ puzzle: 12, player: "x" }), 400);
+  assert.equal(await send({ puzzle: "12", player }), 400);
+  assert.equal(await send(null), 400);
+  assert.equal(await send({ puzzle: 13, player }), 404); // not out yet
+  assert.equal(await send(undefined, "GET"), 405);
+  assert.equal(await send({ puzzle: 12, player }), 200);
+  assert.equal(await send({ puzzle: 12, player }), 429);
+  assert.equal(saved.length, 2);
+  assert.match(saved[0][0], /INSERT OR IGNORE INTO starts/);
+  assert.deepEqual(saved[0].slice(1), [12, player]);
+  assert.equal(keys[0], "start 192.0.2.1"); // doesn't use up the limit for results
+});
+
 test("finished games are saved once and added up per puzzle", async () => {
   const rows = new Map(), picks = new Set();
   const RESULTS = {

@@ -62,14 +62,34 @@ function connection(request) {
   return groups.slice(0, 4).map(group => parseInt(group, 16).toString(16)).join(":");
 }
 
+// A random id the browser made up
+const PLAYER = /^[a-z0-9]{16,40}$/;
+
+// Someone made their first guess or skip. Each browser counts once per puzzle.
+async function started(request, env) {
+  if (request.method !== "POST") return json({ error: "Use POST" }, 405);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "Not JSON" }, 400); }
+  const { puzzle, player } = body ?? {};
+  if (!Number.isInteger(puzzle) || typeof player !== "string" || !PLAYER.test(player)) return json({ error: "Bad start" }, 400);
+  if (!isOut(puzzle, env)) return json({ error: "No such puzzle" }, 404);
+  // The same limit as for results, counted separately
+  if (env.RESULT_LIMIT && !(await env.RESULT_LIMIT.limit({ key: "start " + connection(request) })).success) {
+    return json({ error: "Too many starts" }, 429);
+  }
+  await env.RESULTS.prepare("INSERT OR IGNORE INTO starts (puzzle, player) VALUES (?, ?)").bind(puzzle, player).run();
+  return json({ saved: true });
+}
+
 async function results(request, env, path) {
   if (!env.RESULTS) return json({ error: "No results here" }, 404);
+  if (path === "/api/start") return started(request, env);
   if (path === "/api/result") {
     if (request.method !== "POST") return json({ error: "Use POST" }, 405);
     let body;
     try { body = await request.json(); } catch { return json({ error: "Not JSON" }, 400); }
     const { puzzle, player, guesses, solved, picks = [] } = body ?? {};
-    if (!Number.isInteger(puzzle) || typeof player !== "string" || !/^[a-z0-9]{16,40}$/.test(player)
+    if (!Number.isInteger(puzzle) || typeof player !== "string" || !PLAYER.test(player)
       || !Number.isInteger(guesses) || guesses < 1 || guesses > 100 || typeof solved !== "boolean"
       || !Array.isArray(picks) || picks.length > guesses || !picks.every(pick => typeof pick === "string" && PICK.test(pick))) {
       return json({ error: "Bad result" }, 400);

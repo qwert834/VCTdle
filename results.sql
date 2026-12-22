@@ -19,3 +19,14 @@ CREATE TABLE IF NOT EXISTS picks (
   pro TEXT NOT NULL,
   PRIMARY KEY (puzzle, player, pro)
 );
+
+-- One row per started game: sent on the first guess or skip. How many people started and finished each puzzle
+-- (a finished game counts as started, for results from before this table):
+--   SELECT puzzle, COUNT(DISTINCT player) AS started, COUNT(DISTINCT CASE WHEN done THEN player END) AS finished
+--   FROM (SELECT puzzle, player, 0 AS done FROM starts UNION ALL SELECT puzzle, player, 1 FROM results) GROUP BY puzzle;
+CREATE TABLE IF NOT EXISTS starts (
+  puzzle INTEGER NOT NULL,
+  player TEXT NOT NULL,
+  started TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (puzzle, player)
+);

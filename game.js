@@ -158,6 +158,7 @@
     const before = unlocked().length;
     game = rules.takeTurn(game, guess, solution, isDaily && rules.dayKey() === today);
     saveGame();
+    sendStart();
     sendResult();
     if (solved()) {
       // Keep the surprise: only the winning row flips in. The rest of the page (the answer on
@@ -358,6 +359,15 @@
     }
     return id;
   };
+  // The first guess or skip counts as a play, once, so we can see how many people don't finish.
+  function sendStart() {
+    const sent = `guess-the-pro:started:${puzzle.id}`;
+    if (!game.guesses.length || over() || load(sent, false)) return; // a finished game's result counts as a play too
+    fetch("/api/start", {
+      method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+      body: JSON.stringify({ puzzle: puzzle.id, player: playerId() }),
+    }).then(response => { if (response.ok) save(sent, true); }).catch(() => { /* offline: the next guess tries again */ });
+  }
   let sending = Promise.resolve();
   function sendResult() {
     const sent = `guess-the-pro:sent:${puzzle.id}`;
@@ -1050,7 +1060,8 @@
   render();
   revealClip(false);
   showHome();
-  sendResult(); // in case this game's result didn't get through last time
+  sendStart(); // in case these didn't get through last time
+  sendResult();
   // The counts under the guesses, once. While the player card is open they update with it.
   fetch(`/api/difficulty/${puzzle.id}`).then(r => r.ok ? r.json() : null).then(showPickCounts).catch(() => {});
 })();
