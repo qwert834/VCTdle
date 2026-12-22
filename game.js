@@ -989,7 +989,7 @@
     beep();
     // Phones have nothing to point with: a tap shows the countdown, and a tap anywhere else hides it.
     const picture = spike.querySelector("img");
-    const FAST = 7; // clicks a second
+    const FAST = 5; // clicks a second
     let spins = 0;
     let clicks = [];
     spike.addEventListener("click", event => {
