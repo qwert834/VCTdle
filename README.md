@@ -1,6 +1,6 @@
 # VCTdle
 
-VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from the agent, map and event, then from the first frame of the clip, then from the muted clip itself, and compare each guess against the mystery player. It runs in the browser with plain HTML, CSS and JavaScript. There are no accounts. Questions, bug reports and business inquiries go to [VCTdle2007@gmail.com](mailto:VCTdle2007@gmail.com). Play on [VCTdle](https://vctdle.phlee2007.workers.dev/).
+VCTdle is a daily VALORANT Champions Tour guessing game. Identify the pro from the agent, map and event, then from the first frame of the clip, then from the muted clip itself, and compare each guess against the mystery player. It runs in the browser with plain HTML, CSS and JavaScript. There are no accounts. Questions, bug reports and business inquiries go to [VCTdle2007@gmail.com](mailto:VCTdle2007@gmail.com). Play on [VCTdle](https://vctdle.org/).
 
 ## Run locally
 
@@ -8,7 +8,7 @@ Run `python play.py` (or `py play.py` on Windows) to open [the local preview](ht
 
 ## Cloudflare deployment
 
-Pushes to `main` trigger the **Workers Builds: vctdle** check. [Wrangler](wrangler.jsonc) runs `node build.mjs` and deploys the static game files in `dist/` alongside [site.mjs](site.mjs), which runs [worker.js](worker.js) with the puzzle schedule. `puzzles.js` is not one of the published files, because it has the answers of puzzles that aren't out yet. The Worker answers `/puzzles.js` with only the puzzles up to today (Eastern Time). The production address is [vctdle.phlee2007.workers.dev](https://vctdle.phlee2007.workers.dev/).
+Pushes to `main` trigger the **Workers Builds: vctdle** check. [Wrangler](wrangler.jsonc) runs `node build.mjs` and deploys the static game files in `dist/` alongside [site.mjs](site.mjs), which runs [worker.js](worker.js) with the puzzle schedule. `puzzles.js` is not one of the published files, because it has the answers of puzzles that aren't out yet. The Worker answers `/puzzles.js` with only the puzzles up to today (Eastern Time). The production address is [vctdle.org](https://vctdle.org/). The old address, `vctdle.phlee2007.workers.dev`, and `www.vctdle.org` run the same Worker, and [move.js](move.js) sends their visitors to vctdle.org with their saved games. Keep `workers_dev` on in `wrangler.jsonc`, or old links stop working.
 
 Videos live in the private **Cloudflare R2** bucket `vctdle-clips`, bound to the Worker as `CLIPS`. A request for `/clips/clip-001.mp4` reads the object `clip-001.mp4` at the bucket root. Clips in a `batch N/` folder keep that folder in their address, such as `/clips/batch 2/clip-101.mp4`. The Worker handles byte ranges for seeking. Uploading videos and deploying code are separate operations.
 
@@ -20,13 +20,13 @@ Anyone who knows a clip URL can watch it through the Worker, so cover identifyin
 
 | Puzzle | Release date (ET) | Source |
 | --- | --- | --- |
-| [#1](https://vctdle.phlee2007.workers.dev/#1) Haven | 2026-12-19 | `clips/clip-001.mp4` |
-| [#2](https://vctdle.phlee2007.workers.dev/#2) Summit | 2026-12-20 | `clips/clip-010.mp4` |
-| [#3](https://vctdle.phlee2007.workers.dev/#3) Haven | 2026-12-21 | `clips/batch 2/clip-114.mp4` |
-| [#4](https://vctdle.phlee2007.workers.dev/#4) Split | 2026-12-22 | `clips/batch 2/clip-126.mp4` |
-| [#5](https://vctdle.phlee2007.workers.dev/#5) Breeze | 2026-12-23 | `clips/batch 2/clip-123.mp4` |
-| [#6](https://vctdle.phlee2007.workers.dev/#6) Abyss | 2026-12-24 | `clips/batch 2/clip-127.mp4` |
-| [#7](https://vctdle.phlee2007.workers.dev/#7) Split | 2026-12-25 | `clips/clip-009.mp4` |
+| [#1](https://vctdle.org/#1) Haven | 2026-12-19 | `clips/clip-001.mp4` |
+| [#2](https://vctdle.org/#2) Summit | 2026-12-20 | `clips/clip-010.mp4` |
+| [#3](https://vctdle.org/#3) Haven | 2026-12-21 | `clips/batch 2/clip-114.mp4` |
+| [#4](https://vctdle.org/#4) Split | 2026-12-22 | `clips/batch 2/clip-126.mp4` |
+| [#5](https://vctdle.org/#5) Breeze | 2026-12-23 | `clips/batch 2/clip-123.mp4` |
+| [#6](https://vctdle.org/#6) Abyss | 2026-12-24 | `clips/batch 2/clip-127.mp4` |
+| [#7](https://vctdle.org/#7) Split | 2026-12-25 | `clips/clip-009.mp4` |
 
 These are the only scheduled puzzles. The solved player card counts down to midnight Eastern Time (America/New_York), when the next scheduled day begins. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<number>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is December 19, 2026, the first day with a puzzle. Days without a puzzle are greyed out.
 
@@ -52,6 +52,7 @@ These are the only scheduled puzzles. The solved player card counts down to midn
 | --- | --- |
 | [index.html](index.html), [style.css](style.css) | Page layout, start screen, dialogs (including Privacy, FAQ and Contact us), responsive styling and feedback legend. The colors of night and light mode are at the top of `style.css`. When you change a CSS or JS file, bump its `?v=` number in `index.html` so browsers fetch the new copy. |
 | [icons/home/](icons/home) | The three headshots on the start screen's sample board |
+| [move.js](move.js) | Sends visitors of the old address and www to vctdle.org, with their saved games |
 | [theme.js](theme.js), [icons/](icons) | The light and night switch in the top bar, which remembers the choice |
 | [icons/spike.png](icons/spike.png) | The holiday spike by the question. The countdown and pulse are in `game.js` |
 | [icons/holidays.png](icons/holidays.png), [icons/holiday-digits.png](icons/holiday-digits.png) | The handwritten holiday note, and its numbers: 0 to 9 across, one set per countdown wheel down |
@@ -75,7 +76,7 @@ These are the only scheduled puzzles. The solved player card counts down to midn
 | [worker.js](worker.js), [wrangler.jsonc](wrangler.jsonc), [build.mjs](build.mjs) | The Cloudflare website: clips from R2 with seeking, the deployment settings, and the copy of the site files |
 | [player-demo.html](player-demo.html) | Standalone YouTube embed experiment, separate from the game |
 
-The browser loads classic scripts in the order at the bottom of `index.html`, except `theme.js`, which comes first so that the page never shows in the wrong mode. The data scripts populate `window.PLAYERS`, `window.PUZZLES`, `window.INTEL`, `window.POPULARITY` and `window.FACTS`. The game calls `VCTRules`, `VCTDifficulty` and `window.createPlayer` after those scripts load.
+The browser loads classic scripts in the order at the bottom of `index.html`, except `move.js` and `theme.js`. `move.js` comes first because it may bring saved games from the old address, and `theme.js` is next so that the page never shows in the wrong mode. The data scripts populate `window.PLAYERS`, `window.PUZZLES`, `window.INTEL`, `window.POPULARITY` and `window.FACTS`. The game calls `VCTRules`, `VCTDifficulty` and `window.createPlayer` after those scripts load.
 
 ## Prepare the next daily puzzle
 

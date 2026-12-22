@@ -8,7 +8,7 @@ const output = join(root, "dist");
 // Only publish the game. The Worker serves /clips/ directly from R2, and /puzzles.js without the
 // puzzles that aren't out yet: never add puzzles.js here, because it has their answers.
 const assets = [
-  "index.html", "style.css", "player.css", "holiday.css", "theme.js", "game.js", "wheel.js", "player.js",
+  "index.html", "style.css", "player.css", "holiday.css", "move.js", "theme.js", "game.js", "wheel.js", "player.js",
   "players.js", "intel.js", "popularity.js", "facts.js", "rules.js",
   "difficulty.js", "arena.jpg", "crowd.jpg", "bind.jpg", "fonts", "icons", "stills", "reveals",
 ];

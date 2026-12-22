@@ -21,12 +21,12 @@ class GameHandler(SimpleHTTPRequestHandler):
         url = unquote(urlsplit(self.path).path)
         if re.fullmatch(r"/api/difficulty/[0-9]+", url):
             self.send_response(307)
-            self.send_header("Location", "https://vctdle.phlee2007.workers.dev" + url)
+            self.send_header("Location", "https://vctdle.org" + url)
             self.end_headers()
             return None
         if re.fullmatch(r"/clips/(batch [0-9]+/)?clip-[0-9]+(-unblurred)?\.mp4", url):
             self.send_response(307)
-            self.send_header("Location", "https://vctdle.phlee2007.workers.dev" + quote(url))
+            self.send_header("Location", "https://vctdle.org" + quote(url))
             self.end_headers()
             return None
         path = (ROOT / url.lstrip("/")).resolve()
