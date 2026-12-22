@@ -312,11 +312,13 @@ h1, h2 { text-transform: uppercase; }
   .top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding-bottom: 2px; }
   .top nav { display: contents; }
   .brand { grid-column: 1 / 4; }
-  .site-name { min-height: 48px; gap: 5px; font-size: 1.5rem; }
+  .site-name { min-height: 54px; gap: 5px; font-size: 1.5rem; }
   .site-name::before { width: 44px; background: var(--logo) center / 30px no-repeat; }
-  .top #theme { grid-column: 4; justify-self: end; align-self: center; padding-inline: 10px; }
-  main.game { padding-top: 40px; } /* a gap the height of a menu button between the menu and the video */
-  .top nav > :not(#theme) { display: grid; place-items: center; min-height: 40px; padding-inline: 2px; font-size: clamp(0.72rem, 3.4vw, 0.95rem); text-align: center; }
+  .top #theme { grid-column: 4; justify-self: end; align-self: center; padding-inline: 2px; }
+  /* The menu buttons are stronger boxes than other buttons, so they stand out from the bar */
+  .top { --row: rgb(255 255 255 / 0.2); --row-hover: rgb(255 255 255 / 0.3); }
+  [data-theme="light"] .top { --row: rgb(15 25 35 / 0.13); --row-hover: rgb(15 25 35 / 0.2); }
+  .top nav > :not(#theme) { display: grid; place-items: center; min-height: 36px; padding-inline: 2px; font-size: clamp(0.72rem, 3.4vw, 0.95rem); text-align: center; }
 }
 
 main {
@@ -522,12 +524,9 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 #player:focus { border-color: var(--text); outline: 1px solid var(--text); outline-offset: 0; }
 @media (max-width: 639px) {
   .side .panel { padding: var(--gap) var(--gutter) 0; }
-  /* Typing box with a square enter beside it; the guess count, then a square Skip under enter. */
-  #form { grid-template: "field enter" auto "left skip" auto / minmax(0, 1fr) 50px; gap: 6px var(--gap); align-items: center; }
-  #left { padding: 0 2px; border: 0; background: none; }
-  .enter, #skip { margin: 0; }
-  .enter { height: 50px; width: 50px; padding: 0; }
-  #skip { width: 50px; height: 50px; min-height: 0; padding: 0; font-size: 0.8rem; }
+  /* The guess box is laid out as on desktop: the guess count, the typing box, then a wide enter and Skip.
+     The guess count is a thin strip, so the typing box stays near the clip. */
+  #left { padding: 6px 12px; font-size: 0.85rem; line-height: 1.2; }
   /* Dark text needs something light behind it */
   [data-theme="light"] :is(.about, .side .panel) { background: var(--panel); }
 }
