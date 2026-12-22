@@ -1,0 +1,40 @@
+/* The Christmas look of the top bar. index.html puts the class "holiday" on the page from 30 days before
+   New Year's Day until 7 days after. */
+
+/* The name in the red and white of a candy cane. The stripes are thin, so the letters stay easy to read. */
+.holiday .site-name {
+  background: repeating-linear-gradient(120deg, #f0303f 0 11px, #fff 12px 15px, #f0303f 16px) text;
+  color: transparent;
+}
+/* On the light bar, white stripes would cut the letters up, so they are pink there */
+[data-theme="light"].holiday .site-name { background-image: repeating-linear-gradient(120deg, #c8142a 0 12px, #ff9aa3 13px 16px, #c8142a 17px); }
+
+/* Snow along the bottom of the top bar, from a pile at the logo to the first button. In light mode, the sun on the
+   light and night switch melts all the snow around the switch. The snow is cut away with a mask, which waits above the
+   bar until then. --shift lines the snow up from the right, so that it ends in a slope just before the switch. */
+@property --melt { syntax: "<length>"; inherits: false; initial-value: 30px; }
+@property --edge { syntax: "<length>"; inherits: false; initial-value: 30px; }
+.holiday .brand { position: relative; flex: 1 1 auto; }
+.holiday .brand::after {
+  --tall: 17px; --shift: -121px; --melt: 30px; --edge: 30px;
+  content: "";
+  position: absolute;
+  inset: auto -102px 0 0; /* on to the first button */
+  height: var(--tall);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 40'%3E%3Cpath fill='%23f4f9fd' stroke='%23a9c3d6' stroke-width='1.5' d='M-4 14C12 6 26 9 40 15S62 25 78 27S104 33 124 41H-4z'/%3E%3Cpath fill='%23c3d8e8' d='M-4 29C18 23 38 28 58 32S92 36 116 40H-4z'/%3E%3C/svg%3E") left bottom / auto 100% no-repeat,
+    url("icons/holiday/snow-melt-edge.svg") right var(--shift) bottom var(--edge) / auto 100% no-repeat,
+    url("icons/holiday/snow-drift.svg") right var(--shift) bottom / auto 100% repeat-x;
+  /* The top pixel is cut off, since a repeated picture can leave a line there */
+  mask: linear-gradient(#000 0 0) left bottom / 100% calc(100% - 1px) no-repeat,
+    url("icons/holiday/snow-melt.svg") right var(--shift) bottom var(--melt) / auto 100% no-repeat;
+  mask-composite: subtract, add;
+  transition: --melt 0s 1000000s, --edge 0s 1000000s; /* back at night, it stays melted until the page is reloaded */
+  pointer-events: none;
+}
+/* The slope gets its outline once the snow has melted that far */
+[data-theme="light"].holiday .brand::after { --melt: 0px; --edge: 0px; transition: --melt 0.9s ease-in-out, --edge 0s 0.75s; }
+.holiday #theme { position: relative; } /* in front of the snow */
+/* On phones the switch is at the edge of the screen, and .brand is three of the bar's four columns */
+@media (max-width: 639px) { .holiday .brand::after { --tall: 12px; --shift: -52px; right: -33.3%; } }
+@media (prefers-reduced-motion: reduce) { [data-theme="light"].holiday .brand::after { transition: none; } }

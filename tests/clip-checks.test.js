@@ -102,7 +102,7 @@ test("every published puzzle has a unique day, ID and play, a roster answer and 
     ids.add(id);
     dates.add(date);
     assert.deepEqual(issues(puzzle, PUZZLES.slice(0, i)), [], "Check puzzle #" + id);
-    assert.match(puzzle.clip.file, /^clips\/clip-\d+\.mp4$/);
+    assert.match(puzzle.clip.file, /^clips\/(batch \d+\/)?clip-\d+\.mp4$/);
     const answer = PLAYERS.find(p => p.id === player.id);
     assert.ok(answer && (answer.tier1Teams ?? answer.teams).length, "Ineligible player in puzzle #" + id);
   }

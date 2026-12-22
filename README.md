@@ -20,6 +20,10 @@ Anyone who knows a clip URL can watch it through the Worker, so cover identifyin
 | --- | --- | --- |
 | [#1](https://vctdle.phlee2007.workers.dev/#1) Haven | 2026-12-19 | `clips/clip-001.mp4` |
 | [#2](https://vctdle.phlee2007.workers.dev/#2) Summit | 2026-12-20 | `clips/clip-010.mp4` |
+| [#3](https://vctdle.phlee2007.workers.dev/#3) Haven | 2026-12-21 | `clips/batch 2/clip-114.mp4` |
+| [#4](https://vctdle.phlee2007.workers.dev/#4) Split | 2026-12-22 | `clips/batch 2/clip-126.mp4` |
+| [#5](https://vctdle.phlee2007.workers.dev/#5) Breeze | 2026-12-23 | `clips/batch 2/clip-123.mp4` |
+| [#6](https://vctdle.phlee2007.workers.dev/#6) Abyss | 2026-12-24 | `clips/batch 2/clip-127.mp4` |
 
 These are the only scheduled puzzles. The solved player card counts down to midnight Eastern Time (America/New_York), when the next scheduled day begins. The homepage shows the latest released puzzle when a day has no new entry. It does not rotate old puzzles into new daily games. The archive and `#<number>` links only open released puzzles. The archive lists every day back to `FIRST_DAY` in `puzzles.js`, which is December 19, 2026, the first day with a puzzle. Days without a puzzle are greyed out.
 
@@ -34,6 +38,7 @@ These are the only scheduled puzzles. The solved player card counts down to midn
 - A correct guess opens the player card with the pro’s headshot, their stats from the event, and share and archive buttons. **Player card** in the result panel reopens it. It also shows the [difficulty](#difficulty-and-fun-facts), which updates live from players' results, and **Our difficulty**, the rank we gave the puzzle before anyone played.
 - **On phones** the top bar has the logo and night switch on one row and Archive, How to play, Stats and Donate as four equal boxes under them. The question sits above the guess box, with square enter and Skip buttons beside it.
 - **The holiday spike.** A white spike sits next to "Who made this play?" and pulses every two seconds. It spins once around its top right corner when clicked, and at seven or more clicks a second it flies off the way it was moving, until the next refresh. Pointing at it or tapping it shows a handwritten "Happy Holidays!" note with a live countdown to the New Year in handwritten numbers. A **Submit your artwork!** box hangs off its bottom right corner and opens the artwork popup. The note says 1/1/27, so it needs a new `icons/holidays.png` next year. It shows from 30 days before New Year's Day until 7 days after, in the player's own time. `game.js` runs it, and its styles are under `.spike` in `style.css`.
+- **The Christmas look.** On the same days as the spike, the top bar gets snow along the bottom and a red and white name. In light mode, the sun on the switch melts the snow around it, which stays gone until the page is reloaded. `index.html` puts the class `holiday` on the page on those days.
 - The footer links to the **Privacy Policy**, **FAQ**, **Contact us** (bugs, business inquiries and clip creators) and **Donate!** on Ko-fi. **Want to submit your artwork?** by the Riot notice opens its own popup with the email address, the size and a note to include socials and a credit name. That size, 920 × 1354 px, is double the player card on a computer (460 × 677 px), so update it if the card changes size.
 - The switch to the left of **Archive** changes between light and night mode. Each has its own colors and arena photo. The game starts in night mode and remembers the choice.
 - Progress lives in `localStorage` under `guess-the-pro:daily:<date>:<id>`, after the game’s old name. Only games finished on their release date count toward daily stats. A missed day breaks a streak. For a fresh test, use a private browser window or clear just that puzzle’s key and reload.
@@ -47,6 +52,7 @@ These are the only scheduled puzzles. The solved player card counts down to midn
 | [theme.js](theme.js), [icons/](icons) | The light and night switch in the top bar, which remembers the choice |
 | [icons/spike.png](icons/spike.png) | The holiday spike by the question. The countdown and pulse are in `game.js` |
 | [icons/holidays.png](icons/holidays.png), [icons/holiday-digits.png](icons/holiday-digits.png) | The handwritten holiday note, and its numbers: 0 to 9 across, one set per countdown wheel down |
+| [holiday.css](holiday.css), [icons/holiday/](icons/holiday) | The Christmas look of the top bar, and its snow |
 | [arena.jpg](arena.jpg), [crowd.jpg](crowd.jpg) | The backgrounds of night and light mode. `body::before` in `style.css` blurs and dims them. |
 | [fonts/](fonts) | Anton and DINish, with their licenses |
 | [rules.js](rules.js) | Turn progression, audio unlock, release selection, roster merging, comparisons and streaks |
