@@ -238,11 +238,24 @@ h1, h2 { text-transform: uppercase; }
   display: block; flex: none; height: calc(52 * var(--u)); font-size: 0;
   background: url(icons/holiday-digits.png?v=2) calc(var(--d) * -40 * var(--u)) calc(var(--set) * -52 * var(--u)) / calc(400 * var(--u)) calc(312 * var(--u)) no-repeat;
 }
-.spike:is(:hover, :focus-visible, .open) ~ .spike-time, .spike-time:is(:hover, :has(:focus-visible)) {
+/* Scale the button separately from the image's pulse and click rotation. */
+@media (hover: hover) {
+  #spike { transition: scale 0.16s ease-out; }
+  #spike:hover { scale: 1.35; transition-duration: 0.5s; }
+  .spike:hover ~ .spike-time {
+    visibility: visible; opacity: 1; translate: 0;
+    transition: opacity 0.15s 0.5s, translate 0.15s 0.5s, visibility 0s 0.5s;
+  }
+}
+.spike:is(:focus-visible, .open) ~ .spike-time, .spike-time:is(:hover, :has(:focus-visible)) {
   visibility: visible; opacity: 1; translate: 0; transition: opacity 0.15s, translate 0.15s;
 }
 .spike:is(.gone, [hidden]) ~ .spike-time { display: none; }
-@media (prefers-reduced-motion: reduce) { .spike.beep > img { animation: none; } .spike > img { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .spike.beep > img { animation: none; }
+  .spike > img { transition: none; }
+  #spike:hover { scale: none; }
+}
 .site-name::before {
   content: "";
   align-self: stretch;
