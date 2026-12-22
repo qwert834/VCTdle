@@ -27,7 +27,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=73">
+  <link rel="stylesheet" href="style.css?v=82">
   <link rel="stylesheet" href="player.css?v=4">
 </head>
 <body>
@@ -57,17 +57,6 @@
   <header class="top">
     <div class="brand">
       <a class="site-name" href="index.html">VCTdle</a>
-      <span class="spike-spot">
-        <button type="button" class="spike" id="spike" aria-label="Happy Holidays! Time until the new year" aria-describedby="spike-time" hidden>
-          <img src="icons/spike.png" alt="">
-          <span class="spike-time" id="spike-time" role="tooltip">
-            <strong>Happy Holidays!</strong>
-            <span>Time until the new year</span>
-            <span class="spike-clock"><b id="spike-days"></b><span class="clock" id="spike-clock" role="timer"></span></span>
-          </span>
-        </button>
-        <span class="credit">Developed by isotopichero and mylifeisamovie</span>
-      </span>
     </div>
     <nav aria-label="Game">
       <button type="button" class="pill" id="theme" role="switch" aria-checked="true" aria-label="Night mode" title="Light or night mode">
@@ -88,27 +77,25 @@
       <div id="clues" role="group" aria-label="Clues"></div>
     </section>
 
-    <section class="side" aria-labelledby="side-title">
-      <h2 id="side-title">Guess the player</h2>
-
+    <section class="side" aria-labelledby="question">
       <div class="about">
-        <h1>Who made this play?</h1>
+        <div class="question">
+          <h1 id="question">Who made this play?</h1>
+          <button type="button" class="spike" id="spike" aria-label="Happy Holidays! Time until the new year" aria-describedby="spike-time" hidden>
+            <img src="icons/spike.png" alt="">
+            <span class="spike-time" id="spike-time" role="tooltip">
+              <span class="spike-note">
+                <img src="icons/holidays.png?v=2" alt="Happy Holidays! From mylifeisamovie and isotopichero. Time until 1/1/27:">
+                <span id="spike-days"></span>
+                <span class="clock" id="spike-clock" role="timer"></span>
+              </span>
+            </span>
+          </button>
+        </div>
         <p id="hint"></p>
       </div>
 
       <div class="panel">
-        <div id="surrender" role="group" aria-labelledby="surrender-title" hidden>
-          <div class="surrender-vote">
-            <div class="surrender-text">
-              <p id="surrender-title">Surrender?</p>
-              <small>1 yes vote needed</small>
-            </div>
-            <span class="surrender-team" aria-hidden="true"><svg class="you" viewBox="0 0 20 24"><circle cx="10" cy="6" r="5"/><path d="M1 24v-4c0-5 4-8 9-8s9 3 9 8v4z"/></svg><svg viewBox="0 0 20 24"><circle cx="10" cy="6" r="5"/><path d="M1 24v-4c0-5 4-8 9-8s9 3 9 8v4z"/></svg><svg viewBox="0 0 20 24"><circle cx="10" cy="6" r="5"/><path d="M1 24v-4c0-5 4-8 9-8s9 3 9 8v4z"/></svg><svg viewBox="0 0 20 24"><circle cx="10" cy="6" r="5"/><path d="M1 24v-4c0-5 4-8 9-8s9 3 9 8v4z"/></svg><svg viewBox="0 0 20 24"><circle cx="10" cy="6" r="5"/><path d="M1 24v-4c0-5 4-8 9-8s9 3 9 8v4z"/></svg></span>
-            <button type="button" id="surrender-yes" aria-label="Yes, give up and show the answer"><span class="vote-label">Yes</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 12 12 22 2 12z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m7.5 12 3 3 6-6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button>
-            <button type="button" id="surrender-no">No</button>
-          </div>
-          <div class="surrender-timer" aria-hidden="true"><span></span></div>
-        </div>
         <form id="form" autocomplete="off">
           <p id="left"></p>
           <label for="player" class="sr">Your guess</label>
@@ -154,6 +141,7 @@
 
     <footer>
       <p>VCTdle was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>
+      <p><button type="button" class="text-link" data-opens="artwork">Want to submit your artwork?</button></p>
       <p>Player details from <a href="https://www.vlr.gg" target="_blank" rel="noopener">VLR.gg</a><span id="as-of"></span>.</p>
       <nav class="links" aria-label="About VCTdle">
         <button type="button" data-opens="privacy">Privacy Policy</button>
@@ -213,6 +201,14 @@
     <p>For partnerships, sponsorships, press or anything else business related, email <a href="mailto:VCTdle2007@gmail.com?subject=VCTdle%20business%20inquiry">VCTdle2007@gmail.com</a> with "Business inquiry" in the subject.</p>
     <h3>Clip creators</h3>
     <p>If one of your clips is used and you'd like it credited differently or taken down, email us and we'll sort it out.</p>
+    <form method="dialog"><button class="pill filled">Close</button></form>
+  </dialog>
+
+  <dialog id="artwork" class="page" aria-labelledby="artwork-title">
+    <h2 id="artwork-title">Submit your artwork</h2>
+    <p>Email it to <a href="mailto:VCTdle2007@gmail.com?subject=VCTdle%20artwork">VCTdle2007@gmail.com</a> with "Artwork" in the subject.</p>
+    <h3>Size</h3>
+    <p><strong>920 × 1354 px</strong>, portrait (about 2:3), to fit the player card.</p>
     <form method="dialog"><button class="pill filled">Close</button></form>
   </dialog>
 
@@ -284,7 +280,7 @@
     </section>
     <section class="slot">
       <div class="heading">
-        <h3>Our prediction</h3>
+        <h3>Our difficulty</h3>
         <p>Made before anyone played</p>
       </div>
       <div class="prediction">
@@ -316,6 +312,6 @@
   <script src="rules.js?v=5"></script>
   <script src="difficulty.js?v=2"></script>
   <script src="player.js?v=5"></script>
-  <script src="game.js?v=45"></script>
+  <script src="game.js?v=48"></script>
 </body>
 </html>

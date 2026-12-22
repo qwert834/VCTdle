@@ -105,8 +105,7 @@
   const solved = () => game.finished === "Solved";
   const gaveUp = () => game.finished === "Gave up";
   const over = () => solved() || gaveUp(); // the answer is out, either way
-  const SURRENDER_AFTER = 6; // wrong guesses or skips before the surrender vote shows, so from Guess 7
-  let surrenderDeclinedAt = -1; // turned down at this many misses; it comes back after the next one
+  const FF_AFTER = 6; // wrong guesses or skips before Skip turns into /ff?, so from Guess 7
   const misses = () => game.guesses.length - Number(solved());
   const canUnmute = () => rules.hasSound(misses(), over());
   const videoAccess = () => ({ canUnmute: canUnmute(), solved: over() });
@@ -251,7 +250,7 @@
     $("left").textContent = `Guess ${game.guesses.length + 1}`;
     $("form").hidden = over();
     $("result").hidden = !over();
-    showSurrender(!over() && misses() >= SURRENDER_AFTER && misses() > surrenderDeclinedAt);
+    showFf(!over() && misses() >= FF_AFTER);
     video?.setAccess(videoAccess());
     // Something new goes on screen right away. Otherwise the clue being looked at stays.
     if (unlocked().length !== opened) {
@@ -436,7 +435,7 @@
       return;
     }
     showRank(predicted?.level ?? null);
-    level.textContent = !predicted ? "Not rated yet" : results ? "Our prediction until enough players finish" : "Our prediction";
+    level.textContent = !predicted ? "Not rated yet" : results ? "Our difficulty until enough players finish" : "Our difficulty";
     stats.textContent = `${n.toLocaleString()} ${n === 1 ? "player has" : "players have"} finished so far`;
     verdict.textContent = results ? "We'll compare once enough players have finished." : "";
   }
@@ -644,47 +643,36 @@
     closeOptions();
     takeTurn(guess);
   });
-  // The surrender vote. You're the only vote, so Yes passes it.
-  function showSurrender(show) {
-    const box = $("surrender");
-    if (show === !box.hidden && !box.classList.contains("leaving")) return;
-    box.classList.remove("leaving", "voted");
-    box.hidden = !show;
-    box.classList.toggle("counting", show);
+  // By Guess 7 there is nothing left for a skip to unlock, so Skip turns into /ff?, which gives up.
+  let ffSince = null; // when it turned, or null while it's still Skip
+  function showFf(show) {
+    if (show === (ffSince !== null)) return;
+    ffSince = show ? Date.now() : null;
+    $("skip").classList.toggle("ff", show);
+    $("skip").textContent = show ? "/ff?" : "Skip";
+    if (show) $("skip").setAttribute("aria-label", "/ff? Give up and show the answer");
+    else $("skip").removeAttribute("aria-label");
   }
-  function declineSurrender() {
-    const box = $("surrender");
-    if (box.hidden || box.classList.contains("leaving")) return;
-    surrenderDeclinedAt = misses();
-    box.classList.remove("counting");
-    box.classList.add("leaving");
-    const done = () => { if (box.classList.contains("leaving")) { box.hidden = true; box.classList.remove("leaving"); } };
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) done();
-    else setTimeout(done, 300);
-  }
-  $("surrender-no").addEventListener("click", declineSurrender);
-  $("surrender").addEventListener("animationend", e => {
-    if (e.animationName === "vote-time") declineSurrender();
-  });
-  $("surrender-yes").addEventListener("click", () => {
+  function giveUp() {
     if (over()) return;
-    $("surrender").classList.add("voted");
-    // A beat to see your vote land, then the answer.
-    setTimeout(() => {
-      const saved = openGame();
-      if (saved.finished) game = saved;
-      else game = rules.giveUp(game, isDaily && rules.dayKey() === today);
-      saveGame();
-      sendResult();
-      render();
-      say("");
-      $("answer").focus();
-      $("reward").addEventListener("close", () => revealClip(true), { once: true });
-      openReward();
-    }, 450);
-  });
+    const saved = openGame();
+    if (saved.finished) game = saved;
+    else game = rules.giveUp(game, isDaily && rules.dayKey() === today);
+    saveGame();
+    sendResult();
+    render();
+    say("");
+    $("answer").focus();
+    $("reward").addEventListener("close", () => revealClip(true), { once: true });
+    openReward();
+  }
 
   $("skip").addEventListener("click", () => {
+    if (ffSince !== null) {
+      // Clicking Skip quickly shouldn't run on into giving up.
+      if (Date.now() - ffSince > 1000) giveUp();
+      return;
+    }
     picked = null;
     input.value = "";
     closeOptions();
@@ -911,7 +899,7 @@
   document.addEventListener("visibilitychange", updateClock);
   updateClock();
 
-  /* ---------- The spike by the name: a countdown to the New Year ---------- */
+  /* ---------- The spike by the question: a countdown to the New Year ---------- */
 
   // It beeps with a white pulse every two seconds until midnight on New Year's Eve (the player's own time).
   // Pointing at it or tapping it shows the time left on the player card's clock. It goes away after the
@@ -925,11 +913,28 @@
     if (left() < -7 * 86400000 || left() > 30 * 86400000) return;
     spike.hidden = false;
     const showSpikeClock = makeClock($("spike-clock"));
-    let rolled = false;
+    // The numbers are handwritten: each wheel sits on its spot in the note and has its own handwriting.
+    $("spike-clock").querySelectorAll(".wheel").forEach((wheel, i) => {
+      wheel.style.setProperty("--x", [566, 597, 636, 667, 708, 739][i]);
+      wheel.style.setProperty("--set", i);
+      for (const digit of wheel.firstChild.children) digit.style.setProperty("--d", digit.textContent);
+    });
+    function showDays(days) {
+      const said = el("span", { className: "sr", textContent: `${days} days` });
+      const digits = [...String(days)];
+      $("spike-days").replaceChildren(said, ...digits.map((d, i) => {
+        const day = el("span", { className: "day" });
+        day.style.setProperty("--x", 446 - 25 * (digits.length - 1 - i));
+        day.style.setProperty("--set", i + 2);
+        day.style.setProperty("--d", d);
+        return day;
+      }));
+    }
+    let rolled = false, shownDays;
     function tick() {
       const ms = Math.max(0, left());
       const days = Math.floor(Math.ceil(ms / 1000) / 86400);
-      $("spike-days").textContent = days ? `${days}d` : "";
+      if (days !== shownDays) showDays(shownDays = days);
       showSpikeClock(rules.countdown(ms % 86400000 || (ms ? 86400000 : 0)).slice(-8), rolled);
       rolled = true;
       if (ms) setTimeout(tick, ms % 1000 || 1000);
