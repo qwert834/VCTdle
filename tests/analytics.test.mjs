@@ -23,6 +23,13 @@ function fixture() {
   return {db, sql};
 }
 
+test("forms preserve the same-site Origin and reject opaque origins", async () => {
+  const form = await dashboard(get(),env);
+  assert.equal(form.headers.get("Referrer-Policy"),"same-origin");
+  assert.equal((await dashboard(post({password},"null"),env)).status,403);
+  assert.equal((await dashboard(post({action:"logout"},"null"),env)).status,403);
+});
+
 test("missing settings, bad passwords and throttled requests do not read D1", async () => {
   for (const [req,settings,status] of [
     [get(),{},503], [get(),{...env, ANALYTICS_PASSWORD:"short"},503],
@@ -52,6 +59,7 @@ test("signed sessions support expiry, password rotation and sign-out", async t =
   const cookie = header.split(";")[0];
   const {db,sql} = fixture();
   const page = await dashboard(get(cookie),{...env,RESULTS:db},{puzzles:[]});
+  assert.equal(page.headers.get("Referrer-Policy"),"same-origin");
   assert.match(await page.text(),/Unique players/);
   sql.close();
   const logout = await dashboard(post({action:"logout"}),env);

@@ -94,7 +94,8 @@ export async function dashboard(request, env, schedule) {
   const headers = {
     "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow",
     "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-    "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff"
+    // no-referrer makes browsers send Origin: null on form POSTs, including sign-out.
+    "Referrer-Policy": "same-origin", "X-Content-Type-Options": "nosniff"
   };
   if (new URL(request.url).protocol !== "https:")
     return new Response("Access denied", { status: 403, headers });
