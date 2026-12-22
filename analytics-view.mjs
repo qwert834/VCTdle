@@ -23,7 +23,35 @@ ${message ? '<p role="alert">'+escape(message)+'</p>' : ""}
 <button>Sign in</button></form><small>Sessions expire after 4 hours.</small></main></html>`;
 }
 
-export function render({ today, firstDay, totals, rows, games }, puzzles) {
+// A link or image path from puzzles.js, kept to this site's own paths and VLR's image host.
+const local = path => /^[\w][\w ./-]*$/.test(path ?? "") && !path.includes("..") ? "/" + encodeURI(path) : "";
+const remote = url => /^https:\/\/owcdn\.net\/[\w./-]+$/.test(url ?? "") ? url : "";
+const day = d => new Date(d).toLocaleDateString("en-US", {weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
+
+// The player card each upcoming puzzle ends on, with the answer, so it stays behind the password.
+function card(p, photos) {
+  const pl = p.player ?? {}, clip = p.clip ?? {};
+  const photo = remote(photos[pl.id]), still = local(p.still), video = local(clip.file);
+  const facts = [pl.team, pl.role, pl.country, pl.region].filter(Boolean).map(escape).join(" · ");
+  const stats = (p.stats ?? []).map(([label,value]) => `<div><small>${escape(label)}</small><b>${escape(value)}</b></div>`).join("");
+  const links = [
+    video && `<a href="${video}">Blurred clip</a>`,
+    /^\d+$/.test(p.matchId ?? "") && `<a href="https://www.vlr.gg/${p.matchId}">VLR match</a>`,
+    /^\d+$/.test(pl.id ?? "") && `<a href="https://www.vlr.gg/player/${pl.id}">VLR player</a>`,
+  ].filter(Boolean).join("");
+  return `<article class="card">
+    ${still ? `<img class="still" src="${still}" alt="First frame" loading="lazy">` : ""}
+    <div class="body">
+      <div class="line"><small>#${p.number} · ${day(p.date)}</small><span class="rank">${escape(p.prediction ?? "No prediction")}</span></div>
+      <div class="who">${photo ? `<img src="${photo}" alt="" loading="lazy">` : ""}<div><strong>${escape(pl.name ?? "?")}</strong><small>${facts}</small></div></div>
+      <p class="play">${escape(p.title ?? "")} as ${escape(p.agent ?? "")}<br><small>${escape(p.event ?? "")} · round ${escape(p.round ?? "?")}</small></p>
+      ${stats ? `<div class="stats">${stats}</div>` : ""}
+      ${p.summary ? `<p>${escape(p.summary)}</p>` : ""}
+      ${links ? `<nav>${links}</nav>` : ""}
+    </div></article>`;
+}
+
+export function render({ today, firstDay, totals, rows, games }, puzzles, upcoming = [], photos = {}) {
   const current = rows.at(-1) ?? { active: 0, fresh: 0 };
   const peak = Math.max(1, ...rows.map(r => r.active));
   const complete = rows.slice(0,-2);
@@ -71,6 +99,13 @@ th small,th a{margin:0 6px}thead{font-size:14px}details{margin-top:6px}
 @media(max-width:660px){.grid{grid-template-columns:1fr 1fr}.chart{height:132px}.day small{font-size:11px}body{font-size:15px}}
 header button{background:#293947;color:white;font:inherit;padding:8px 14px;border:0;cursor:pointer}
 header button:hover{background:#425260}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:16px}
+.card{padding:0;border-top-color:#9981f4;color:#abbac6}.card .still{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#0b1218}
+.card .body{padding:14px 16px 16px}.card strong{font-size:28px}.rank{color:#bbaaff;font-weight:bold}
+.who{display:flex;gap:12px;align-items:center;margin-top:10px}.who img{width:56px;height:56px;object-fit:cover;background:#0b1218}
+.who small{display:block}.play{color:#f4f7fa}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.stats div{background:#0b1218;padding:6px 8px}.stats b{display:block;color:white;font-weight:normal;font-size:18px}
+.card nav{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}
 </style>
 <main><header><a href="/">VCTdle</a><span>PRIVATE ANALYTICS</span>
 <form method="post" action="/analytics"><button name="action" value="logout">Sign out</button></form></header>
@@ -87,6 +122,8 @@ ${rows.map((r,i)=>`<tr><th>${date(r.day)}</th><td>${number(r.active)}</td><td>${
 </tbody></table></div></details></section>
 <section><h2>Puzzle performance</h2><div class="scroll"><table><thead><tr><th>Puzzle</th><th>Started</th><th>Finished</th><th>Completion</th><th>Wins / finishes</th><th>Avg turns on wins</th></tr></thead>
 <tbody>${entries}</tbody></table></div><p>Totals include archive plays of puzzles released since ${date(firstDay)}, ${firstDay.slice(0,4)}. Turns include skips.</p></section>
+<section><h2>Upcoming puzzles</h2>${upcoming.length ? `<div class="cards">${upcoming.map(p => card(p, photos)).join("")}</div>` : "<p>Nothing scheduled after today.</p>"}
+<p>Answers for puzzles that aren't out yet. Only signed-in visitors see this section.</p></section>
 <p>Players are distinct browser IDs with a recorded start or finish. Browsers and devices count separately. Visits without a guess or skip and repeat attempts without a new record are excluded.</p>
 </main></html>`;
 }

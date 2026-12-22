@@ -90,7 +90,7 @@ Pushes to `main` trigger **Workers Builds: vctdle**. [Wrangler](wrangler.jsonc) 
 
 ## Private player analytics
 
-The Worker renders `/analytics` from D1 on demand. It counts distinct browser IDs with recorded starts or finishes by Eastern calendar day. Next-day retention measures the share of newly seen IDs active the following day. No dashboard data is included in the static build.
+The Worker renders `/analytics` from D1 on demand. It counts distinct browser IDs with recorded starts or finishes by Eastern calendar day. Next-day retention measures the share of newly seen IDs active the following day. Below the report, **Upcoming puzzles** shows every scheduled puzzle after today as its player card, with the answer, rank, stats, first frame and archive number. The cards come from the schedule in the Worker's code, and headshots of scheduled players are copied there from [players.js](players.js) at build time. No dashboard data is included in the static build.
 
 In **Workers & Pages > vctdle > Settings > Variables and Secrets**, add a **Secret** named `ANALYTICS_PASSWORD`. Use a password manager to generate at least 20 random characters. Share it privately with the other dashboard user. Never commit the value.
 

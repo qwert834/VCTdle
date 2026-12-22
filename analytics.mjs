@@ -108,7 +108,7 @@ export async function report(db, now = Date.now()) {
 export async function dashboard(request, env, schedule) {
   const headers = {
     "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow",
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' https://owcdn.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     // no-referrer makes browsers send Origin: null on form POSTs, including sign-out.
     "Referrer-Policy": "same-origin", "X-Content-Type-Options": "nosniff"
   };
@@ -126,8 +126,11 @@ export async function dashboard(request, env, schedule) {
     if (request.method === "POST") return await submit(request, env, key, now, headers);
     if (!(await validSession(request, key, now))) return new Response(login(), { headers });
     const data = await report(env.RESULTS);
-    const puzzles = schedule.puzzles.filter(p => p.date <= data.today).sort((a,b) => a.date.localeCompare(b.date));
-    return new Response(render(data, puzzles), { headers });
+    const all = [...schedule.puzzles].sort((a,b) => a.date.localeCompare(b.date));
+    const puzzles = all.filter(p => p.date <= data.today);
+    // Upcoming puzzles keep the archive numbers they will have, after the released ones.
+    const upcoming = all.slice(puzzles.length).map((p,i) => ({ ...p, number: puzzles.length + i + 1 }));
+    return new Response(render(data, puzzles, upcoming, schedule.photos ?? {}), { headers });
   } catch {
     return new Response("Analytics temporarily unavailable", { status: 503, headers });
   }

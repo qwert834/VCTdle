@@ -24,4 +24,8 @@ const window = {};
 runInNewContext(await readFile(join(root, "puzzles.js"), "utf8"), { window });
 const { FIRST_DAY: firstDay, PUZZLES: puzzles } = window;
 if (!firstDay || !puzzles?.length) throw new Error("puzzles.js has no puzzles");
-await writeFile(join(root, "schedule.mjs"), `export default ${JSON.stringify({ firstDay, puzzles })};\n`);
+// Headshots of the scheduled players, for the player cards on the private dashboard
+runInNewContext(await readFile(join(root, "players.js"), "utf8"), { window });
+const scheduled = new Set(puzzles.map(p => p.player.id));
+const photos = Object.fromEntries((window.PLAYERS ?? []).filter(p => scheduled.has(p.id) && p.photo).map(p => [p.id, p.photo]));
+await writeFile(join(root, "schedule.mjs"), `export default ${JSON.stringify({ firstDay, puzzles, photos })};\n`);
