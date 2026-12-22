@@ -54,6 +54,9 @@ window.INTEL = {
     "VCT 2026 Pacific Stage 2": {
       logo: "https://owcdn.net/img/640f5ae002674.png",
     },
+    "VCT 2026 China Stage 2": {
+      logo: "https://owcdn.net/img/65dd97cea9a25.png",
+    },
   },
   agents: {
     "Astra": "41fb69c1-4189-7b37-f117-bcaf1e96f1bf",
