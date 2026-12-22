@@ -185,8 +185,9 @@
         }
       });
     } else {
-      // A wrong guess shakes the box at once. The new clue, guess count and sound unlock once
-      // the last tile (Winnings) has flipped over. A skip lands straight away.
+      // A wrong guess shakes the box and moves the guess count on at once. The new clue and sound
+      // unlock once the last tile (Winnings) has flipped over. A skip lands straight away.
+      renderCount();
       $("guesses").prepend(guessRow(game.guesses.at(-1), true));
       const row = $("guesses").firstElementChild;
       const tiles = [...row.querySelectorAll(".tile")];
@@ -254,9 +255,11 @@
     renderSide();
   }
 
+  const renderCount = () => { $("left").textContent = `Guess ${game.guesses.length + 1}`; };
+
   // Everything off the board: the guess count, the clues, the sound, the answer once solved.
   function renderSide() {
-    $("left").textContent = `Guess ${game.guesses.length + 1}`;
+    renderCount();
     $("form").hidden = over();
     $("result").hidden = !over();
     showFf(!over() && misses() >= FF_AFTER);

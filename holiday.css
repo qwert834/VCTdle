@@ -33,7 +33,7 @@
   pointer-events: none;
 }
 /* The slope gets its outline once the snow has melted that far */
-[data-theme="light"].holiday .brand::after { --snow-melt: 0px; --snow-edge: 0px; transition: --snow-melt 0.9s ease-in-out, --snow-edge 0s 0.75s; }
+[data-theme="light"].holiday .brand::after { --snow-melt: 0px; --snow-edge: 0px; transition: --snow-melt 0.35s ease-out, --snow-edge 0s 0.25s; }
 .holiday #theme { position: relative; } /* in front of the snow */
 /* On phones the switch is at the edge of the screen, and .brand is three of the bar's four columns */
 @media (max-width: 639px) { .holiday .brand::after { --snow-tall: 12px; --snow-shift: -52px; right: -33.3%; } }
