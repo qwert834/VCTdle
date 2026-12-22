@@ -51,6 +51,7 @@
     if (location.hash) {
       home.hidden = true;
       if (over()) openReward();
+      else startIntel();
       return;
     }
     const started = game.guesses.length > 0;
@@ -67,6 +68,7 @@
     $("home-play").addEventListener("click", () => {
       home.classList.add("gone");
       home.inert = true;
+      startIntel();
       if (over()) openReward();
       else if (matchMedia("(pointer: fine)").matches) $("player").focus({ preventScroll: true }); // no keyboard pop-up on phones
     }, { once: true });
@@ -126,7 +128,10 @@
       link.addEventListener("click", () => {
         $("archive").close();
         // Re-selecting the same hash won't trigger the usual page reload.
-        if (link.hash === location.hash && p === puzzle && over()) openReward();
+        if (link.hash === location.hash && p === puzzle) {
+          if (over()) openReward();
+          else startIntel();
+        }
       });
       return el("li", {}, link);
     });
@@ -141,6 +146,7 @@
   // guess is a player, or null when the turn was skipped.
   function takeTurn(guess) {
     if (over()) return;
+    stopIntel();
     // Check again on submit in case another tab already finished this puzzle.
     const saved = openGame();
     if (saved.finished || saved.guesses.length > game.guesses.length) {
@@ -223,7 +229,10 @@
     showFace(face, guess.photo);
     row.dataset.pro = guess.key;
     row.append(el("div", { className: "portrait" }, face,
-      el("span", { className: "who" }, guess.name, el("span", { className: "who-count" }))));
+      el("span", { className: "who" }, guess.name, el("span", {
+        className: "who-count", tabIndex: 0,
+        ariaDescription: "The amount of people that also guessed this player",
+      }))));
     showPickCount(row);
     for (const { state, label, verdict, values, mark, arrow } of rules.results(guess, solution)) {
       const symbol = el("span", { className: "tile-mark" + (arrow ? arrow === "↑" ? " up" : " down" : ""), textContent: mark });
@@ -265,7 +274,7 @@
   function renderResult() {
     const n = game.guesses.length;
     $("verdict").textContent = gaveUp() ? "You gave up. It was"
-      : n === 1 ? "First guess. It was" : `Solved in ${n}. It was`;
+      : n === 1 ? "One Tap. It was" : `Solved in ${n}. It was`;
     $("answer").textContent = answer.name;
     $("summary").textContent = puzzle.summary;
 
@@ -369,7 +378,8 @@
     const count = row.querySelector(".who-count");
     if (!count) return;
     const n = pickCounts?.[row.dataset.pro] ?? 0;
-    count.textContent = pickCounts ? `${n.toLocaleString()} ${n === 1 ? "guess" : "guesses"}` : "";
+    count.textContent = pickCounts ? n.toLocaleString() : "";
+    if (pickCounts) count.append(el("span", { className: "sr", textContent: n === 1 ? " guess" : " guesses" }));
   }
   function showPickCounts(results) {
     pickCounts = results?.picks ?? null;
@@ -506,7 +516,7 @@
     // A puzzle without an id is matched by name, so leave the id out if players share that name.
     const named = players.filter(p => rules.names(p).includes(rules.normalize(answer.name)));
     const id = answer.id ?? (named.length === 1 ? solution.key.split("vlr:")[1] : undefined);
-    $("reward-verdict").textContent = gaveUp() ? "Gave up" : n === 1 ? "First guess" : `Solved in ${n}`;
+    $("reward-verdict").textContent = gaveUp() ? "Gave up" : n === 1 ? "One Tap" : `Solved in ${n}`;
     $("reward-verdict").classList.toggle("gave-up", gaveUp());
     showFace($("reward-face"), solution.photo);
     $("reward-name").textContent = answer.name;
@@ -719,6 +729,13 @@
   let video; // made once the clip is unlocked, so that it can't load before then
   let namesShown = false;
 
+  let stopIntel = () => {};
+  function startIntel() {
+    stopIntel();
+    if (clue !== "intel" || game.guesses.length || over() || !window.INTEL?.agents?.[puzzle.agent]) return;
+    stopIntel = window.spinIntel($("intel"), Object.keys(window.INTEL.agents), puzzle.agent);
+  }
+
   function drawIntel() {
     const { agents = {}, maps = {}, events = {} } = window.INTEL || {};
     const { agent, map, event } = puzzle;
@@ -780,10 +797,11 @@
     $("names").hidden = !over() || !video?.canReveal;
     $("names").textContent = namesShown ? "Hide names" : "Show names";
     $("hint").textContent = clue !== "video"
-      ? next ? `A wrong guess or a skip unlocks ${CLUES[next].what}.` : ""
+      ? next === "video" ? "A wrong guess or a skip unlocks the clip." : ""
       : canUnmute()
         ? over() ? "You can now watch with sound." : "You can unmute the clip. Commentary may give away the answer."
         : `Sound unlocks after ${rules.SOUND_AFTER} wrong guesses or skips.`;
+    $("hint").hidden = !$("hint").textContent;
   }
 
   if (available.includes("intel")) drawIntel();
@@ -1021,7 +1039,7 @@
 
   /* ---------- Start ---------- */
 
-  $("help-sound").textContent = `You can unmute the clip after ${rules.SOUND_AFTER} wrong guesses or skips, or when you solve the puzzle. Commentary may give away the answer.`;
+  $("help-sound").textContent = `You can unmute the clip after ${rules.SOUND_AFTER} wrong guesses, or when you solve the puzzle. Commentary may give away the answer.`;
   $("as-of").textContent = window.PLAYERS_AS_OF ? ` · ${window.PLAYERS_AS_OF}` : "";
   render();
   revealClip(false);

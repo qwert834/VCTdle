@@ -183,6 +183,8 @@ h1, h2 { text-transform: uppercase; }
 .top { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2px; min-height: var(--top); border-bottom: 1px solid var(--line); background: var(--bar); }
 .top nav { display: flex; flex: 0 1 auto; gap: 2px; }
 .top .pill { min-height: 100%; }
+.top nav svg, #reward .actions svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+.top .donate img { width: 31px; height: 26px; object-fit: contain; }
 .brand { display: flex; align-items: center; }
 .site-name { display: flex; align-items: center; gap: 6px; padding-right: 12px; color: inherit; font-size: 1.5rem; text-decoration: none; white-space: nowrap; }
 /* The spike by the question, for the holidays. It pulses white every two seconds, and pointing
@@ -400,6 +402,11 @@ main {
 /* Intel: the agent on the left, the map and event on the right, over a dark picture of the map.
    Sizes follow the width of the screen it is on. */
 #intel { container-type: inline-size; background: #0f1920; }
+#intel.spinning :is(.intel-agent, .intel-text > *) { opacity: var(--intel-opacity, 0); }
+.intel-wheel { position: fixed; inset: 0; z-index: 21; width: 100%; height: 100%; background: none; border: 0; padding: 0; cursor: pointer; }
+.wheel-backdrop { position: absolute; inset: 0; isolation: isolate; background: #0f1920; }
+.intel-wheel canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.intel-wheel:focus-visible { outline-offset: -4px; }
 .intel-map { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.32) saturate(0.7); }
 img.intel-agent { position: absolute; top: -2%; left: 24cqw; height: 104%; transform: translateX(-50%); }
 p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(-50%, -50%); }
@@ -549,6 +556,7 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 .columns span { padding-inline: 12px 4px; }
 #guesses { display: grid; gap: var(--space); padding: 0; list-style: none; }
 #guesses:empty { display: none; }
+.table:not(:has(#guesses > .guess:not(.skipped))) :is(.columns, .legend) { display: none; }
 .guess { isolation: isolate; } /* keeps its name label under an open player list */
 .guess > * { min-height: clamp(84px, 14cqw, 132px); }
 
@@ -568,7 +576,24 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 .face:empty::after { content: ""; background: top / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23727b83' d='M50 6c11 0 18 8 18 20 0 9-3 16-8 20v5l20 8c9 4 12 10 12 22v19H8V81c0-12 3-18 12-22l20-8v-5c-5-4-8-11-8-20C32 14 39 6 50 6z'/%3E%3C/svg%3E"); }
 .portrait { display: grid; position: relative; }
 .guess .who { grid-area: 1 / 1; z-index: 1; align-self: end; min-height: 0; padding: 30px 8px 6px 12px; background: linear-gradient(transparent, color-mix(in srgb, var(--fade) 45%, transparent) 40%, color-mix(in srgb, var(--fade) 80%, transparent) 70%, var(--fade)); /* eased, so there's no hard edge */ font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
-.who-count { display: block; margin-top: 3px; font-size: 0.75rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; opacity: 0.72; }
+.who-count { position: relative; display: flex; width: fit-content; max-width: 100%; align-items: center; gap: 0.35em; margin-top: 3px; font-size: max(0.75rem, 0.8em); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; opacity: 0.72; cursor: default; }
+.guess:has(.who-count:is(:hover, :focus)) { z-index: 1; }
+.who-count:is(:hover, :focus) { opacity: 1; }
+.who-count:is(:hover, :focus)::after {
+  content: attr(aria-description);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  width: min(18em, 90cqw);
+  padding: 0.6em 0.8em;
+  border: 1px solid #52616b;
+  background: #1b262e;
+  color: #f4f7f9;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 35%);
+  font: 500 max(13px, 1em)/1.4 var(--font-text);
+  pointer-events: none;
+}
+.who-count::before { content: ""; flex: none; width: 1.4em; height: 1em; background: currentColor; mask: url("icons/people.svg") center / contain no-repeat; }
 .who-count:empty { display: none; }
 .guess.skipped > .who { grid-column: 1 / -1; padding: 10px 12px; background: linear-gradient(var(--row), var(--row)), var(--panel); color: var(--muted); font-weight: 500; }
 
@@ -654,9 +679,10 @@ dialog.page h3 { margin-bottom: 4px; }
 dialog.page p { margin-top: 0; line-height: 1.5; }
 dialog.page a { color: var(--accent); }
 dialog .updated { color: var(--muted); font-size: 0.8125rem; }
-#help .color-key { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
-#help ol { display: grid; gap: 10px; padding-inline-start: 1.4em; }
-#help ol::marker, #help li::marker { color: var(--muted); font-weight: 700; }
+#help .color-key { white-space: nowrap; }
+#help ol { display: grid; gap: 0.67em; padding-inline-start: 1.4em; }
+#help li::marker { color: var(--muted); }
+#help .mark { width: 1.33em; height: 1.33em; font-size: inherit; }
 #archive > p { color: var(--muted); }
 #days { max-height: 56svh; overflow: auto; margin-top: 14px; padding: 0; list-style: none; }
 #days :is(a, div) { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 6px 12px; color: inherit; font-weight: 700; text-decoration: none; }
@@ -689,6 +715,36 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 #spread li { display: grid; grid-template-columns: 5ch minmax(0, 1fr); align-items: center; gap: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
 #spread .bar { min-width: max-content; padding: 2px 8px; background: var(--row-hover); text-align: end; }
 #no-solves { margin-top: 8px; color: var(--muted); }
+
+/* Grow the start screen and menus together, bounded by the shorter viewing dimension. */
+@media (min-width: 1200px) and (min-height: 760px) {
+  .home, #archive, #stats, #help, #reward {
+    --menu-type: clamp(0.9375rem, min(1.25vw, 1.95svh), 1.625rem);
+    font-size: var(--menu-type);
+  }
+  :is(#archive, #stats, #help, #reward) {
+    width: min(31em, 100% - 24px);
+    max-height: calc(100svh - 32px);
+    padding: 0 1.33em 1.33em;
+    overflow-y: auto;
+  }
+  :is(#archive, #stats, #help, #reward) h2 {
+    font-size: 1.6em;
+    margin: 1px -0.83em 0.67em;
+    padding: 0.5em 0.83em;
+  }
+  :is(#archive, #stats, #help) form { margin-top: 1.33em; }
+  :is(#archive, #stats, #help, #reward) .pill { font-size: 0.9em; min-height: 3em; padding-inline: 1.2em; }
+  #days { margin-top: 1em; }
+  #days a { min-height: 3em; padding: 0.4em 0.8em; }
+  #days div { min-height: 2.3em; padding-inline: 0.8em; }
+  #days small { font-size: 0.87em; padding: 0.25em 0.6em; }
+  :is(#stats, #reward) .numbers li { padding-block: 0.7em; gap: 0.27em; }
+  :is(#stats, #reward) .numbers strong { font-size: 1.87em; }
+  :is(#stats, #reward) .numbers span { font-size: 0.8em; }
+  #stats h3 { font-size: 0.9em; margin-top: 1.5em; }
+  #spread .bar { padding: 0.15em 0.55em; }
+}
 
 /* Player card, after a win: a player intro with the verdict in the green of a correct tile */
 .rank-confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
@@ -766,6 +822,27 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 .next-play small { color: var(--muted); }
 #reward-note:not(:empty) { margin-top: 10px; white-space: pre-line; }
 #reward .actions { margin-top: 10px; }
+@media (min-width: 1200px) and (min-height: 760px) {
+  /* Leave room for the extra live difficulty line and the countdown on short desktops. */
+  #reward { font-size: min(var(--menu-type), max(0.9375rem, 1.85svh)); }
+  #reward #reward-verdict { margin-bottom: 0; }
+  .pro { grid-template-columns: 10.65em minmax(0, 1fr); gap: 0.93em; margin-inline: -1.33em; padding-right: 1.33em; }
+  #reward-name { font-size: 2.93em; }
+  #reward-team, .prediction strong { font-size: 1.13em; }
+  #reward-details, #reward h3, #reward .heading p, #reward .slot p { font-size: 0.87em; }
+  #reward-details img { width: 1.23em; height: 1.23em; margin-right: 0.3em; vertical-align: -0.3em; }
+  #reward-form { margin-block: 1em 0.5em; }
+  #reward-form .numbers, #reward .slot { margin-top: 0.5em; }
+  #reward .slot { padding: 0.65em 0.8em 0.8em 0.93em; }
+  #reward-ranks img { flex-basis: 2.27em; }
+  #reward-ranks .on { flex-basis: 4.8em; }
+  .prediction { gap: 0.8em; margin-top: 0.4em; }
+  .prediction img { width: 3em; height: 3em; }
+  .next-play { margin-top: 0.8em; column-gap: 0.8em; }
+  #next-play { font-size: 1.6em; }
+  #reward .actions { margin-top: 0.67em; gap: 0.53em; }
+  #reward .actions svg { width: 1.9em; height: 1.9em; }
+}
 @media (max-width: 459px) { #reward-name { font-size: min(2.125rem, 9vw); } }
 
 /* prepare.html */
@@ -858,5 +935,24 @@ body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the p
 .home-face span { position: relative; padding: 12px 5px 3px 6px; background: linear-gradient(transparent, rgb(8 13 17 / 0.9) 60%); font-weight: 700; font-size: 12px; }
 @media (max-width: 639px) {
   .home::after { border-left-width: 4px; background: linear-gradient(180deg, rgb(12 19 24 / 0.9), rgb(12 19 24 / 0.7) 60%, rgb(12 19 24 / 0.9)); }
+}
+@media (min-width: 1200px) and (min-height: 760px) {
+  .home-inner { width: 32em; gap: 1.6em; padding: 2em 1.6em; }
+  .home-brand { gap: 0.95em; }
+  .home-brand img { width: 4.27em; }
+  .home-brand h1 { font-size: 5.6em; }
+  .home-board { gap: 0.53em; }
+  .home-heads, .home-row { grid-template-columns: calc(4.53 * var(--menu-type)) repeat(4, minmax(0, 1fr)); gap: calc(0.33 * var(--menu-type)); }
+  .home-heads { font-size: 0.67em; }
+  .home-row { height: 4.4em; }
+  .home-face span { font-size: 0.8em; padding: 1em 0.4em 0.25em; }
+  .home-words::before { width: 4.27em; height: 0.27em; margin-bottom: 0.93em; }
+  .home-tag { font-size: 2.13em; }
+  .home-credit, .home-today { font-size: 0.94em; margin-top: 0.8em; }
+  .home-info { width: 1.6em; height: 1.6em; }
+  .home-info svg { width: 1.15em; height: 1.15em; }
+  .home-play { font-size: 1.47em; min-height: 2.5em; gap: 0.55em; }
+  .home-play svg { width: 0.85em; height: 0.85em; }
+  .home-tip { font-size: 0.8em; }
 }
 @media (prefers-reduced-motion: reduce) { .home { transition: none; } }
