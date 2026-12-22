@@ -30,7 +30,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=107">
+  <link rel="stylesheet" href="style.css?v=109">
   <link rel="stylesheet" href="player.css?v=6">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -51,14 +51,17 @@
         <div id="home-tagline"><p class="home-tag">Who made this play?</p>
         <p class="home-tag">Daily VCT clips</p></div>
         <p class="home-credit">Developed by isotopichero and mylifeisamovie
-          <a class="home-info" href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener" aria-label="About us, and our Ko-fi" aria-describedby="home-tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.2" fill="currentColor" stroke="none"/></svg></a></p>
+          <span class="home-info-wrap">
+            <a class="home-info" href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener" aria-label="About us, and our Ko-fi" aria-describedby="home-tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.2" fill="currentColor" stroke="none"/></svg></a>
+            <span class="home-tip" id="home-tip" role="tooltip">Two students in university<br><span>Support us on Ko-fi!</span></span>
+          </span>
+        </p>
       </div>
       <div class="home-start">
         <button type="button" class="home-play" id="home-play"><span id="home-play-label">Play today's clip</span> <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button>
         <p class="home-today" id="home-today"></p>
       </div>
     </div>
-    <div class="home-tip" id="home-tip" role="tooltip">Two students in university<br><span>Support us on Ko-fi!</span></div>
   </section>
   <header class="top">
     <div class="brand">
@@ -357,7 +360,7 @@
   <script src="difficulty.js?v=2"></script>
   <script src="player.js?v=7"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=65"></script>
+  <script src="game.js?v=67"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>
 </body>

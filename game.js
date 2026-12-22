@@ -74,19 +74,33 @@
     }, { once: true });
     $("home-play").focus();
 
-    // The note beside the i follows the cursor; on a tap or keyboard focus it sits beside the i, and a
-    // second tap opens Ko-fi.
+    // Remember the first tap before the browser focuses the link. A second tap opens Ko-fi.
     const info = home.querySelector(".home-info"), tip = $("home-tip");
-    const place = (x, y) => {
-      tip.style.translate = `${Math.min(x + 14, innerWidth - tip.offsetWidth - 8)}px ${Math.max(8, y - tip.offsetHeight - 10)}px`;
-    };
-    const showTip = () => tip.classList.add("on"), hideTip = () => tip.classList.remove("on");
-    const besideIcon = () => { const r = info.getBoundingClientRect(); place(r.right - 4, r.top + 4); showTip(); };
-    info.addEventListener("pointermove", e => { if (e.pointerType === "mouse") { place(e.clientX, e.clientY); showTip(); } });
+    function showTip() {
+      // Shift left only when the icon is too close to the right edge.
+      const space = home.clientWidth - info.getBoundingClientRect().left - 8;
+      tip.style.translate = `${Math.min(0, space - tip.offsetWidth)}px 0`;
+      tip.classList.add("on");
+    }
+    const hideTip = () => tip.classList.remove("on");
+    window.addEventListener("resize", () => {
+      if (tip.classList.contains("on")) showTip();
+    });
+    let firstTap = false;
+    home.addEventListener("pointerdown", e => {
+      const inside = info.contains(e.target);
+      firstTap = inside && e.pointerType !== "mouse" && !tip.classList.contains("on");
+      if (!inside) hideTip();
+    });
+    info.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") showTip(); });
     info.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") hideTip(); });
-    info.addEventListener("focus", besideIcon);
+    info.addEventListener("focus", showTip);
     info.addEventListener("blur", hideTip);
-    info.addEventListener("click", e => { if (!tip.classList.contains("on")) { e.preventDefault(); besideIcon(); } });
+    info.addEventListener("keydown", e => { if (e.key === "Escape") hideTip(); });
+    info.addEventListener("click", e => {
+      if (firstTap && e.detail) { e.preventDefault(); showTip(); }
+      firstTap = false;
+    });
   }
 
   /* ---------- Game state ---------- */

@@ -726,6 +726,9 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 .numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 0; list-style: none; }
 .numbers li { display: flex; flex-direction: column-reverse; align-items: center; justify-content: flex-end; gap: 4px; padding: 10px 4px; background: var(--row); text-align: center; }
 .numbers span { color: var(--label); font-size: 0.75rem; }
+/* Equal columns share a type size capped by the space needed for BEST STREAK. */
+#numbers li { container-type: inline-size; }
+#numbers li span { font-size: min(0.8em, 17cqw); white-space: nowrap; }
 #spread { display: grid; gap: 2px; margin-top: 8px; padding: 0; list-style: none; }
 #spread li { display: grid; grid-template-columns: 5ch minmax(0, 1fr); align-items: center; gap: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
 #spread .bar { min-width: max-content; padding: 2px 8px; background: var(--row-hover); text-align: end; }
@@ -927,7 +930,8 @@ body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the p
 .home-info { display: grid; place-items: center; width: 22px; height: 22px; color: inherit; }
 .home-info svg { width: 16px; height: 16px; }
 .home-info:hover { color: #f4f7f9; }
-.home-tip { position: fixed; z-index: 2; left: 0; top: 0; padding: 6px 10px; border: 1px solid rgb(255 255 255 / 0.18); background: #1b262e; color: #f4f7f9; font-weight: 700; font-size: 12px; line-height: 1.45; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s; }
+.home-info-wrap { position: relative; flex: none; }
+.home-tip { position: absolute; z-index: 2; left: 0; bottom: calc(100% + 6px); padding: 6px 10px; border: 1px solid rgb(255 255 255 / 0.18); background: #1b262e; color: #f4f7f9; font-weight: 700; font-size: 12px; line-height: 1.45; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s; }
 .home-tip.on { opacity: 1; }
 .home-tip span { color: #4be9c3; }
 .home-play { display: flex; width: 100%; justify-content: center; align-items: center; gap: 12px; min-height: 54px; padding: 0 28px; border: 0; background: #4be9c3; color: #0c1318; font: 400 22px/1 var(--font-display, Anton); text-transform: uppercase; letter-spacing: 0.03em; cursor: pointer; }
