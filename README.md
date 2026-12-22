@@ -14,6 +14,8 @@ Videos live in the private **Cloudflare R2** bucket `vctdle-clips`, bound to the
 
 Anyone who knows a clip URL can watch it through the Worker, so cover identifying details in the blurred clip. Upcoming answers can still be read in `puzzles.js` on GitHub while the repository is public. The Worker only serves an unblurred clip (`-unblurred.mp4`) once a puzzle in `puzzles.js` lists it as `reveal` and that puzzle's date has come. Keep the bucket's public r2.dev address off, because it skips that check. If playback fails, the game shows **Unable to load video.** Players can keep guessing.
 
+**Visits** are counted by Cloudflare Web Analytics, without cookies. The script is at the bottom of `index.html`, and the numbers are under **Web Analytics** in the Cloudflare dashboard. If you change what is collected, update the Privacy Policy in `index.html` too.
+
 ## What is playable
 
 | Puzzle | Release date (ET) | Source |
