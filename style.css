@@ -696,6 +696,7 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 #help ol { display: grid; gap: 0.67em; padding-inline-start: 1.4em; }
 #help li::marker { color: var(--muted); }
 #help .mark { width: 1.33em; height: 1.33em; font-size: inherit; }
+#archive-title:focus { outline: none; }
 #archive > p { color: var(--muted); }
 #days { max-height: 56svh; overflow: auto; margin-top: 14px; padding: 0; list-style: none; }
 #days :is(a, div) { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 6px 12px; color: inherit; font-weight: 700; text-decoration: none; }
