@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { dashboard, report } from "../analytics.mjs";
+import { dashboard, report, savedReport } from "../analytics.mjs";
 import { render } from "../analytics-view.mjs";
 
 const origin = "https://vctdle.org";
@@ -17,7 +17,8 @@ function fixture() {
   const sql = new DatabaseSync(":memory:");
   sql.exec(readFileSync(new URL("../results.sql",import.meta.url),"utf8"));
   const db = {
-    prepare: query => ({ query, bind(...args) { return {query,args}; } }),
+    prepare: query => ({ query, first: async () => sql.prepare(query).get() ?? null,
+      bind: (...args) => ({query, args, run: async () => sql.prepare(query).run(...args)}) }),
     batch: queries => queries.map(({query,args=[]})=>({results:sql.prepare(query).all(...args)}))
   };
   return {db, sql};
@@ -87,6 +88,25 @@ test("counts browsers once, handles Eastern DST, unfinished games and first-gues
   assert.match(html,/66.7%/);
   assert.doesNotMatch(html,/<details class="archive-toggle">/);
   assert.doesNotMatch(html,/alpha|bravo|charlie|<name>/);
+  sql.close();
+});
+
+test("refreshing within a minute shows the saved report, but never yesterday's", async () => {
+  const {db,sql} = fixture();
+  const now = Date.parse("2026-12-24T04:59:00Z");
+  const play = player => sql.prepare("INSERT INTO starts VALUES (1,?,'2026-12-23 12:00:00')").run(player);
+  play("one");
+  const first = await savedReport(db,now);
+  assert.equal(first.totals.total,1);
+  play("two");
+  assert.deepEqual(await savedReport(db,now+59000),JSON.parse(JSON.stringify(first)));
+  const next = await savedReport(db,now+60000);
+  assert.deepEqual([next.today,next.totals.total],["2026-12-24",2]);
+  play("three");
+  assert.equal((await savedReport(db,now+119999)).totals.total,2);
+  assert.equal((await savedReport(db,now+120000)).totals.total,3);
+  await savedReport(db,Date.parse("2026-12-25T04:59:50Z"));
+  assert.equal((await savedReport(db,Date.parse("2026-12-25T05:00:05Z"))).today,"2026-12-25");
   sql.close();
 });
 

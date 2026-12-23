@@ -81,6 +81,23 @@ async function started(request, env) {
   return json({ saved: true });
 }
 
+// Saving a game. The first result from a browser stands, so the first two only run when it has none yet,
+// and the three run as one transaction. D1 bills by the row, so each puzzle keeps a running total:
+// adding up every result again for every open player card would use up a busy day's allowance.
+const SAVE = [
+  `INSERT INTO totals (puzzle, players, solved, guesses, picks)
+    SELECT ?1, 1, ?4, ?3 * ?4, (SELECT json_group_object(value, 1) FROM json_each(?5))
+    WHERE NOT EXISTS (SELECT 1 FROM results WHERE puzzle = ?1 AND player = ?2)
+    ON CONFLICT (puzzle) DO UPDATE SET
+      players = players + 1, solved = solved + excluded.solved, guesses = guesses + excluded.guesses,
+      picks = json_patch(picks, (SELECT json_group_object(value, 1 + COALESCE(json_extract(totals.picks, '$."' || value || '"'), 0))
+        FROM json_each(?5)))`,
+  // The pros it guessed, each once
+  `INSERT OR IGNORE INTO picks (puzzle, player, pro) SELECT ?1, ?2, value FROM json_each(?3)
+    WHERE NOT EXISTS (SELECT 1 FROM results WHERE puzzle = ?1 AND player = ?2)`,
+  "INSERT OR IGNORE INTO results (puzzle, player, guesses, solved) VALUES (?, ?, ?, ?)",
+];
+
 async function results(request, env, path) {
   if (!env.RESULTS) return json({ error: "No results here" }, 404);
   if (path === "/api/start") return started(request, env);
@@ -100,29 +117,19 @@ async function results(request, env, path) {
     if (env.RESULT_LIMIT && !(await env.RESULT_LIMIT.limit({ key: connection(request) })).success) {
       return json({ error: "Too many results" }, 429);
     }
-    // The first result from a browser stands: replaying a puzzle can't change it.
-    const saved = await env.RESULTS.prepare("INSERT OR IGNORE INTO results (puzzle, player, guesses, solved) VALUES (?, ?, ?, ?)")
-      .bind(puzzle, player, guesses, solved ? 1 : 0).run();
-    // The pros it guessed, each once, and only with the game's first result.
-    const unique = [...new Set(picks)];
-    if (saved.meta?.changes && unique.length) {
-      const pick = env.RESULTS.prepare("INSERT OR IGNORE INTO picks (puzzle, player, pro) VALUES (?, ?, ?)");
-      await env.RESULTS.batch(unique.map(pro => pick.bind(puzzle, player, pro)));
-    }
+    const game = [puzzle, player, guesses, solved ? 1 : 0];
+    const pros = JSON.stringify([...new Set(picks)]);
+    const [total, guessed, result] = SAVE.map(sql => env.RESULTS.prepare(sql));
+    await env.RESULTS.batch([total.bind(...game, pros), guessed.bind(puzzle, player, pros), result.bind(...game)]);
     return json({ saved: true });
   }
   const id = path.match(/^\/api\/difficulty\/(\d+)$/)?.[1];
   if (!id) return json({ error: "Not found" }, 404);
   if (request.method !== "GET") return json({ error: "Use GET" }, 405);
-  const row = await env.RESULTS.prepare(
-    "SELECT COUNT(*) AS players, COALESCE(SUM(solved), 0) AS solved, COALESCE(SUM(CASE WHEN solved = 1 THEN guesses END), 0) AS guesses FROM results WHERE puzzle = ?",
-  ).bind(Number(id)).first();
-  // How many games guessed each pro, for the counts under the guesses
-  const { results: counts = [] } = await env.RESULTS.prepare("SELECT pro, COUNT(*) AS n FROM picks WHERE puzzle = ? GROUP BY pro")
-    .bind(Number(id)).all();
-  const picks = Object.fromEntries(counts.map(({ pro, n }) => [pro, n]));
+  const row = await env.RESULTS.prepare("SELECT players, solved, guesses, picks FROM totals WHERE puzzle = ?")
+    .bind(Number(id)).first() ?? { players: 0, solved: 0, guesses: 0, picks: "{}" };
   // A few seconds of caching keeps a busy day cheap; the card checks again every 10 seconds.
-  const response = json({ players: row.players, solved: row.solved, guesses: row.guesses, picks }, 200, "public, max-age=5");
+  const response = json({ players: row.players, solved: row.solved, guesses: row.guesses, picks: JSON.parse(row.picks) }, 200, "public, max-age=5");
   response.headers.set("Access-Control-Allow-Origin", "*"); // public totals; lets the local preview read them
   return response;
 }

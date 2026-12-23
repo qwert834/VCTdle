@@ -30,3 +30,25 @@ CREATE TABLE IF NOT EXISTS starts (
   started TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (puzzle, player)
 );
+
+-- Running totals per puzzle, which the game reads instead of adding up every result: finished games, solved
+-- games, the guesses those took, and how many games guessed each pro. The Worker adds each result as it saves it.
+CREATE TABLE IF NOT EXISTS totals (
+  puzzle INTEGER PRIMARY KEY,
+  players INTEGER NOT NULL,
+  solved INTEGER NOT NULL,
+  guesses INTEGER NOT NULL,
+  picks TEXT NOT NULL
+);
+-- Adds them up again from the tables above, so running this file also repairs them.
+INSERT OR REPLACE INTO totals (puzzle, players, solved, guesses, picks)
+  SELECT puzzle, COUNT(*), SUM(solved), SUM(solved * guesses),
+    (SELECT json_group_object(pro, n) FROM (SELECT pro, COUNT(*) AS n FROM picks WHERE picks.puzzle = results.puzzle GROUP BY pro))
+  FROM results GROUP BY puzzle;
+
+-- The last analytics report, shown again for a minute.
+CREATE TABLE IF NOT EXISTS saved_report (
+  id INTEGER PRIMARY KEY,
+  made INTEGER NOT NULL,
+  report TEXT NOT NULL
+);

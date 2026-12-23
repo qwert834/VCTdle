@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
 
 // Load the source as a module, because the repository has no package.json.
 const source = await readFile(new URL("../worker.js", import.meta.url), "utf8");
@@ -116,7 +117,7 @@ test("one connection can only send so many results", async () => {
   const site = {
     SCHEDULE: { firstDay: "2020-01-02", puzzles: [{ id: 12, date: "2020-01-02" }] },
     RESULT_LIMIT: { limit: async ({ key }) => ({ success: (counts[key] = (counts[key] ?? 0) + 1) <= 10 }) },
-    RESULTS: { prepare: () => ({ bind: (...values) => ({ run: async () => (saved.push(values), { meta: { changes: 1 } }) }) }) },
+    RESULTS: { prepare: () => ({ bind: (...values) => values }), batch: async statements => saved.push(statements) },
   };
   const send = async (ip, guesses = 3) => (await worker.fetch(new Request("https://example.test/api/result", {
     method: "POST", headers: { "CF-Connecting-IP": ip },
@@ -162,35 +163,19 @@ test("a started game is saved once it's valid", async () => {
 });
 
 test("finished games are saved once and added up per puzzle", async () => {
-  const rows = new Map(), picks = new Set();
+  const sql = new DatabaseSync(":memory:");
+  const setup = await readFile(new URL("../results.sql", import.meta.url), "utf8");
+  sql.exec(setup);
   const RESULTS = {
-    prepare(sql) {
-      return {
-        bind: (...values) => ({
-          async run() {
-            if (sql.includes("INTO picks")) { picks.add(values.join(":")); return { meta: { changes: 1 } }; }
-            const [puzzle, player, guesses, solved] = values;
-            if (rows.has(`${puzzle}:${player}`)) return { meta: { changes: 0 } };
-            rows.set(`${puzzle}:${player}`, { puzzle, guesses, solved });
-            return { meta: { changes: 1 } };
-          },
-          async first() {
-            const mine = [...rows.values()].filter(row => row.puzzle === values[0]);
-            const won = mine.filter(row => row.solved);
-            return { players: mine.length, solved: won.length, guesses: won.reduce((sum, row) => sum + row.guesses, 0) };
-          },
-          async all() {
-            const counts = {};
-            for (const key of picks) {
-              const [puzzle, , ...pro] = key.split(":");
-              if (Number(puzzle) === values[0]) counts[pro.join(":")] = (counts[pro.join(":")] ?? 0) + 1;
-            }
-            return { results: Object.entries(counts).map(([pro, n]) => ({ pro, n })) };
-          },
-        }),
-      };
+    prepare: query => ({ bind: (...values) => ({
+      run: () => sql.prepare(query).run(...values),
+      first: async () => sql.prepare(query).get(...values) ?? null,
+    }) }),
+    async batch(statements) {
+      sql.exec("BEGIN");
+      try { statements.forEach(statement => statement.run()); sql.exec("COMMIT"); }
+      catch (error) { sql.exec("ROLLBACK"); throw error; }
     },
-    batch: statements => Promise.all(statements.map(statement => statement.run())),
   };
   const puzzles = [{ id: 12, date: "2020-01-02" }, { id: 13, date: "2999-01-01" }];
   const site = { SCHEDULE: { firstDay: "2020-01-02", puzzles }, RESULTS };
@@ -206,7 +191,23 @@ test("finished games are saved once and added up per puzzle", async () => {
   assert.equal((await send({ puzzle: 12, player: "x", guesses: 2, solved: true })).status, 400);
   assert.equal((await send({ puzzle: 12, player, guesses: 1, solved: true, picks: ["vlr:1", "vlr:2"] })).status, 400); // more pros than guesses
   assert.equal((await send({ puzzle: 12, player, guesses: 2, solved: true, picks: ["<b>"] })).status, 400);
-  const totals = await worker.fetch(new Request("https://example.test/api/difficulty/12"), site);
-  assert.deepEqual(await totals.json(), { players: 2, solved: 1, guesses: 3, picks: { "vlr:1": 2, "vlr:2": 1, "vlr:3": 1, less: 1 } });
+  const totals = async id => (await worker.fetch(new Request("https://example.test/api/difficulty/" + id), site)).json();
+  const expected = { players: 2, solved: 1, guesses: 3, picks: { "vlr:1": 2, "vlr:2": 1, "vlr:3": 1, less: 1 } };
+  assert.deepEqual(await totals(12), expected);
+  assert.deepEqual(await totals(13), { players: 0, solved: 0, guesses: 0, picks: {} });
+  // Someone who only skipped, and names with characters that mean something in SQL or JSON
+  assert.equal((await send({ puzzle: 12, player: "a".repeat(20), guesses: 1, solved: false })).status, 200);
+  assert.equal((await send({ puzzle: 12, player: "b".repeat(20), guesses: 2, solved: true, picks: ["d'or.é", "a.b"] })).status, 200);
+  const more = { players: 4, solved: 2, guesses: 5, picks: { ...expected.picks, "d'or.é": 1, "a.b": 1 } };
+  assert.deepEqual(await totals(12), more);
+  // Adding everything up again gives the same totals.
+  sql.exec("UPDATE totals SET players = 99, picks = '{}'");
+  sql.exec(setup);
+  assert.deepEqual(await totals(12), more);
+  // If saving fails halfway, nothing is kept, so the game can send it again.
+  sql.exec("CREATE TRIGGER broken BEFORE INSERT ON results BEGIN SELECT RAISE(ABORT, 'broken'); END");
+  await assert.rejects(send({ puzzle: 12, player: "c".repeat(20), guesses: 1, solved: true, picks: ["vlr:1"] }));
+  assert.deepEqual(await totals(12), more);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM picks WHERE player = ?").get("c".repeat(20)).n, 0);
   assert.equal((await worker.fetch(new Request("https://example.test/api/difficulty/12", { method: "DELETE" }), site)).status, 405);
 });
