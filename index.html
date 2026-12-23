@@ -30,7 +30,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=117">
+  <link rel="stylesheet" href="style.css?v=118">
   <link rel="stylesheet" href="player.css?v=9">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -171,6 +171,10 @@
     <section class="board" aria-labelledby="board-title">
       <h2 id="board-title" class="sr">Guesses</h2>
       <div class="table">
+        <div id="region-tip" hidden>
+          <span role="status">Region partial match means the correct player has played in this region before.</span>
+          <button type="button" aria-label="Close region tip">×</button>
+        </div>
         <div class="columns" aria-hidden="true"><span>Player</span><span>Team</span><span>Country</span><span>Region</span><span>Winnings</span></div>
         <ol id="guesses"></ol>
         <div class="legend" aria-label="Match key">
@@ -196,15 +200,13 @@
   <dialog id="help" aria-labelledby="help-title">
     <h2 id="help-title">How to play</h2>
     <ol>
-      <li>Guess the player that made the VCT play.</li>
+      <li>Guess the player that made the VCT play!</li>
       <li>You start with the agent, the map and the event. A wrong guess unlocks the first frame of the clip, and another one unlocks the clip.</li>
-      <li id="help-sound"></li>
-      <li>Team counts VCT league and international appearances, including international Masters and Champions before 2023. Region shows every region the player has played in.</li>
+      <li>Only Tier 1 players are counted, including international Masters and Champions before 2023. Region shows every region the player has played in.</li>
       <li><span class="color-key">Green <b class="mark hit" aria-hidden="true"></b></span> means correct,
         <span class="color-key">yellow <b class="mark partial" aria-hidden="true"></b></span> means partial match,
         and <span class="color-key">red <b class="mark miss" aria-hidden="true"></b></span> means incorrect.</li>
       <li>Winnings are career prize money from VLR.gg. Gold means within 25% of the answer, and the arrow shows whether the answer earned more ↑ or less ↓.</li>
-      <li>Only today’s puzzle counts toward your streak. Use the archive to play earlier days.</li>
     </ol>
     <form method="dialog"><button class="pill filled">Got it</button></form>
   </dialog>
@@ -360,7 +362,7 @@
   <script src="difficulty.js?v=2"></script>
   <script src="player.js?v=9"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=71"></script>
+  <script src="game.js?v=73"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>
 </body>

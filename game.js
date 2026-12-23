@@ -157,9 +157,37 @@
       { month: "short", day: "numeric", year: "numeric" });
   }
 
+  const regionTip = $("region-tip");
+  const regionKey = "guess-the-pro:region-partial";
+  let regionSeen = load(regionKey, false);
+  function firstRegionPartial(guess) {
+    if (regionSeen || !guess || guess.key === solution.key ||
+        rules.compare(guess.values.region, solution.values.region) !== "partial") return false;
+    regionSeen = true;
+    if (load(regionKey, false)) return false; // Another tab may have shown it.
+    save(regionKey, true);
+    // Check games saved before the tip existed, before saving this turn.
+    const byKey = new Map(players.map(p => [p.key, p]));
+    return !released.some(p => {
+      const answer = byKey.get("vlr:" + p.player.id);
+      return answer && readGame(p).guesses.some(g => {
+        const prior = g && byKey.get(g.key);
+        return prior && rules.compare(prior.values.region, answer.values.region) === "partial";
+      });
+    });
+  }
+  regionTip.querySelector("button").onclick = () => { regionTip.hidden = true; };
+  document.addEventListener("click", e => {
+    if (!regionTip.hidden && !regionTip.contains(e.target)) regionTip.hidden = true;
+  }, true);
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") regionTip.hidden = true;
+  });
+
   // guess is a player, or null when the turn was skipped.
   function takeTurn(guess) {
     if (over()) return;
+    regionTip.hidden = true;
     stopIntel();
     // Check again on submit in case another tab already finished this puzzle.
     const saved = openGame();
@@ -170,6 +198,7 @@
       return;
     }
     const before = unlocked().length;
+    const showRegionTip = firstRegionPartial(guess);
     game = rules.takeTurn(game, guess, solution, isDaily && rules.dayKey() === today);
     saveGame();
     sendStart();
@@ -210,6 +239,7 @@
       const land = () => {
         if (game.guesses.length !== turns || gaveUp()) return; // something already moved things on
         renderSide();
+        if (showRegionTip) regionTip.hidden = false;
         const news = misses() === rules.SOUND_AFTER ? "You can now unmute the clip."
           : unlocked().length > before ? `Here’s ${CLUES[unlocked().at(-1)].what}.` : "";
         say(guess ? news : `Skipped. ${news}`.trim());
@@ -1079,7 +1109,6 @@
 
   /* ---------- Start ---------- */
 
-  $("help-sound").textContent = `You can unmute the clip after ${rules.SOUND_AFTER} wrong guesses, or when you solve the puzzle. Commentary may give away the answer.`;
   $("as-of").textContent = window.PLAYERS_AS_OF ? ` · ${window.PLAYERS_AS_OF}` : "";
   render();
   revealClip(false);

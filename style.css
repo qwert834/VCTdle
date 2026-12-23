@@ -570,7 +570,23 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 #note { padding: 6px 0; white-space: pre-line; }
 
 /* Guesses: five boxes in a row, with a strip of labels above them */
-.table { --space: var(--gap); display: grid; gap: var(--space); background: none; }
+.table { --space: var(--gap); position: relative; display: grid; gap: var(--space); background: none; }
+.board:has(#region-tip:not([hidden])) { z-index: 2; }
+#region-tip {
+  position: absolute; bottom: calc(100% + 10px); left: calc(70% + var(--space) / 5);
+  transform: translateX(-50%); width: min(300px, 58cqw);
+  display: flex; align-items: start; gap: 4px; padding: 12px 4px 12px 14px;
+  background: #16212b; color: white; border: 1px solid var(--partial);
+  box-shadow: 0 6px 20px #0006; font-size: 0.9375rem; line-height: 1.35;
+}
+#region-tip::after {
+  content: ""; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  border: 8px solid transparent; border-top-color: var(--partial);
+}
+#region-tip button {
+  flex: none; width: 36px; height: 36px; margin-top: -8px; padding: 0;
+  background: none; border: 0; color: inherit; font-size: 24px; cursor: pointer;
+}
 .columns, .guess { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: var(--space); }
 .columns { background: var(--bar); }
 .columns span { padding-inline: 12px 4px; }
