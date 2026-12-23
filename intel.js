@@ -4,7 +4,10 @@
 window.INTEL = {
   eventClue(event) {
     const name = event.replace(/^(VCT \d{4}) (Americas|EMEA|Pacific|China) (Stage \d+)$/, "$1 Regional $3");
-    if (name === event) return { name, ...this.events[event] };
+    // Every Esports World Cup has the same logo, a wide one in the middle of an empty square.
+    const worldCup = event.startsWith("Esports World Cup")
+      && { logo: "https://owcdn.net/img/6814dc624bb4c.png", darkLogo: true, wideLogo: true };
+    if (name === event) return { name, ...worldCup, ...this.events[event] };
     return { name, regions: [
       { alt: "Americas", logo: "https://owcdn.net/img/640f5ab71dfbb.png" },
       { alt: "EMEA", logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true },
@@ -15,9 +18,17 @@ window.INTEL = {
   // Keyed by the puzzle's event. The coordinates are the host city's, written like VALORANT writes a map's.
   // darkLogo is for a black logo, which is turned white so that it shows.
   events: {
+    "VCT 2021 Masters Berlin": {
+      logo: "https://owcdn.net/img/603bfd7bf3f54.png",
+      place: "Berlin, Germany", coordinates: "52°31'N, 13°24'E",
+    },
     "VCT 2023 Masters Tokyo": {
       logo: "https://owcdn.net/img/603bfd7bf3f54.png",
       place: "Tokyo, Japan", coordinates: "35°41'N, 139°42'E",
+    },
+    "VCT 2023 EMEA League": {
+      logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
+      place: "Berlin, Germany", coordinates: "52°31'N, 13°24'E",
     },
     "VCT 2024 Americas Stage 1": {
       logo: "https://owcdn.net/img/640f5ab71dfbb.png",
@@ -47,11 +58,17 @@ window.INTEL = {
       logo: "https://owcdn.net/img/692fc18a04f4a.png",
       place: "London, United Kingdom", coordinates: "51°30'N, 0°08'W",
     },
+    "Esports World Cup 2026": {
+      place: "Paris, France", coordinates: "48°51'N, 2°21'E",
+    },
     "Valorant Champions 2026": {
       logo: "https://owcdn.net/img/692fc60a022bb.png",
       place: "Shanghai, China", coordinates: "31°14'N, 121°28'E",
     },
     // VLR lists these under the city of their finals, so they leave the place out.
+    "VCT 2025 China Stage 2": {
+      logo: "https://owcdn.net/img/65dd97cea9a25.png",
+    },
     "VCT 2026 Pacific Stage 1": {
       logo: "https://owcdn.net/img/640f5ae002674.png",
     },

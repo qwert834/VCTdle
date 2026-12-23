@@ -779,8 +779,8 @@
       img.addEventListener("error", () => img.replaceWith(...instead));
       return [img];
     };
-    const eventLogo = ({ logo, darkLogo, alt = "" }) =>
-      picture(darkLogo ? "intel-logo dark" : "intel-logo", logo, alt);
+    const eventLogo = ({ logo, darkLogo, wideLogo, alt = "" }) =>
+      picture(`intel-logo${darkLogo ? " dark" : ""}${wideLogo ? " wide" : ""}`, logo, alt);
     const logos = clue.regions
       ? [el("div", { className: "intel-regions" }, ...clue.regions.flatMap(eventLogo))]
       : eventLogo(clue);
@@ -1023,7 +1023,8 @@
     }
     tick();
     beep();
-    // Phones have nothing to point with: a tap shows the countdown, and a tap anywhere else hides it.
+    // Each click spins it. Phones have nothing to point with, so there a tap also shows the countdown,
+    // and a tap anywhere else hides it.
     const picture = spike.querySelector("img");
     const FAST = 5; // clicks a second
     let spins = 0;
@@ -1031,7 +1032,7 @@
     spike.addEventListener("click", event => {
       event.stopPropagation();
       if (spike.classList.contains("gone")) return;
-      spike.classList.toggle("open");
+      if (!matchMedia("(hover: hover)").matches) spike.classList.toggle("open");
       spike.style.setProperty("--spins", ++spins);
       if (!event.detail) return; // holding Enter down isn't clicking
       clicks = [...clicks, event.timeStamp].slice(-FAST);

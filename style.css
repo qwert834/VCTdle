@@ -212,15 +212,15 @@ h1, h2 { text-transform: uppercase; }
   position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; width: clamp(480px, 48vw, 680px); translate: 0 -4px;
   padding: 16px 20px; background: #fff; box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
   visibility: hidden; opacity: 0; pointer-events: none;
-  /* It lingers for a moment, so there's time to get from the spike to the box under the note. */
-  transition: opacity 0.15s 0.6s, translate 0.15s 0.6s, visibility 0s 0.75s;
+  /* It goes as fast as it comes. */
+  transition: opacity 0.08s 0.05s, translate 0.08s 0.05s, visibility 0s 0.13s;
 }
 @media (max-width: 639px) { .spike-time { width: 100%; padding: 10px; } }
-/* Hangs off the bottom right of the note. Only this part catches the mouse: the note lets clicks through. */
+/* Hangs off the bottom right of the note. On touch screens only this part catches taps: the note lets them through. */
 .spike-art {
   position: absolute; top: 100%; right: 0; padding: 9px 16px; border: 0; border-top: 1px solid rgb(15 25 35 / 0.2);
   background: #fff; color: #0f1923; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; pointer-events: auto;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45); clip-path: inset(0 -24px -30px -24px); transition: background 0.15s, box-shadow 0.15s;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45); clip-path: inset(0 -24px -30px -24px); transition: background 0.06s, box-shadow 0.06s;
 }
 /* Pointed at or while pressed, it turns green and glows. Only then, so it does not stay lit after a click. */
 .spike-art:active { background: var(--green); box-shadow: 0 0 8px rgb(75 233 195 / 0.4), 0 6px 18px rgb(0 0 0 / 0.45); }
@@ -241,15 +241,19 @@ h1, h2 { text-transform: uppercase; }
 }
 /* Scale the button separately from the image's pulse and click rotation. */
 @media (hover: hover) {
-  #spike { transition: scale 0.16s ease-out; }
-  #spike:hover { scale: 1.35; transition-duration: 0.5s; }
+  #spike { transition: scale 0.1s ease-out; }
+  #spike:hover { scale: 1.35; }
+  /* Pointing at the note keeps it open, and this fills the gap above it, so the mouse can get from the spike to the box. */
+  .spike-time { pointer-events: auto; }
+  #spike { position: relative; z-index: 6; }
+  #spike:hover::after { content: ""; position: absolute; inset: 100% 0 -20px; }
   .spike:hover ~ .spike-time {
     visibility: visible; opacity: 1; translate: 0;
-    transition: opacity 0.15s 0.5s, translate 0.15s 0.5s, visibility 0s 0.5s;
+    transition: opacity 0.08s 0.05s, translate 0.08s 0.05s, visibility 0s 0.05s;
   }
 }
 .spike:is(:focus-visible, .open) ~ .spike-time, .spike-time:is(:hover, :has(:focus-visible)) {
-  visibility: visible; opacity: 1; translate: 0; transition: opacity 0.15s, translate 0.15s;
+  visibility: visible; opacity: 1; translate: 0; transition: opacity 0.08s, translate 0.08s;
 }
 .spike:is(.gone, [hidden]) ~ .spike-time { display: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -430,6 +434,7 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 .intel-name { color: var(--text); font: 400 11cqw/1.05 var(--font-display); text-transform: uppercase; }
 .intel-logo { width: 11cqw; height: 11cqw; margin-block: 2.4cqw; object-fit: contain; object-position: left; }
 .intel-logo.dark { filter: invert(1); }
+.intel-logo.wide { height: 2.6cqw; object-fit: cover; } /* cuts off the empty space above and below it */
 .intel-regions { display: flex; gap: 1.5cqw; }
 .intel-regions .intel-logo { width: 9.5cqw; height: 9.5cqw; object-position: center; }
 .intel-event { color: var(--text); font-weight: 700; font-size: 1.15em; }
