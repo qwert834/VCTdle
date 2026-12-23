@@ -11,6 +11,9 @@
   probe.volume = 0.5;
   const setsVolume = new Promise((done) => setTimeout(() => done(probe.volume === 0.5)));
 
+  // Firefox on Android can't draw a video on a canvas: it stays black (bugzilla.mozilla.org/show_bug.cgi?id=1526207).
+  const drawsVideo = !/Android.*Firefox\//.test(globalThis.navigator?.userAgent ?? "");
+
   // The volume is remembered for the next clip. Clips still start muted.
   const VOLUME = "guess-the-pro:volume";
   function savedVolume() {
@@ -75,9 +78,13 @@
 
   function clipPlayer(host, src, { clip, blurs = [], tags = [], hide = [], canUnmute = false, transition }, fail) {
     // Only the composited frame is visible. The original cannot flash through on a seek.
+    // Where that can't work, a clip with nothing to cover shows its video instead.
     const video = make("video", { muted: true, playsInline: true, preload: "auto" });
-    const frame = make("canvas", { className: "clip-frame" });
-    frame.setAttribute("aria-label", "Tournament clip");
+    const frame = make("canvas");
+    const direct = !drawsVideo && !blurs.length && !tags.length && !hide.length;
+    const shown = direct ? video : frame;
+    shown.className = "clip-frame";
+    shown.setAttribute("aria-label", "Tournament clip");
     const ctx = frame.getContext("2d", { alpha: false });
     const start = clip.start ?? 0;
     let end, finished = false, revealed = false, unmuteAllowed = Boolean(canUnmute), animation;
@@ -141,7 +148,7 @@
     speaker.append(sound, level);
     controls.append(play, seek, time, speaker);
     showVolume();
-    host.replaceChildren(frame, big, controls);
+    host.replaceChildren(shown, big, controls);
 
     function showVolume() {
       speaker.hidden = !unmuteAllowed;
@@ -159,7 +166,7 @@
     }
 
     function draw(at) {
-      if (holding || video.seeking || video.readyState < 2 || at < start || at >= end) return;
+      if (direct || holding || video.seeking || video.readyState < 2 || at < start || at >= end) return;
       if (!revealed && hide.some(([from, to]) => at >= from && at < to)) {
         ctx.clearRect(0, 0, frame.width, frame.height);
         return;
@@ -233,7 +240,9 @@
       }
       stopSnippet = stop;
       holding = true;
-      load(clip.reveal, 0, false);
+      // The video itself goes black while it swaps, so if that's what shows, wait until it's covered.
+      if (direct) video.pause();
+      else load(clip.reveal, 0, false);
       big.hidden = true;
       // Playing it got the first picture loaded (iPhones need that). Start over now it can be seen.
       film.pause();
@@ -241,7 +250,7 @@
       await Promise.race([new Promise((done) => { film.onseeked = done; }), sleep(500)]);
       if (mine !== run) return;
       picture.draw();
-      frame.after(picture.canvas);
+      shown.after(picture.canvas);
       film.playbackRate = paceAt(0);
       film.play().catch(() => { if (mine === run) cancelReveal(); });
       let waitingSince;
@@ -252,6 +261,7 @@
         if (film.playbackRate !== pace) film.playbackRate = pace;
         if (holding && film.currentTime >= transition.cover) {
           waitingSince ??= now;
+          if (direct && loaded === src && !revealBroken) load(clip.reveal, 0, false);
           if (pictureReady() || now - waitingSince > 8000) {
             release();
             if (!revealBroken) video.play().catch(() => {});
@@ -269,6 +279,7 @@
 
     function release() {
       holding = false;
+      if (direct && revealed && loaded === src && !revealBroken) return load(clip.reveal, 0, false); // stopped before the swap
       if (video.readyState >= 1) play.disabled = seek.disabled = false;
       big.hidden = !video.paused || play.disabled;
       draw(video.currentTime);
@@ -284,7 +295,7 @@
     // A copy of the blurred picture slides away over the unblurred one.
     function coverForWipe() {
       host.querySelector(".clip-wipe")?.remove();
-      if (video.readyState < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (direct || video.readyState < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const cover = make("div", { className: "clip-wipe" });
       const copy = make("canvas", { width: frame.width, height: frame.height });
       copy.getContext("2d").drawImage(frame, 0, 0);
@@ -335,7 +346,7 @@
       }
     }
 
-    frame.onclick = toggle;
+    shown.onclick = toggle;
     seek.oninput = () => seek.valueAsNumber >= end - start ? finish() : jump(seek.valueAsNumber);
     video.onloadedmetadata = () => {
       end = Math.min(clip.end ?? Infinity, video.duration);

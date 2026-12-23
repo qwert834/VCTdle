@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 // Exercise the real player controls without fetching media.
-function playerFor(clip, { fixedVolume = false, storage = new Map() } = {}) {
+function playerFor(clip, { fixedVolume = false, storage = new Map(), userAgent = "", blurs = [[5, 5, 10, 10]] } = {}) {
   let video, masked;
   const context = {
     clearRect() {},
@@ -36,12 +36,28 @@ function playerFor(clip, { fixedVolume = false, storage = new Map() } = {}) {
   const window = {};
   vm.runInNewContext(fs.readFileSync(require.resolve("../player.js"), "utf8"),
     {
-      window, document, Event, setTimeout,
+      window, document, Event, setTimeout, navigator: { userAgent },
       localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)) },
     });
-  const player = window.createPlayer(host, { clip, blurs: [[5, 5, 10, 10]] });
+  const player = window.createPlayer(host, { clip, blurs });
   return { player, host, video, document, masked: () => masked };
 }
+
+test("Firefox on Android shows the video itself, unless names have to be covered", () => {
+  const firefox = "Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0";
+  const chrome = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
+  const desktop = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0";
+  const shows = (userAgent, blurs) => {
+    const shown = playerFor({ file: "test.mp4", censored: true }, { userAgent, blurs }).host.children[0];
+    assert.equal(shown.className, "clip-frame");
+    assert.equal(typeof shown.onclick, "function");
+    return shown.tag;
+  };
+  assert.equal(shows(firefox, []), "video");
+  assert.equal(shows(firefox), "canvas");
+  assert.equal(shows(chrome, []), "canvas");
+  assert.equal(shows(desktop, []), "canvas");
+});
 
 test("playback icons and accessible labels follow playback and seeking", () => {
   const { host, video } = playerFor({ file: "test.mp4" });
