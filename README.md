@@ -77,7 +77,7 @@ Progress, streaks and theme preferences live in the browser. The Worker uses a r
 
 The group icon below a guessed player shows that pro's count for the puzzle. Unfinished games are excluded. Your own finished game can be included.
 
-**Our difficulty** shows the team's prediction. After 20 finishes, the live rank uses solve rate and average turns on wins. The card refreshes every 10 seconds while visible and shows the number of finishes from 100 onward.
+**Our predicted difficulty** shows the team's prediction. Under it, the card says "BANG!!!" when the live rank matches and "lol" when it's two or more ranks off. After 20 finishes, the live rank uses solve rate and average turns on wins. The card refreshes every 10 seconds while visible and shows the number of finishes from 100 onward.
 
 ## Cloudflare deployment
 

@@ -23,7 +23,7 @@
 // summary  Shown once the game is over.
 // stats    For the player card after a win: [label, value] pairs from the event's VLR stats page.
 //          Four fit in a row. The headshot and profile link come from the player's id.
-// prediction  Optional: the rank we think the puzzle is, shown in the player card's Our difficulty,
+// prediction  Optional: the rank we think the puzzle is, shown in the player card's Our predicted difficulty,
 //          like prediction: "Gold". Iron (easiest), Bronze, Silver, Gold, Platinum, Diamond,
 //          Ascendant, Immortal or Radiant (hardest). Without one, it's worked out from popularity.js.
 

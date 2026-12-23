@@ -499,13 +499,12 @@
       showRank(live.level);
       level.textContent = showCount ? `${live.label} · ${n.toLocaleString()} players` : live.label;
       stats.textContent = `${live.average.toLocaleString()} guesses on average · ${Math.round(100 * live.solvedShare)}% solved it`;
-      const off = predicted ? predicted.level - live.level : null;
-      verdict.textContent = off === null ? "" : off === 0 ? "Spot on so far."
-        : `Players found it ${Math.abs(off)} ${Math.abs(off) === 1 ? "rank" : "ranks"} ${off > 0 ? "easier" : "harder"} than we thought.`;
+      const off = predicted ? Math.abs(predicted.level - live.level) : null;
+      verdict.textContent = off === 0 ? "BANG!!!" : off >= 2 ? "lol" : "";
       return;
     }
     showRank(predicted?.level ?? null);
-    level.textContent = !predicted ? "Not rated yet" : results ? "Our difficulty until enough players finish" : "Our difficulty";
+    level.textContent = !predicted ? "Not rated yet" : results ? "Our predicted difficulty until enough players finish" : "Our predicted difficulty";
     stats.textContent = `${n.toLocaleString()} ${n === 1 ? "player has" : "players have"} finished so far`;
     verdict.textContent = results ? "We'll compare once enough players have finished." : "";
   }

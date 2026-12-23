@@ -94,8 +94,8 @@ globalThis.VCTDifficulty = (() => {
     results: {
       enough: 20,       // fewer players than this, and the card shows the prediction
       easy: 1.5,        // average guesses (of those who solved it) that alone scores Iron
-      hard: 8,          // ...and Radiant
-      gaveUp: 0.5,      // share giving up that alone scores Radiant
+      hard: 7,          // ...and Radiant
+      gaveUp: 0.4,      // share giving up that alone scores Radiant
       weights: { guesses: 0.7, gaveUp: 0.3 },
     },
   };
