@@ -444,7 +444,61 @@
   function showPickCounts(results) {
     pickCounts = results?.picks ?? null;
     for (const row of $("guesses").children) showPickCount(row);
+    if ($("reward").open) showRewardPicks();
   }
+
+  function showRewardPicks() {
+    const answerCount = $("reward-count");
+    answerCount.hidden = !pickCounts;
+    if (pickCounts) {
+      const n = pickCounts[solution.key] ?? 0;
+      answerCount.textContent = n.toLocaleString();
+      answerCount.title = `${n.toLocaleString()} ${n === 1 ? "player" : "players"} guessed ${answer.name}`;
+      answerCount.append(el("span", { className: "sr", textContent: n === 1 ? " player guessed correctly" : " players guessed correctly" }));
+    }
+    const box = $("reward-picks");
+    const top = rules.otherPicks(players, solution, pickCounts);
+    box.hidden = !top.length;
+    // Keep loaded portraits in place during the live refresh.
+    top.forEach((p, i) => {
+      const count = pickCounts[p.key];
+      let card = box.children[i];
+      if (card?.dataset.pro !== p.key) {
+        const face = el("div", { className: "face" });
+        showFace(face, p.photo);
+        card = el("div", { className: "other-pick" }, face,
+          el("div", { className: "pick-caption" },
+            el("strong", { textContent: p.name }), el("span", { className: "pick-count" })));
+        card.dataset.pro = p.key;
+        if (box.children[i]) box.children[i].replaceWith(card);
+        else box.append(card);
+      }
+      card.querySelector(".pick-count").textContent = count.toLocaleString();
+      card.title = `${p.name} · ${count.toLocaleString()} ${count === 1 ? "guess" : "guesses"}`;
+      card.setAttribute("role", "img");
+      card.setAttribute("aria-label", card.title);
+    });
+    while (box.children.length > top.length) box.lastElementChild.remove();
+    fitRewardNames();
+  }
+
+  function fitRewardNames() {
+    if (!$("reward").open) return;
+    for (const name of document.querySelectorAll("#reward-name, #reward-picks strong")) {
+      name.style.fontSize = "";
+      name.classList.remove("wrap-name");
+      const width = name.clientWidth;
+      if (width && name.scrollWidth > width) {
+        const size = parseFloat(getComputedStyle(name).fontSize);
+        const minimum = name.id === "reward-name" ? 14 : 10;
+        const fitted = Math.floor(size * (width - 1) / name.scrollWidth);
+        name.style.fontSize = Math.max(minimum, fitted) + "px";
+        if (fitted < minimum) name.classList.add("wrap-name");
+      }
+    }
+  }
+  new ResizeObserver(fitRewardNames).observe($("reward"));
+  document.fonts.addEventListener("loadingdone", fitRewardNames);
   function rankRow() {
     const row = $("reward-ranks");
     if (!row.children.length) {
@@ -591,6 +645,7 @@
     showResults(null);
     say("", "reward-note");
     $("reward").showModal();
+    showRewardPicks();
     updateClock();
     followResults();
   }

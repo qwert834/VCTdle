@@ -54,6 +54,16 @@ test("team tiles put the latest team first, including a return to a former team"
   }
 });
 
+test("the player card ranks other guesses, excluding the answer and missing players", () => {
+  const { players: roster, solution } = rules.roster(players, players[0]);
+  const top = counts => rules.otherPicks(roster, solution, counts).map(p => p.key);
+  assert.deepEqual(top(null), []);
+  assert.deepEqual(top({ "vlr:1": 100, "vlr:2": 0 }), []);
+  assert.deepEqual(top({ "vlr:1": 1, "vlr:3": 2 }), ["vlr:3"]);
+  assert.deepEqual(top({ "vlr:1": 20, "vlr:2": 4, "vlr:3": 4, "vlr:4": 8, "vlr:999": 90 }),
+    ["vlr:4", "vlr:2"]);
+});
+
 test("every team and region counts, and some overlap is a partial match", () => {
   assert.equal(states("1", { id: "2", name: "Loyal" }), "partial hit partial partial");
   assert.equal(states("3", { id: "2", name: "Loyal" }), "miss miss miss miss");

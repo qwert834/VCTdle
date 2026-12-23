@@ -161,6 +161,12 @@ globalThis.VCTRules = (() => {
     return { players: profiles, guessable, solution };
   }
 
+  // The roster is alphabetical, so ties keep a consistent order.
+  function otherPicks(players, solution, counts) {
+    return players.filter(p => p.key !== solution.key && counts?.[p.key] > 0)
+      .sort((a, b) => counts[b.key] - counts[a.key]).slice(0, 2);
+  }
+
   // $599,629
   const money = amount => "$" + String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
@@ -212,5 +218,5 @@ globalThis.VCTRules = (() => {
     return totals;
   }
 
-  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, stats };
+  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, otherPicks, stats };
 })();
