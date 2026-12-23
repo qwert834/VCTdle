@@ -108,7 +108,7 @@ export async function report(db, now = Date.now()) {
 export async function dashboard(request, env, schedule) {
   const headers = {
     "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow",
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' https://owcdn.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' https://owcdn.net https://media.valorant-api.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     // no-referrer makes browsers send Origin: null on form POSTs, including sign-out.
     "Referrer-Policy": "same-origin", "X-Content-Type-Options": "nosniff"
   };

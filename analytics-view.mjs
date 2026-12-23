@@ -28,6 +28,15 @@ const local = path => /^[\w][\w ./-]*$/.test(path ?? "") && !path.includes("..")
 const remote = url => /^https:\/\/owcdn\.net\/[\w./-]+$/.test(url ?? "") ? url : "";
 const day = d => new Date(d).toLocaleDateString("en-US", {weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
 
+// The rank icons the game shows (rankIcon in game.js), in the order of the levels in difficulty.js.
+const RANKS = ["Iron","Bronze","Silver","Gold","Platinum","Diamond","Ascendant","Immortal","Radiant"];
+const RANK_ICONS = "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04";
+function rank(label) {
+  const i = RANKS.indexOf(label);
+  if (i < 0) return `<span class="rank">${escape(label ?? "No prediction")}</span>`;
+  return `<img class="rank" src="${RANK_ICONS}/${Math.min(3*i+5,27)}/largeicon.png" alt="${label}" title="${label}">`;
+}
+
 // The player card each upcoming puzzle ends on, with the answer, so it stays behind the password.
 function card(p, photos) {
   const pl = p.player ?? {}, clip = p.clip ?? {};
@@ -39,11 +48,12 @@ function card(p, photos) {
     /^\d+$/.test(p.matchId ?? "") && `<a href="https://www.vlr.gg/${p.matchId}">VLR match</a>`,
     /^\d+$/.test(pl.id ?? "") && `<a href="https://www.vlr.gg/player/${pl.id}">VLR player</a>`,
   ].filter(Boolean).join("");
+  // VLR's image host refuses images requested without a referrer, which this page's policy leaves out.
   return `<article class="card">
     ${still ? `<img class="still" src="${still}" alt="First frame" loading="lazy">` : ""}
     <div class="body">
-      <div class="line"><small>#${p.number} · ${day(p.date)}</small><span class="rank">${escape(p.prediction ?? "No prediction")}</span></div>
-      <div class="who">${photo ? `<img src="${photo}" alt="" loading="lazy">` : ""}<div><strong>${escape(pl.name ?? "?")}</strong><small>${facts}</small></div></div>
+      <div class="line"><small>#${p.number} · ${day(p.date)}</small>${rank(p.prediction)}</div>
+      <div class="who">${photo ? `<img src="${photo}" alt="" loading="lazy" referrerpolicy="strict-origin">` : ""}<div><strong>${escape(pl.name ?? "?")}</strong><small>${facts}</small></div></div>
       <p class="play">${escape(p.title ?? "")} as ${escape(p.agent ?? "")}<br><small>${escape(p.event ?? "")} · round ${escape(p.round ?? "?")}</small></p>
       ${stats ? `<div class="stats">${stats}</div>` : ""}
       ${p.summary ? `<p>${escape(p.summary)}</p>` : ""}
@@ -101,7 +111,7 @@ header button{background:#293947;color:white;font:inherit;padding:8px 14px;borde
 header button:hover{background:#425260}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:16px}
 .card{padding:0;border-top-color:#9981f4;color:#abbac6}.card .still{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#0b1218}
-.card .body{padding:14px 16px 16px}.card strong{font-size:28px}.rank{color:#bbaaff;font-weight:bold}
+.card .body{padding:14px 16px 16px}.card strong{font-size:28px}.rank{color:#bbaaff;font-weight:bold}img.rank{width:44px;height:44px;object-fit:contain}
 .who{display:flex;gap:12px;align-items:center;margin-top:10px}.who img{width:56px;height:56px;object-fit:cover;background:#0b1218}
 .who small{display:block}.play{color:#f4f7fa}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
 .stats div{background:#0b1218;padding:6px 8px}.stats b{display:block;color:white;font-weight:normal;font-size:18px}

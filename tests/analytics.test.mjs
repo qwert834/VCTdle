@@ -126,15 +126,16 @@ test("signed-in dashboard shows upcoming puzzles as player cards, numbered after
     event:"VCT 2026 China Stage 2",still:"stills/"+id+".jpg",prediction:"Radiant",clip:{file:"clips/batch 2/clip-0"+id+".mp4"},
     player:{id:String(4700+id),name,team:"Wuxi Titan Esports Club"},stats:[["ACS","177"]],summary:name+" won round 18.",...extra});
   const schedule = {puzzles:[puzzle(90,"2026-12-24","<Haodong>"),puzzle(1,"2026-12-21","released"),puzzle(2,"2026-12-23","Less",
-    {still:"../secret.jpg"})], photos:{"4790":"https://owcdn.net/img/a.png","4702":"https://evil.example/x.png"}};
+    {still:"../secret.jpg",prediction:"<Wood>"})], photos:{"4790":"https://owcdn.net/img/a.png","4702":"https://evil.example/x.png"}};
   const page = await dashboard(get(cookie),{...env,RESULTS:db},schedule);
-  assert.match(page.headers.get("Content-Security-Policy"),/img-src 'self' https:\/\/owcdn\.net;/);
+  assert.match(page.headers.get("Content-Security-Policy"),/img-src 'self' https:\/\/owcdn\.net https:\/\/media\.valorant-api\.com;/);
   const html = await page.text();
   const cards = html.split('<article class="card">').slice(1);
   assert.equal(cards.length,2);
   assert.match(cards[0],/#2 · Wed, Dec 23[\s\S]*Less/);
-  assert.match(cards[1],/#3 · Thu, Dec 24[\s\S]*Radiant[\s\S]*&lt;Haodong&gt;/);
-  assert.match(cards[1],/src="https:\/\/owcdn\.net\/img\/a\.png"/);
+  assert.match(cards[1],/#3 · Thu, Dec 24[\s\S]*\/27\/largeicon\.png" alt="Radiant"[\s\S]*&lt;Haodong&gt;/);
+  assert.match(cards[0],/<span class="rank">&lt;Wood&gt;<\/span>/);
+  assert.match(cards[1],/src="https:\/\/owcdn\.net\/img\/a\.png"[^>]* referrerpolicy="strict-origin"/);
   assert.match(cards[1],/src="\/stills\/90\.jpg"/);
   assert.match(cards[1],/href="\/clips\/batch%202\/clip-090\.mp4"/);
   assert.doesNotMatch(html,/evil\.example|secret\.jpg|<Haodong>/);
