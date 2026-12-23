@@ -18,7 +18,7 @@ Guesses are unlimited. Skips count toward your total. Confirming a surrender end
 
 Each guess compares **team, country, region and career winnings**. Green means correct, yellow means a partial match and red means incorrect. For winnings, yellow means the difference is at most 25% of the larger amount. The arrow points toward the answer's earnings.
 
-Only players with qualifying Tier 1 appearances are guessable. Team comparisons include VCT international leagues, LOCK//IN, international Masters and Champions, including international events before 2023. Team search and region history use the broader VCT record.
+Only players with qualifying Tier 1 appearances are guessable. Team comparisons include VCT international leagues, LOCK//IN, international Masters and Champions, including international events before 2023. Team search and region history use the broader VCT record, except that Pacific and China only count when the player had a Tier 1 team there.
 
 Puzzles unlock at **midnight Eastern time** (`America/New_York`). Only games finished on their release date count toward Daily Stats and streaks. The calendar opens the archive. Puzzle links such as [#1](https://vctdle.org/#1) open a released play directly. If a date has no puzzle, the home page offers the latest release.
 

@@ -56,6 +56,9 @@ COUNTRIES = {
 # Players whose VLR.gg flag differs from how they are usually described, by VLR id.
 COUNTRY_FIXES = {"17976": "Canada"}  # florescent
 
+# Names players also go by that VLR.gg's stats don't show, by VLR id. Search finds these too.
+ALIASES = {"817": ["FNS"]}  # FiNESSE
+
 ROLES = ("Duelist", "Initiator", "Controller", "Sentinel")
 
 
@@ -245,24 +248,37 @@ def home_region(event, year, player, played):
     return next(iter(regions))
 
 
-def tier_one_teams(seasons, team_names):
-    """Count international appearances and league members in that season only."""
+def tier_one_rows(seasons):
+    """International appearances and league members in that season only."""
     # Guests from Challengers can play Stage 2 without joining the league.
     members = {(year, event["region"], row["team"])
                for event, year, rows in seasons
                if year >= 2023 and event.get("region")
                and event["event"].endswith((" League", " Kickoff", " Stage 1"))
                for row in rows}
-    history = defaultdict(list)
     for event, year, rows in seasons:
         for row in rows:
-            if event.get("region") and (year, event["region"], row["team"]) not in members:
-                continue
-            teams = history[row["id"]]
-            name = team_names[row["team"]]
-            if name not in teams:
-                teams.append(name)
+            if not event.get("region") or (year, event["region"], row["team"]) in members:
+                yield event, year, row
+
+
+def tier_one_teams(seasons, team_names):
+    history = defaultdict(list)
+    for _, _, row in tier_one_rows(seasons):
+        teams = history[row["id"]]
+        name = team_names[row["team"]]
+        if name not in teams:
+            teams.append(name)
     return history
+
+
+def main_regions(regions, tier_one):
+    """Every region played in, but Pacific and China only with a Tier 1 team there.
+
+    Chinese teams and players had to enter Pacific events before China had its own league.
+    """
+    return [region for region in dict.fromkeys(regions)
+            if region not in ("Pacific", "China") or not tier_one or region in tier_one]
 
 
 def build_roster(config, site, known=()):
@@ -280,6 +296,9 @@ def build_roster(config, site, known=()):
                 played[row["team"], year].add(home_region(event, year, row, played))
     team_names.update(config.get("teams", {}))
     tier_one = tier_one_teams(seasons, team_names)
+    tier_one_regions = defaultdict(set)
+    for event, year, row in tier_one_rows(seasons):
+        tier_one_regions[row["id"]].add(home_region(event, year, row, played))
 
     players, unknown = {}, Counter()
     for event, year, rows in seasons:
@@ -299,7 +318,8 @@ def build_roster(config, site, known=()):
     for number, player in players.items():
         old = known.get(number, {})
         name = player["names"][-1]
-        earlier = [*old.get("aliases", []), *filter(None, [old.get("name")]), *player["names"]]
+        earlier = [*ALIASES.get(number, []), *old.get("aliases", []),
+                   *filter(None, [old.get("name")]), *player["names"]]
         total = sum(player["roles"].values())
         entry = {
             "id": number,
@@ -310,7 +330,7 @@ def build_roster(config, site, known=()):
             # In the order first played, but with the latest team last.
             "teams": [team for team in dict.fromkeys(player["teams"]) if team != player["teams"][-1]]
                      + player["teams"][-1:],
-            "regions": list(dict.fromkeys(player["regions"])),
+            "regions": main_regions(player["regions"], tier_one_regions[number]),
             "roles": [role for role, maps in player["roles"].most_common() if maps >= MAIN_ROLE * total],
             # Only Tier 1 players can be guessed, so only they need winnings.
             "winnings": find_winnings(site, number) if tier_one[number] else None,

@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import update_players
 
@@ -83,6 +84,28 @@ class RosterTests(unittest.TestCase):
         self.assertEqual(players[1]["teams"], ["FNATIC"])
         self.assertEqual(players[1]["country"], "United Kingdom")
         self.assertNotIn("aliases", players[1])
+
+    def test_listed_nicknames_are_added_to_the_generated_player(self):
+        with mock.patch.object(update_players, "ALIASES", {"10": ["Nick"]}):
+            players, _ = update_players.build_roster(self.config, self.site)
+        self.assertEqual(players[0]["aliases"], ["Nick", "Former"])
+
+    def test_pacific_and_china_need_a_tier_one_team_there(self):
+        # The first event isn't Tier 1, so its region goes once the player joins a Chinese league.
+        self.config["events"][1].update(event="VCT 2025 China Stage 1", region="China")
+        players, _ = update_players.build_roster(self.config, self.site)
+        self.assertEqual(players[0]["regions"], ["China"])
+        self.assertEqual(update_players.main_regions(["Pacific", "China"], {"Pacific", "China"}),
+                         ["Pacific", "China"])
+        self.assertEqual(update_players.main_regions(["EMEA", "Pacific", "China"], {"China"}),
+                         ["EMEA", "China"])
+        self.assertEqual(update_players.main_regions(["Pacific"], set()), ["Pacific"])
+
+    def test_a_team_can_have_its_own_region_at_an_event(self):
+        self.config["events"][1]["regions"] = {"Apeks": "China"}
+        players, _ = update_players.build_roster(self.config, self.site)
+        self.assertEqual(players[0]["regions"], ["Pacific", "China"])
+        self.assertEqual(players[1]["regions"], ["EMEA"])
 
     def test_team_tile_requires_a_qualifying_appearance_for_that_player(self):
         def season(label, year, *teams, region="Pacific"):
