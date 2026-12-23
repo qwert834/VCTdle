@@ -767,9 +767,9 @@
   }
 
   function drawIntel() {
-    const { agents = {}, maps = {}, events = {} } = window.INTEL || {};
+    const { agents = {}, maps = {} } = window.INTEL || {};
     const { agent, map, event } = puzzle;
-    const { logo, darkLogo, place, coordinates } = events[event] || {};
+    const clue = window.INTEL?.eventClue(event) ?? { name: event };
     const art = (kind, id, file) => `https://media.valorant-api.com/${kind}/${id}/${file}.png`;
     const line = (className, textContent) => textContent ? [el("p", { className, textContent })] : [];
     // Anything that has no picture, or whose picture doesn't load, is written out or left out.
@@ -779,13 +779,18 @@
       img.addEventListener("error", () => img.replaceWith(...instead));
       return [img];
     };
+    const eventLogo = ({ logo, darkLogo, alt = "" }) =>
+      picture(darkLogo ? "intel-logo dark" : "intel-logo", logo, alt);
+    const logos = clue.regions
+      ? [el("div", { className: "intel-regions" }, ...clue.regions.flatMap(eventLogo))]
+      : eventLogo(clue);
     $("intel").replaceChildren(
       ...picture("intel-map", maps[map] && art("maps", maps[map], "splash"), ""),
       ...picture("intel-agent", agents[agent] && art("agents", agents[agent], "fullportrait"), agent, line("intel-agent intel-name", agent)),
       el("div", { className: "intel-text" },
         ...line("intel-name", map),
-        ...picture(darkLogo ? "intel-logo dark" : "intel-logo", logo, ""),
-        ...line("intel-event", event), ...line("", place), ...line("intel-coordinates", coordinates)));
+        ...logos,
+        ...line("intel-event", clue.name), ...line("", clue.place), ...line("intel-coordinates", clue.coordinates)));
   }
 
   function showClue(name) {

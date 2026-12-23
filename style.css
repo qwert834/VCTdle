@@ -430,6 +430,8 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 .intel-name { color: var(--text); font: 400 11cqw/1.05 var(--font-display); text-transform: uppercase; }
 .intel-logo { width: 11cqw; height: 11cqw; margin-block: 2.4cqw; object-fit: contain; object-position: left; }
 .intel-logo.dark { filter: invert(1); }
+.intel-regions { display: flex; gap: 1.5cqw; }
+.intel-regions .intel-logo { width: 9.5cqw; height: 9.5cqw; object-position: center; }
 .intel-event { color: var(--text); font-weight: 700; font-size: 1.15em; }
 .intel-coordinates { font-variant-numeric: tabular-nums; }
 

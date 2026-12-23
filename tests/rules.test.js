@@ -138,6 +138,25 @@ test("old misses resume without erasing the original daily result in the archive
   assert.equal(rules.resume({ guesses: [null], finished: "Missed" }).finished, undefined);
 });
 
+test("only regional stages hide the league and location in intel", () => {
+  const window = {};
+  require("node:vm").runInNewContext(fs.readFileSync(path.join(__dirname, "../intel.js"), "utf8"), { window });
+  const { INTEL } = window;
+  const regions = ["Americas", "EMEA", "Pacific", "China"];
+  for (const region of regions) {
+    const clue = INTEL.eventClue(`VCT 2024 ${region} Stage 1`);
+    assert.equal(clue.name, "VCT 2024 Regional Stage 1");
+    assert.deepEqual(Array.from(clue.regions, r => r.alt), regions);
+    assert.equal(new Set(clue.regions.map(r => r.logo)).size, 4);
+    assert.equal(clue.place, undefined);
+    assert.equal(clue.coordinates, undefined);
+  }
+  assert.equal(INTEL.eventClue("VCT 2026 Pacific Stage 2").name, "VCT 2026 Regional Stage 2");
+  for (const name of ["VCT 2024 Masters Shanghai", "Valorant Champions 2026", "VCT 2026 EMEA Kickoff"]) {
+    assert.deepEqual({ ...INTEL.eventClue(name) }, { name, ...INTEL.events[name] });
+  }
+});
+
 test("every puzzle's agent, map, event and still can be shown", () => {
   globalThis.window = {};
   require("../puzzles.js");

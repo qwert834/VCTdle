@@ -2,6 +2,16 @@
 // A puzzle names its agent, map and event, and they are looked up here. The art loads from
 // valorant-api.com by these ids, which are listed at https://valorant-api.com/v1/agents and /v1/maps.
 window.INTEL = {
+  eventClue(event) {
+    const name = event.replace(/^(VCT \d{4}) (Americas|EMEA|Pacific|China) (Stage \d+)$/, "$1 Regional $3");
+    if (name === event) return { name, ...this.events[event] };
+    return { name, regions: [
+      { alt: "Americas", logo: "https://owcdn.net/img/640f5ab71dfbb.png" },
+      { alt: "EMEA", logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true },
+      { alt: "Pacific", logo: "https://owcdn.net/img/640f5ae002674.png" },
+      { alt: "China", logo: "https://owcdn.net/img/65dd97cea9a25.png" },
+    ] };
+  },
   // Keyed by the puzzle's event. The coordinates are the host city's, written like VALORANT writes a map's.
   // darkLogo is for a black logo, which is turned white so that it shows.
   events: {
