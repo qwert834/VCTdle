@@ -85,11 +85,12 @@ test("counts browsers once, handles Eastern DST, unfinished games and first-gues
   assert.deepEqual({...data.games.find(g=>g.puzzle===3)},{puzzle:3,started:3,finished:2,won:1,average:1});
   const html = render(data,[{id:3,date:data.today,player:{name:"<name>"}}]);
   assert.match(html,/66.7%/);
+  assert.doesNotMatch(html,/<details class="archive-toggle">/);
   assert.doesNotMatch(html,/alpha|bravo|charlie|<name>/);
   sql.close();
 });
 
-test("reporting starts at Eastern midnight Dec 21 without renumbering puzzles", async () => {
+test("audience reporting starts Dec 21 but puzzle performance covers the full archive", async () => {
   const {db,sql} = fixture();
   sql.exec(`INSERT INTO starts VALUES (1,'early','2026-12-21 04:59:59'),(2,'same','2026-12-20 14:00:00'),
     (3,'same','2026-12-21 05:00:00'),(4,'same','2026-12-22 05:00:00');
@@ -97,10 +98,12 @@ test("reporting starts at Eastern midnight Dec 21 without renumbering puzzles", 
   const data = await report(db,Date.parse("2026-12-22T12:00:00Z"));
   assert.deepEqual({...data.totals},{total:2,monthly:2,weekly:2,totalReturning:1,monthlyReturning:1,weeklyReturning:1});
   assert.deepEqual(data.rows.map(r=>[r.day,r.active,r.fresh,r.retained]),[["2026-12-21",2,2,1],["2026-12-22",1,0,0]]);
-  assert.deepEqual(data.games.map(g=>g.puzzle).sort(),[3,4]);
-  const html = render(data,[19,20,21,22].map(id=>({id:id-18,date:"2026-12-"+id,player:{name:"test"}})));
-  assert.match(html,/href="\/#3"/);
-  assert.doesNotMatch(html,/Dec 19|Dec 20|href="\/#1"/);
+  assert.deepEqual(data.games.map(g=>g.puzzle).sort(),[1,2,3,4]);
+  assert.deepEqual({...data.games.find(g=>g.puzzle===2)},{puzzle:2,started:1,finished:1,won:1,average:1});
+  const html = render(data,[18,19,20,21,22].map(day=>({id:day-18,date:"2026-12-"+day,player:{name:"test"}})));
+  assert.deepEqual([...html.matchAll(/href="\/#(\d+)"/g)].map(m=>m[1]),["5","4","3","2","1"]);
+  assert.match(html,/<details class="archive-toggle"><summary aria-controls="puzzle-performance">.*Show all 5 puzzles.*Show latest 3 puzzles/);
+  assert.match(html,/#1<\/a> test <small>Dec 18<\/small><\/th>\s*<td>0<\/td><td>0<\/td>/);
   sql.close();
 });
 

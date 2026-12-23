@@ -79,8 +79,6 @@ export function render({ today, firstDay, totals, rows, games }, puzzles, upcomi
       ${i % Math.ceil(rows.length/5) === 0 ? "<small>"+date(r.day)+"</small>" : ""}</div>`;
   }).join("");
   const entries = puzzles.map((p,i) => {
-    // Keep the original archive number even when earlier rows are hidden.
-    if (p.date < firstDay) return "";
     const g = games.find(row => row.puzzle === p.id) || { started:0, finished:0, won:0 };
     return `<tr><th scope="row"><a href="/#${i+1}">#${i+1}</a> ${escape(p.player.name)} <small>${date(p.date)}</small></th>
       <td>${number(g.started)}</td><td>${number(g.finished)}</td><td>${rate(g.finished,g.started)}</td>
@@ -106,6 +104,10 @@ small,p,article,th,summary{color:#abbac6}p{margin:12px 0 0}small{font-size:13px}
 .scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;margin-top:12px}
 td,th{padding:12px 9px;border-bottom:1px solid #30404b;font-weight:400}th:first-child{text-align:left}tbody th{color:white}
 th small,th a{margin:0 6px}thead{font-size:14px}details{margin-top:6px}
+.performance:has(.archive-toggle:not([open])) tbody tr:nth-child(n+4),
+.archive-toggle[open] .expand,.archive-toggle:not([open]) .collapse{display:none}
+.archive-toggle summary{color:#52e2ca;padding:10px 0;width:fit-content}
+.archive-toggle summary:hover{text-decoration:underline}
 @media(max-width:660px){.grid{grid-template-columns:1fr 1fr}.chart{height:132px}.day small{font-size:11px}body{font-size:15px}}
 header button{background:#293947;color:white;font:inherit;padding:8px 14px;border:0;cursor:pointer}
 header button:hover{background:#425260}
@@ -130,8 +132,10 @@ header button:hover{background:#425260}
 <details><summary>Daily breakdown</summary><div class="scroll"><table><thead><tr><th>Date</th><th>Active</th><th>New</th><th>Returning</th><th>Back next day</th></tr></thead><tbody>
 ${rows.map((r,i)=>`<tr><th>${date(r.day)}</th><td>${number(r.active)}</td><td>${number(r.fresh)}</td><td>${number(r.active-r.fresh)}</td><td>${i<complete.length?rate(r.retained,r.fresh):"—"}</td></tr>`).reverse().join("")}
 </tbody></table></div></details></section>
-<section><h2>Puzzle performance</h2><div class="scroll"><table><thead><tr><th>Puzzle</th><th>Started</th><th>Finished</th><th>Completion</th><th>Wins / finishes</th><th>Avg turns on wins</th></tr></thead>
-<tbody>${entries}</tbody></table></div><p>Totals include archive plays of puzzles released since ${date(firstDay)}, ${firstDay.slice(0,4)}. Turns include skips.</p></section>
+<section class="performance"><h2>Puzzle performance</h2><div class="scroll"><table id="puzzle-performance"><thead><tr><th>Puzzle</th><th>Started</th><th>Finished</th><th>Completion</th><th>Wins / finishes</th><th>Avg turns on wins</th></tr></thead>
+<tbody>${entries}</tbody></table></div>
+${puzzles.length > 3 ? `<details class="archive-toggle"><summary aria-controls="puzzle-performance"><span class="expand">Show all ${puzzles.length} puzzles</span><span class="collapse">Show latest 3 puzzles</span></summary></details>` : ""}
+<p>Totals include all recorded plays, including archive plays. Turns include skips.</p></section>
 <section><h2>Upcoming puzzles</h2>${upcoming.length ? `<div class="cards">${upcoming.map(p => card(p, photos)).join("")}</div>` : "<p>Nothing scheduled after today.</p>"}
 <p>Answers for puzzles that aren't out yet. Only signed-in visitors see this section.</p></section>
 <p>Players are distinct browser IDs with a recorded start or finish. Browsers and devices count separately. Visits without a guess or skip and repeat attempts without a new record are excluded.</p>

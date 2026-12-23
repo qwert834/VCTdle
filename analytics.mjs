@@ -94,11 +94,11 @@ export async function report(db, now = Date.now()) {
       SELECT d.i, COUNT(d.player) AS active, SUM(d.fresh) AS fresh, COUNT(n.player) AS retained
       FROM daily d LEFT JOIN daily n ON n.player = d.player AND n.i = d.i + 1 AND d.fresh
       GROUP BY d.i`).bind(...bounds.slice(0,-1).flatMap((b,i) => [b, bounds[i+1]]), cutoff, cutoff),
-    db.prepare(`WITH finishes AS (SELECT * FROM results WHERE finished >= ?),
-      games AS (SELECT puzzle,player FROM starts WHERE started >= ? UNION SELECT puzzle,player FROM finishes)
+    // Puzzle performance covers the full archive, independent of the audience reporting window.
+    db.prepare(`WITH games AS (SELECT puzzle,player FROM starts UNION SELECT puzzle,player FROM results)
       SELECT puzzle, COUNT(*) AS started, COUNT(finished) AS finished, COALESCE(SUM(solved),0) AS won,
       AVG(CASE WHEN solved THEN guesses END) AS average
-      FROM games LEFT JOIN finishes USING(puzzle,player) GROUP BY puzzle`).bind(cutoff, cutoff)
+      FROM games LEFT JOIN results USING(puzzle,player) GROUP BY puzzle`)
   ]);
   const rows = days.slice(0,30).map(day => ({ day, active: 0, fresh: 0, retained: 0 }));
   for (const row of trend.results) Object.assign(rows[row.i], row);
