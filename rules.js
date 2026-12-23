@@ -97,6 +97,25 @@ globalThis.VCTRules = (() => {
     const spelled = name.replace(/[0345]/g, digit => letters[digit]);
     return [name, spelled.replaceAll("1", "i"), spelled.replaceAll("1", "l")];
   });
+  // Exact tags rank ahead of incidental name fragments, especially for short tags like TL.
+  function searchPlayers(players, text, tags = {}, used = new Set()) {
+    const q = normalize(text);
+    if (!q) return [];
+    const ranked = Array.from({ length: 6 }, () => []);
+    for (const player of players) {
+      if (used.has(player.key)) continue;
+      const names = searchNames(player);
+      const teams = player.searchTeams;
+      if (names.includes(q)) ranked[0].push(player);
+      else if (teams.some(t => tags[t] && normalize(tags[t]) === q)) ranked[1].push(player);
+      else if (names.some(n => n.startsWith(q))) ranked[2].push(player);
+      else if (names.some(n => n.includes(q))) ranked[3].push(player);
+      else if (teams.some(t => normalize(t).startsWith(q))) ranked[4].push(player);
+      else if (teams.some(t => normalize(t).includes(q))) ranked[5].push(player);
+    }
+    return ranked.flat().slice(0, 40);
+  }
+
   const known = value => value && !["unknown", "not listed"].includes(normalize(value));
   const unique = values => [...new Set(values.filter(known))];
 
@@ -111,12 +130,17 @@ globalThis.VCTRules = (() => {
   // Keep full team history searchable, but only compare Tier 1 appearances.
   function profile(p) {
     const teams = p.teams || [p.team];
+    // Older rosters can list a returning player's latest team at its first appearance.
+    const latest = teams.at(-1);
+    const history = unique(p.tier1Teams ?? teams).reverse();
+    const current = history.indexOf(latest);
+    if (current > 0) history.unshift(...history.splice(current, 1));
     return {
       key: p.id != null ? "vlr:" + p.id : normalize(p.name),
-      name: p.name, aliases: p.aliases || [], photo: p.photo, team: teams.at(-1),
+      name: p.name, aliases: p.aliases || [], photo: p.photo, team: latest,
       searchTeams: unique(teams),
       values: {
-        team: unique(p.tier1Teams ?? teams),
+        team: history,
         country: unique([p.country]),
         region: unique(p.regions || [p.region]),
       },
@@ -188,5 +212,5 @@ globalThis.VCTRules = (() => {
     return totals;
   }
 
-  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, compare, roster, results, stats };
+  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, stats };
 })();

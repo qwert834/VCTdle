@@ -9,6 +9,8 @@ Each event has
   stages   the stages that count, when the page also covers qualifiers. Showmatches never count.
 Next to the events, "teams" gives a VLR team id the name to use. It joins teams that are one
 organisation and settles names. All other teams go by the name at their latest event.
+The optional partners section lists VLR team IDs by region. Their current players and
+substitutes count immediately, even before the season's first match.
 
 To add an event, put it at the end of the list and run this script. Pages of finished events
 are kept in .vlr-cache, and photos already in players.js are reused, so only new events and
@@ -44,7 +46,7 @@ COUNTRIES = {
     "in": "India", "is": "Iceland", "it": "Italy", "jo": "Jordan", "jp": "Japan",
     "kh": "Cambodia", "kr": "South Korea", "kw": "Kuwait", "kz": "Kazakhstan",
     "lb": "Lebanon", "lt": "Lithuania", "lv": "Latvia", "ma": "Morocco", "mk": "North Macedonia",
-    "mn": "Mongolia", "mo": "Macau", "mx": "Mexico", "my": "Malaysia", "nl": "Netherlands",
+    "md": "Moldova", "mn": "Mongolia", "mo": "Macau", "mx": "Mexico", "my": "Malaysia", "nl": "Netherlands",
     "no": "Norway", "nz": "New Zealand", "pe": "Peru", "ph": "Philippines", "pk": "Pakistan",
     "pl": "Poland", "pt": "Portugal", "ro": "Romania", "rs": "Serbia", "ru": "Russia",
     "sa": "Saudi Arabia", "se": "Sweden", "sg": "Singapore", "si": "Slovenia",
@@ -57,7 +59,7 @@ COUNTRIES = {
 COUNTRY_FIXES = {"17976": "Canada"}  # florescent
 
 # Names players also go by that VLR.gg's stats don't show, by VLR id. Search finds these too.
-ALIASES = {"817": ["FNS"]}  # FiNESSE
+ALIASES = {"817": ["FNS"], "3520": ["kangkang"]}
 
 ROLES = ("Duelist", "Initiator", "Controller", "Sentinel")
 
@@ -267,8 +269,9 @@ def tier_one_teams(seasons, team_names):
     for _, _, row in tier_one_rows(seasons):
         teams = history[row["id"]]
         name = team_names[row["team"]]
-        if name not in teams:
-            teams.append(name)
+        if name in teams:
+            teams.remove(name)
+        teams.append(name)
     return history
 
 
@@ -281,7 +284,7 @@ def main_regions(regions, tier_one):
             if region not in ("Pacific", "China") or not tier_one or region in tier_one]
 
 
-def build_roster(config, site, known=()):
+def build_roster(config, site, known=(), *, team_tags=None):
     """known is the previous list of players. Their photos and earlier names are kept."""
     if not config.get("events"):
         raise ValueError("The roster config has no events")
@@ -295,6 +298,14 @@ def build_roster(config, site, known=()):
             if event.get("region"):
                 played[row["team"], year].add(home_region(event, year, row, played))
     team_names.update(config.get("teams", {}))
+    for partners in config.get("partners", {}).get("teams", {}).values():
+        team_names.update(partners)
+    # Keep the VLR stats tag with its canonical team, even after players transfer.
+    if team_tags is not None:
+        for _, _, rows in seasons:
+            for row in rows:
+                if row["tag"]:
+                    team_tags[team_names[row["team"]]] = row["tag"]
     tier_one = tier_one_teams(seasons, team_names)
     tier_one_regions = defaultdict(set)
     for event, year, row in tier_one_rows(seasons):
@@ -367,13 +378,73 @@ def read_roster(path):
     return json.JSONDecoder().raw_decode(text[start:])[0] if start >= 0 else []
 
 
+def partner_players(page):
+    """Read the players section only. Staff also have player links on VLR."""
+    section = re.split(r"Current\s+Roster", page, flags=re.I)
+    if len(section) != 2:
+        raise ValueError("Missing VLR current roster")
+    section = re.split(r">\s*staff\s*</div>", section[1], flags=re.I)[0]
+    for row in re.findall(r'<div class="team-roster-item">\s*(.*?)</a>', section, re.S):
+        status = first(r'team-roster-item-name-role">([^<]+)', row)
+        if status.lower() not in ("", "sub"):
+            continue
+        number = first(r'href="/player/(\d+)/', row)
+        name = first(r'team-roster-item-name-alias">.*?</i>\s*([^<]+)', row)
+        if not number or not name:
+            raise ValueError("Missing player name or ID in partner roster")
+        yield number, name, first(r'flag mod-([a-z]+)', row), first(r'<img src="(//owcdn.net/img/[^"]+)"', row)
+
+
+def add_partners(players, tags, partners, site):
+    """Merge by VLR ID without promoting a player's past Challengers teams to Tier 1."""
+    by_id = {p["id"]: p for p in players}
+    assigned = {}
+    for region, teams in partners.items():
+        for team_id, team in teams.items():
+            page = site.get(f"/team/{team_id}/", keep=False)
+            tags[team] = first(r'team-header-tag">([^<]+)', page) or team
+            for number, name, flag, photo in partner_players(page):
+                if number in assigned:
+                    raise ValueError(f"{name} listed on both {assigned[number]} and {team}")
+                assigned[number] = team
+                if number not in by_id:
+                    player = {"id": number, "name": name, "teams": [], "regions": [], "roles": []}
+                    if photo:
+                        player["photo"] = "https:" + photo
+                    by_id[number] = player
+                    players.append(player)
+                player = by_id[number]
+                if player["name"] != name:
+                    player.setdefault("aliases", []).append(player["name"])
+                    player["name"] = name
+                player["country"] = COUNTRY_FIXES.get(number, COUNTRIES.get(flag, player.get("country", "Unknown")))
+                for key in ("teams", "tier1Teams"):
+                    if key in player:
+                        player[key] = [t for t in player[key] if t != team] + [team]
+                if region not in player["regions"]:
+                    player["regions"].append(region)
+                if "winnings" not in player:
+                    amount = find_winnings(site, number)
+                    if amount is not None:
+                        player["winnings"] = amount
+    players.sort(key=lambda p: (p["name"].casefold(), int(p["id"])))
+
+
 def write_roster(config_path, output, site):
     config = json.loads(config_path.read_text(encoding="utf-8-sig"))
-    players, unknown = build_roster(config, site, read_roster(output))
+    tags = {}
+    players, unknown = build_roster(config, site, read_roster(output), team_tags=tags)
+    as_of = config["events"][-1]["event"]
+    if partners := config.get("partners"):
+        add_partners(players, tags, partners["teams"], site)
+        as_of += f" + {partners['season']} partner rosters"
+    searchable = {team for p in players if p.get("tier1Teams", p["teams"]) for team in p["teams"]}
+    tags = {team: tag for team, tag in tags.items() if team in searchable}
     rows = ",\n".join("  " + json.dumps(player, ensure_ascii=False) for player in players)
     output.write_text(
         "// VCT player history from VLR.gg. Made by update_players.py.\n"
-        f"window.PLAYERS_AS_OF = {json.dumps(config['events'][-1]['event'], ensure_ascii=False)};\n"
+        f"window.PLAYERS_AS_OF = {json.dumps(as_of, ensure_ascii=False)};\n"
+        f"window.TEAM_TAGS = {json.dumps(tags, ensure_ascii=False, sort_keys=True, indent=2)};\n"
         f"window.PLAYERS = [\n{rows}\n];\n",
         encoding="utf-8",
     )

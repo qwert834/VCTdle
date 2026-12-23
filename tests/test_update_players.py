@@ -135,6 +135,36 @@ class RosterTests(unittest.TestCase):
         self.assertEqual([p["country"] for p in players], ["Canada", "Unknown"])
         self.assertEqual(warnings, {"flag xx of New": 1})
 
+    def test_team_tags_follow_canonical_names_and_former_teams(self):
+        self.config["events"][-1]["event"] = "Next event Stage 1"
+        self.config_path.write_text(json.dumps(self.config), encoding="utf-8")
+        update_players.write_roster(self.config_path, self.output, self.site)
+        first = self.output.read_text(encoding="utf-8")
+        self.assertIn('"First Team": "ABC"', first)
+        self.assertIn('"FNATIC": "FNC"', first)
+
+    def test_partner_signings_count_immediately_and_exclude_staff_and_inactive(self):
+        def member(number, status=""):
+            return f'''<div class="team-roster-item"><a href="/player/{number}/test">
+                <div class="team-roster-item-name-alias"><i class="flag mod-us"></i>Player{number}</div>
+                <div class="team-roster-item-name-role">{status}</div></a></div>'''
+
+        self.site["/team/99/"] = (
+            '<h2 class="wf-title team-header-tag">G2</h2>Current Roster<div>players</div>'
+            + member(1) + member(2, "Sub") + member(3, "Inactive") + '<div>staff</div>' + member(4))
+        self.site["/player/2/"] = "Total Winnings</div><span>$1,234</span>"
+        players = [{"id": "1", "name": "Player1", "teams": ["Old", "DRX"], "tier1Teams": ["DRX"],
+                    "regions": ["Pacific"], "winnings": 50}]
+        tags = {}
+        update_players.add_partners(players, tags, {"Americas": {"99": "G2 Esports"}}, self.site)
+        self.assertEqual(tags, {"G2 Esports": "G2"})
+        self.assertEqual([p["id"] for p in players], ["1", "2"])
+        self.assertEqual(players[0]["teams"], ["Old", "DRX", "G2 Esports"])
+        self.assertEqual(players[0]["tier1Teams"], ["DRX", "G2 Esports"])
+        self.assertEqual(players[0]["regions"], ["Pacific", "Americas"])
+        self.assertEqual(players[1]["teams"], ["G2 Esports"])
+        self.assertEqual(players[1]["winnings"], 1234)
+
     def test_write_roster_uses_latest_event_and_reuses_existing_profiles(self):
         update_players.write_roster(self.config_path, self.output, self.site)
         first = self.output.read_text(encoding="utf-8")

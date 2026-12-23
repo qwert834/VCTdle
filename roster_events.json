@@ -1,4 +1,14 @@
 {
+  "partners": {
+    "season": 2027,
+    "source": "https://valorantesports.com/en-US/valorantesports/partner-teams",
+    "teams": {
+      "Americas": {"120": "100 Thieves", "11058": "G2 Esports", "2355": "KRÜ Esports", "2359": "LEVIATÁN", "6961": "LOUD", "7386": "MIBR", "1034": "NRG", "2": "Sentinels"},
+      "EMEA": {"397": "BBL Esports", "2593": "FNATIC", "1184": "FUT Esports", "12694": "Gentle Mates", "8877": "Karmine Corp", "1001": "Team Heretics", "474": "Team Liquid", "2059": "Team Vitality"},
+      "Pacific": {"277": "Crazy Raccoon", "4050": "FULL SENSE", "23700": "GAM Esports", "17": "Gen.G", "624": "Paper Rex", "878": "Rex Regum Qeon", "14": "T1", "5448": "ZETA DIVISION"},
+      "China": {"1119": "All Gamers", "12010": "Bilibili Gaming", "1120": "EDward Gaming", "13576": "JD Gaming", "12685": "Trace Esports", "731": "TYLOO", "1224": "Weibo Gaming", "13581": "Xi Lai Gaming"}
+    }
+  },
   "events": [
     {"event": "VCT 2021 LATAM Stage 1 Challengers 1", "url": "https://www.vlr.gg/event/stats/285/champions-tour-latam-stage-1-challengers-1", "region": "Americas", "stages": ["Main Event: LAS", "Main Event: LAN"]},
     {"event": "VCT 2021 Brazil Stage 1 Challengers 1", "url": "https://www.vlr.gg/event/stats/292/champions-tour-brazil-stage-1-challengers-1", "region": "Americas", "stages": ["Main Event"]},

@@ -44,6 +44,16 @@ test("columns are team, country, region and role, in that order", () => {
   assert.deepEqual(rules.results(all[0], solution).map(r => r.label), ["Team", "Country", "Region", "Winnings"]);
 });
 
+test("team tiles put the latest team first, including a return to a former team", () => {
+  for (const tier1Teams of [undefined, ["FNATIC", "KRÜ Esports"]]) {
+    const mover = { ...players[0], tier1Teams };
+    const { solution } = rules.roster([mover], mover);
+    assert.deepEqual(rules.results(solution, solution)[0].values, ["FNATIC", "KRÜ Esports"]);
+    assert.equal(solution.team, "FNATIC");
+    assert.deepEqual(solution.searchTeams, mover.teams);
+  }
+});
+
 test("every team and region counts, and some overlap is a partial match", () => {
   assert.equal(states("1", { id: "2", name: "Loyal" }), "partial hit partial partial");
   assert.equal(states("3", { id: "2", name: "Loyal" }), "miss miss miss miss");
@@ -206,4 +216,32 @@ test("search ignores accents and finds earlier names", () => {
 test("search reads numbers as letters", () => {
   assert.deepEqual(rules.searchNames({ name: "Wo0t" }), ["wo0t", "woot", "woot"]);
   assert.deepEqual(rules.searchNames({ name: "ANGE1" }), ["ange1", "angei", "angel"]);
+});
+
+test("KangKang and VLR team tags find current and former players", () => {
+  const window = {};
+  require("node:vm").runInNewContext(fs.readFileSync(path.join(__dirname, "../players.js"), "utf8"), { window });
+  const { PLAYERS, TEAM_TAGS } = window;
+  const { guessable } = rules.roster(PLAYERS, PLAYERS[0]);
+  const search = (q, used) => rules.searchPlayers(guessable, q, TEAM_TAGS, used);
+  const kk = search(" KangKang ")[0];
+  assert.equal(kk.name, "ZmjjKK");
+  assert.ok(rules.names(kk).includes("kangkang"));
+  assert.ok(search("edg").includes(kk));
+  assert.ok(!search("EDG", new Set([kk.key])).includes(kk));
+  for (const team of new Set(guessable.flatMap(p => p.searchTeams))) {
+    const tag = TEAM_TAGS[team];
+    assert.ok(tag, team);
+    const found = new Set(search(tag));
+    for (const p of guessable.filter(p => p.searchTeams.includes(team))) {
+      assert.ok(found.has(p), `${tag} should find ${p.name}`);
+    }
+  }
+  const former = guessable.find(p => p.searchTeams.includes("Team Liquid") && p.team !== "Team Liquid");
+  assert.ok(former);
+  for (const query of ["TL", "Team Liquid"]) {
+    const match = search(query).find(p => p.key === former.key);
+    assert.equal(match.team, former.searchTeams.at(-1));
+  }
+  assert.ok(!former.values.team.includes("TL"));
 });

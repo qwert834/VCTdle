@@ -617,21 +617,9 @@
   let active = -1;
   let picked = null;
 
-  // Names that start with the text come first, then names that contain it, then teams.
   function find(text) {
-    const q = rules.normalize(text);
-    if (!q) return [];
     const used = new Set(game.guesses.filter(Boolean).map(p => p.key));
-    const rank = (p) => {
-      const names = rules.searchNames(p);
-      const teams = p.searchTeams.map(rules.normalize);
-      return names.some(n => n.startsWith(q)) ? 0 : names.some(n => n.includes(q)) ? 1
-        : teams.some(t => t.startsWith(q)) ? 2 : teams.some(t => t.includes(q)) ? 3 : 4;
-    };
-    return guessable
-      .filter((p) => rank(p) < 4 && !used.has(p.key))
-      .sort((a, b) => rank(a) - rank(b))
-      .slice(0, 40);
+    return rules.searchPlayers(guessable, text, window.TEAM_TAGS, used);
   }
 
   function showOptions() {

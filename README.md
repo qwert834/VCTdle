@@ -18,7 +18,9 @@ Guesses are unlimited. Skips count toward your total. Confirming a surrender end
 
 Each guess compares **team, country, region and career winnings**. Green means correct, yellow means a partial match and red means incorrect. For winnings, yellow means the difference is at most 25% of the larger amount. The arrow points toward the answer's earnings.
 
-Only players with qualifying Tier 1 appearances are guessable. Team comparisons include VCT international leagues, LOCK//IN, international Masters and Champions, including international events before 2023. Team search and region history use the broader VCT record, except that Pacific and China only count when the player had a Tier 1 team there.
+Players qualify through Tier 1 appearances or a place on a 2027 partner roster. Team comparisons include VCT international leagues, LOCK//IN, international Masters and Champions, including international events before 2023. Active players and substitutes count for their partner team and region immediately. Inactive players and staff keep only their qualifying history. Pacific and China require a Tier 1 team in that region or a partner roster spot there.
+
+Search accepts names, aliases, full team names and VLR tags. A former team can bring up a player, and the dropdown always shows the latest team in the roster data. Run `python update_players.py` to rebuild event history and refresh the [32 partner teams](https://valorantesports.com/en-US/valorantesports/partner-teams) from VLR. The deployed site uses the resulting `players.js` snapshot.
 
 Puzzles unlock at **midnight Eastern time** (`America/New_York`). Only games finished on their release date count toward Daily Stats and streaks. The calendar opens the archive. Puzzle links such as [#1](https://vctdle.org/#1) open a released play directly. If a date has no puzzle, the home page offers the latest release.
 
