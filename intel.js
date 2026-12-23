@@ -3,7 +3,7 @@
 // valorant-api.com by these ids, which are listed at https://valorant-api.com/v1/agents and /v1/maps.
 window.INTEL = {
   eventClue(event) {
-    const name = event.replace(/^(VCT \d{4}) (Americas|EMEA|Pacific|China) (Stage \d+)$/, "$1 Regional $3");
+    const name = event.replace(/^(VCT \d{4}) (Americas|EMEA|Pacific|China) (League|Stage \d+)$/, "$1 Regional $3");
     // Every Esports World Cup has the same logo, a wide one in the middle of an empty square.
     const worldCup = event.startsWith("Esports World Cup")
       && { logo: "https://owcdn.net/img/6814dc624bb4c.png", darkLogo: true, wideLogo: true };

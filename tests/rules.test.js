@@ -138,11 +138,16 @@ test("old misses resume without erasing the original daily result in the archive
   assert.equal(rules.resume({ guesses: [null], finished: "Missed" }).finished, undefined);
 });
 
-test("only regional stages hide the league and location in intel", () => {
+test("regional leagues and stages hide the region and location in intel", () => {
   const window = {};
   require("node:vm").runInNewContext(fs.readFileSync(path.join(__dirname, "../intel.js"), "utf8"), { window });
   const { INTEL } = window;
   const regions = ["Americas", "EMEA", "Pacific", "China"];
+  const league = INTEL.eventClue("VCT 2023 EMEA League");
+  assert.equal(league.name, "VCT 2023 Regional League");
+  assert.deepEqual(Array.from(league.regions, r => r.alt), regions);
+  assert.equal(league.place, undefined);
+  assert.equal(league.coordinates, undefined);
   for (const region of regions) {
     const clue = INTEL.eventClue(`VCT 2024 ${region} Stage 1`);
     assert.equal(clue.name, "VCT 2024 Regional Stage 1");
