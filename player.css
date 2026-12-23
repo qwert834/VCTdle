@@ -87,7 +87,7 @@
   left: 4px;
   width: 28px;
   padding: 8px 0;
-  background: rgb(0 0 0 / 0.8);
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.8)); /* shows up on bright footage */
   visibility: hidden;
   opacity: 0;
   transition: opacity 0.15s, visibility 0.15s;
