@@ -75,6 +75,9 @@ window.INTEL = {
     "VCT 2026 Americas Stage 2": {
       logo: "https://owcdn.net/img/640f5ab71dfbb.png",
     },
+    "VCT 2026 EMEA Stage 1": {
+      logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
+    },
     "VCT 2026 EMEA Stage 2": {
       logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
     },

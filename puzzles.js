@@ -34,7 +34,7 @@ window.PUZZLES = [
   {
     id: 128,
     matchId: "644660", round: 20,
-    date: "2026-12-27",
+    date: "2026-12-28",
     title: "An ace on Split",
     event: "VCT 2026 Pacific Stage 1",
     player: { id: "4056", name: "Sylvan", team: "Team Secret", region: "Pacific", country: "South Korea", role: "Controller" },
@@ -47,7 +47,7 @@ window.PUZZLES = [
   {
     id: 127,
     matchId: "449011", round: 18,
-    date: "2026-12-26",
+    date: "2026-12-27",
     title: "An ace on Abyss",
     event: "VCT 2025 Masters Bangkok",
     player: { id: "3993", name: "jawgemo", team: "G2 Esports", region: "Americas", country: "Cambodia", role: "Duelist" },
@@ -56,6 +56,19 @@ window.PUZZLES = [
     clip: { file: "clips/batch 2/clip-127.mp4", reveal: "clips/batch 2/clip-127-unblurred.mp4", start: 0, end: 23.3, censored: true },
     summary: "jawgemo won round 18 for G2 Esports against T1 on Abyss, VCT 2025 Masters Bangkok.",
     stats: [["ACS", "220"], ["K:D", "1.06"], ["ADR", "142.9"], ["Most kills", "29"]],
+  },
+  {
+    id: 22,
+    matchId: "660383", round: 13,
+    date: "2026-12-26",
+    title: "A clutch on Pearl",
+    event: "VCT 2026 EMEA Stage 1",
+    player: { id: "49346", name: "echo", team: "Eternal Fire", region: "EMEA", country: "Turkey", role: "Sentinel" },
+    agent: "Cypher", map: "Pearl", still: "stills/22.jpg",
+    prediction: "Immortal",
+    clip: { file: "clips/clip-022.mp4", reveal: "clips/batch 1/clip-022-unblurred.mp4", start: 0, end: 5.3, censored: true },
+    summary: "echo won round 13 for Eternal Fire against FUT Esports on Pearl, VCT 2026 EMEA Stage 1.",
+    stats: [["ACS", "215"], ["K:D", "1.06"], ["ADR", "138.3"], ["Most kills", "25"]],
   },
   {
     id: 11,
