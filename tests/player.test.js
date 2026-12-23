@@ -43,6 +43,29 @@ function playerFor(clip, { fixedVolume = false, storage = new Map() } = {}) {
   return { player, host, video, document, masked: () => masked };
 }
 
+test("playback icons and accessible labels follow playback and seeking", () => {
+  const { host, video } = playerFor({ file: "test.mp4" });
+  const [, center, controls] = host.children;
+  const [toggle, seek] = controls.children;
+  Object.assign(video, { paused: true, duration: 10, currentTime: 0,
+    requestVideoFrameCallback() { return 1; }, cancelVideoFrameCallback() {} });
+  video.onloadedmetadata();
+  assert.equal(toggle.attributes["aria-label"], "Play");
+  video.paused = false;
+  video.onplay();
+  assert.equal(toggle.attributes["aria-label"], "Pause");
+  video.paused = true;
+  video.onpause();
+  assert.equal(toggle.attributes["aria-label"], "Play");
+  video.onended();
+  assert.equal(toggle.attributes["aria-label"], "Replay");
+  assert.equal(center.attributes["aria-label"], "Replay");
+  seek.value = 2;
+  seek.oninput();
+  assert.equal(toggle.attributes["aria-label"], "Play");
+  assert.equal(center.attributes["aria-label"], "Play");
+});
+
 test("optional audio does not remove local masks or reveal names", () => {
   const { player, host, video, masked } = playerFor({ file: "test.mp4", start: 1, end: 10 });
   Object.assign(video, { videoWidth: 160, videoHeight: 90, duration: 11, readyState: 2 });

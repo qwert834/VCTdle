@@ -2,7 +2,7 @@
   "use strict";
 
   const make = (tag, props = {}) => Object.assign(document.createElement(tag), props);
-  const button = (textContent, onclick) => make("button", { type: "button", className: "pill", textContent, onclick });
+  const button = (className, onclick) => make("button", { type: "button", className, onclick });
   const clock = (time) => `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, "0")}`;
 
   // iPhones and iPads only change the volume with their own buttons, so the slider is left out there.
@@ -87,7 +87,7 @@
     // second at which it hides the whole picture. While holding, the blurred picture stays up.
     let holding = false, run = 0, snippetFile, stopSnippet;
 
-    const play = button("Play", toggle);
+    const play = button("clip-toggle", toggle);
     // The speaker mutes and unmutes. Its slider stands above it while it's pointed at (player.css).
     // On a touch screen the first tap opens the slider, so it only mutes once the slider is up.
     let opening = false;
@@ -123,11 +123,15 @@
       slides = can;
       showVolume();
     });
-    const big = button("", toggle);
-    big.className = "clip-play";
+    const big = button("clip-play", toggle);
     big.hidden = true;
     big.tabIndex = -1; // the controls have a Play button for the keyboard
-    big.setAttribute("aria-label", "Play");
+    function showAction(action) {
+      play.setAttribute("aria-label", action);
+      play.title = action;
+      big.setAttribute("aria-label", action);
+    }
+    showAction("Play");
     const seek = make("input", { type: "range", min: 0, step: 0.01, value: 0 });
     seek.setAttribute("aria-label", "Clip position");
     const time = make("span", { textContent: "Loading…" });
@@ -299,7 +303,7 @@
     function finish() {
       video.pause();
       finished = true;
-      play.textContent = "Replay";
+      showAction("Replay");
       progress(end - start);
     }
 
@@ -314,7 +318,7 @@
 
     function jump(value) {
       finished = false;
-      play.textContent = video.paused ? "Play" : "Pause";
+      showAction(video.paused ? "Play" : "Pause");
       video.currentTime = start + value;
       progress(value);
     }
@@ -348,14 +352,14 @@
     video.onloadeddata = video.onseeked = () => draw(video.currentTime);
     video.onplay = () => {
       big.hidden = true;
-      play.textContent = "Pause";
+      showAction("Pause");
       tick();
     };
     video.onpause = () => {
       if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(animation);
       else cancelAnimationFrame(animation);
       big.hidden = holding;
-      if (!finished) play.textContent = "Play";
+      if (!finished) showAction("Play");
     };
     video.onvolumechange = () => {
       if (!unmuteAllowed && !video.muted) video.muted = true;

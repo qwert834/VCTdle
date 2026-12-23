@@ -44,7 +44,7 @@
   margin: auto;
   border: 3px solid white;
   border-radius: 50%;
-  background: rgb(15 25 32 / 0.72) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M8 4.5v15L20 12z'/%3E%3C/svg%3E") center / 56% no-repeat;
+  background: rgb(15 25 32 / 0.72) center / 56% no-repeat;
   cursor: pointer;
 }
 .clip-play:hover { background-color: rgb(15 25 32 / 0.95); }
@@ -69,7 +69,8 @@
 
 /* The speaker, and the volume slider that stands on it while it's pointed at, tapped or has the keyboard */
 .clip-sound { position: relative; display: flex; flex: none; }
-.clip-speaker {
+.clip-speaker, .clip-toggle {
+  flex: none;
   width: 36px;
   height: 36px;
   border: 0;
@@ -102,10 +103,17 @@
 .clip-sound:is(:hover, :active) .clip-level { visibility: visible; opacity: 1; }
 .clip-sound:has(:focus-visible) .clip-level { visibility: visible; opacity: 1; }
 @media (hover: none) { .clip-sound:focus-within .clip-level { visibility: visible; opacity: 1; } }
-.clip-controls .pill { background: rgb(0 0 0 / 0.64); padding-inline: 12px; }
-.clip-controls .pill:hover { background: #383838; }
-.clip-controls .pill:disabled { color: #aaa; cursor: wait; }
+.clip-toggle { background: center / 24px no-repeat; }
+.clip-toggle:disabled { opacity: 0.55; cursor: wait; }
+:is(.clip-toggle, .clip-play)[aria-label="Play"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M8 4.5v15L20 12z'/%3E%3C/svg%3E");
+}
+.clip-toggle[aria-label="Pause"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M5 4h5v16H5zM14 4h5v16h-5z'/%3E%3C/svg%3E");
+}
+:is(.clip-toggle, .clip-play)[aria-label="Replay"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2.5' d='M12 5a8 8 0 1 1-8 8'/%3E%3Cpath fill='%23fff' d='M13 0 7 5l6 5z'/%3E%3C/svg%3E");
+}
 @media (max-width: 480px) {
   .clip-controls { font-size: 0.75rem; gap: 6px; padding-inline: 6px; }
-  .clip-controls .pill { padding-inline: 8px; }
 }
