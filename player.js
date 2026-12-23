@@ -132,7 +132,7 @@
       big.setAttribute("aria-label", action);
     }
     showAction("Play");
-    const seek = make("input", { type: "range", min: 0, step: 0.01, value: 0 });
+    const seek = make("input", { type: "range", className: "clip-seek", min: 0, step: 0.01, value: 0 });
     seek.setAttribute("aria-label", "Clip position");
     const time = make("span", { textContent: "Loading…" });
     const controls = make("div", { className: "clip-controls" });
@@ -296,6 +296,7 @@
 
     function progress(value) {
       seek.value = value;
+      seek.style.setProperty("--at", Math.min(1, value / (end - start)) || 0); // where the dot is (player.css)
       time.textContent = `${clock(value)} / ${clock(end - start)}`;
       seek.setAttribute("aria-valuetext", time.textContent);
     }

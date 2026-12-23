@@ -67,6 +67,22 @@
 }
 .clip-controls input { flex: 1; min-width: 0; height: 32px; margin: 0; accent-color: white; cursor: pointer; }
 
+/* The clip's position: a swirl of smoke instead of a dot. The bar is white behind it and faint ahead of it, and
+   stops at its edges so it doesn't show through.
+   player.js sets --at, from 0 to 1. */
+.clip-controls .clip-seek {
+  --dot: 15px;
+  --swirl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 195.7 245.5'%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M96.8 1.0L98.3 11.3L101.8 17.7L105.1 21.3L110.8 25.2L128.8 30.0L138.8 33.9L146.8 38.1L158.8 46.3L172.3 59.3L180.3 70.3L188.2 85.3L192.3 97.3L194.6 110.3L194.6 136.3L192.3 148.3L186.2 165.3L182.0 173.3L176.7 181.3L168.4 191.3L160.8 198.4L99.8 244.5L98.8 244.1L97.8 236.3L95.6 231.3L89.7 224.3L85.8 221.9L81.8 220.4L63.8 215.7L50.8 209.7L35.8 199.8L25.8 190.3L15.7 177.3L9.5 166.3L3.5 150.3L1.0 136.3L1.1 111.3L3.3 99.3L7.2 87.3L11.3 78.3L21.3 62.3L34.8 47.9L94.1 2.3ZM95.8 65.2L104.8 65.5L114.8 67.8L126.8 73.7L134.8 80.0L142.8 89.7L146.9 97.3L149.2 103.3L151.3 116.3L151.1 124.3L149.1 134.3L144.9 144.3L136.8 155.3L128.8 162.4L118.8 168.2L106.8 171.7L98.8 172.4L89.8 171.8L81.8 170.0L72.8 166.1L68.8 163.3L69.8 162.1L76.8 162.0L83.8 160.3L89.8 157.7L94.8 154.3L98.9 150.3L105.2 140.3L107.5 130.3L107.0 119.3L103.0 109.3L95.6 100.3L87.9 95.3L86.3 95.3L86.4 96.3L92.7 102.3L95.8 107.3L97.8 113.3L97.9 123.3L95.4 131.3L93.3 134.3L87.8 140.3L80.8 144.3L74.8 145.6L68.8 145.8L62.8 144.6L57.8 142.2L52.8 138.3L48.8 133.7L46.4 129.3L44.4 121.3L44.6 113.3L46.5 103.3L48.8 97.3L52.5 90.3L58.8 82.0L68.8 73.7L75.8 69.9L80.8 67.8L87.8 66.0Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  --behind: calc(var(--at, 0) * (100% - var(--dot)));
+  appearance: none;
+  background: linear-gradient(to right, white calc(var(--behind) + 1px), transparent 0 calc(var(--behind) + var(--dot) - 1px), rgb(255 255 255 / 0.4) 0) center / 100% 4px no-repeat;
+}
+.clip-seek::-webkit-slider-runnable-track { height: 32px; }
+.clip-seek::-webkit-slider-thumb { appearance: none; width: var(--dot); height: 32px; background: var(--swirl); }
+.clip-seek::-moz-range-track { background: none; }
+.clip-seek::-moz-range-thumb { width: var(--dot); height: 32px; border: 0; border-radius: 0; background: var(--swirl); }
+.clip-seek:disabled { opacity: 0.5; cursor: wait; }
+
 /* The speaker, and the volume slider that stands on it while it's pointed at, tapped or has the keyboard */
 .clip-sound { position: relative; display: flex; flex: none; }
 .clip-speaker, .clip-toggle {

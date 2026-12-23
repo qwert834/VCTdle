@@ -15,7 +15,7 @@ function playerFor(clip, { fixedVolume = false, storage = new Map() } = {}) {
   };
   function element(tag) {
     const node = {
-      tag, children: [], isConnected: true, classList: { add() {} }, dispatchEvent() {}, attributes: {},
+      tag, children: [], isConnected: true, classList: { add() {} }, dispatchEvent() {}, attributes: {}, style: { setProperty(name, value) { this[name] = value; } },
       setAttribute(name, value) { this.attributes[name] = value; },
       contains(other) { return this === other || this.children.includes(other); },
       append(...nodes) { this.children.push(...nodes); },
@@ -60,10 +60,12 @@ test("playback icons and accessible labels follow playback and seeking", () => {
   video.onended();
   assert.equal(toggle.attributes["aria-label"], "Replay");
   assert.equal(center.attributes["aria-label"], "Replay");
+  assert.equal(seek.style["--at"], 1);
   seek.value = 2;
   seek.oninput();
   assert.equal(toggle.attributes["aria-label"], "Play");
   assert.equal(center.attributes["aria-label"], "Play");
+  assert.equal(seek.style["--at"], 0.2);
 });
 
 test("optional audio does not remove local masks or reveal names", () => {
