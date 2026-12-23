@@ -799,7 +799,7 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 #reward-name { min-width: 0; font-size: 2.75rem; }
 #reward-count { display: block; flex: none; margin-top: 0; font-size: 1em; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #reward-count::before { display: inline-block; margin-right: 0.3em; vertical-align: -0.15em; }
-[data-theme="light"] #reward-count { background: #29343d; padding: 0.1em 0.35em; }
+[data-theme="light"] #reward-count { color: #000; }
 .pro:has(#reward-picks:not([hidden])) {
   grid-template-columns: 34% minmax(0, 1fr) 18%;
   gap: 2.6%; padding-right: 0;
