@@ -32,6 +32,19 @@ window.FIRST_DAY = "2026-12-19";
 
 window.PUZZLES = [
   {
+    id: 128,
+    matchId: "644660", round: 20,
+    date: "2026-12-27",
+    title: "An ace on Split",
+    event: "VCT 2026 Pacific Stage 1",
+    player: { id: "4056", name: "Sylvan", team: "Team Secret", region: "Pacific", country: "South Korea", role: "Controller" },
+    agent: "Astra", map: "Split", still: "stills/128.jpg",
+    prediction: "Diamond",
+    clip: { file: "clips/batch 2/clip-128.mp4", reveal: "clips/batch 2/clip-128-unblurred.mp4", start: 0, end: 19.4, censored: true },
+    summary: "Sylvan won round 20 for Team Secret against Global Esports on Split, VCT 2026 Pacific Stage 1.",
+    stats: [["ACS", "210"], ["K:D", "1.07"], ["ADR", "135.9"], ["Most kills", "23"]],
+  },
+  {
     id: 127,
     matchId: "449011", round: 18,
     date: "2026-12-26",
