@@ -47,6 +47,13 @@ globalThis.VCTRules = (() => {
 
   const PLACEMENTS = 5;
 
+  // Only daily results can count after the reset. All one-time archive
+  // credits were earned before Dec 25, even if the reset is used years later.
+  function rankedSaves(saves, resetUsed) {
+    if (!resetUsed) return saves;
+    return new Map([...saves].filter(([p, game]) => p.date >= "2026-12-25" && game.dailyResult));
+  }
+
   function careerScore(game, mean) {
     if (game.dailyResult === "lost") {
       if (!Number.isFinite(mean) || game.finished === "Solved") return 5;
@@ -259,5 +266,5 @@ globalThis.VCTRules = (() => {
     return totals;
   }
 
-  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, careerResult, PLACEMENTS, careerScore, careerRank, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, otherPicks, stats };
+  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, careerResult, PLACEMENTS, rankedSaves, careerScore, careerRank, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, otherPicks, stats };
 })();

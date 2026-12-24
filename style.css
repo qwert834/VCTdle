@@ -1056,9 +1056,20 @@ dialog#stats {
 [data-theme="light"] dialog#stats { background: var(--bar); color: var(--text); }
 #stats[open] { display: flex; flex-direction: column; }
 #stats #stats-title { margin: 0; padding: 0.65em 0; border: 0; background: none; }
-#stats form { position: absolute; top: 0.65em; right: 0.65em; margin: 0; }
+#stats form { position: absolute; top: 0.65em; right: 0.65em; margin: 0; align-items: center; gap: 0.5em; }
 #stats form button { font: 400 1.85em/1 var(--font-text); width: 1.45em; height: 1.45em; color: inherit; background: transparent; border: none; cursor: pointer; }
 #stats form button:hover { background: var(--row); }
+#stats #rank-reset {
+  display: inline-flex; align-items: center; gap: 0.45em; width: auto; height: 2.45em;
+  font: 700 0.8em/1 var(--font-text); text-transform: uppercase; color: var(--gold);
+  border: 1px solid currentColor; padding: 0 0.75em;
+}
+#rank-reset svg { width: 1.15em; height: 1.15em; }
+[data-theme="light"] #stats #rank-reset { color: #765311; }
+#reset-dialog p { margin-block: 0.85em; line-height: 1.4; }
+#reset-dialog form { gap: 0.6em; }
+#reset-impact { font-weight: 700; }
+#reset-error { color: var(--red); }
 .career-rating {
   flex: none; display: grid; justify-items: center; text-align: center; text-transform: uppercase;
   margin-bottom: 0.6em; padding: 0 0 0.65em;

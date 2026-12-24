@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { dashboard, report, savedReport, careerRanks } from "../analytics.mjs";
 import { render } from "../analytics-view.mjs";
+import worker from "../worker.js";
 
 const origin = "https://vctdle.org";
 const password = crypto.randomUUID();
@@ -18,7 +19,8 @@ function fixture() {
   sql.exec(readFileSync(new URL("../results.sql",import.meta.url),"utf8"));
   const db = {
     prepare: query => ({ query, first: async () => sql.prepare(query).get() ?? null,
-      bind: (...args) => ({query, args, run: async () => sql.prepare(query).run(...args)}) }),
+      bind: (...args) => ({query, args, first: async () => sql.prepare(query).get(...args) ?? null,
+        run: async () => ({meta: sql.prepare(query).run(...args)})}) }),
     batch: queries => queries.map(({query,args=[]})=>({results:sql.prepare(query).all(...args)}))
   };
   return {db, sql};
@@ -90,6 +92,37 @@ test("archive credit is frozen at the cutoff and only returned to the matching b
   const updated = await (await personal(eligible,now+901000)).json();
   assert.deepEqual(updated.archive, scores);
   assert.deepEqual(updated.groups, [{score:-0.33333333,players:1}]);
+  sql.close();
+});
+
+test("one reset drops early rank points, keeps history and later daily scores, and refreshes standings", async () => {
+  const {db,sql} = fixture();
+  const puzzles = Array.from({length: 11}, (_,i)=>({id:i+1,date:"2026-12-"+(19+i)}));
+  const player = "0123456789abcdef01234567", other = "aaaabbbbccccdddd", fresh = "1111222233334444";
+  const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  for (let i=1;i<=5;i++) add.run(i,player,2,1,"2026-12-24 18:00:00");
+  add.run(6,player,7,0,"2026-12-25 04:59:59");
+  add.run(6,other,1,1,"2026-12-25 04:30:00");
+  for (let i=7;i<=11;i++) add.run(i,player,3,1,puzzles[i-1].date+" 05:00:00");
+  const now = Date.parse("2027-02-02T15:00:00Z");
+  const read = async () => (await careerRanks(new Request(origin+"/api/career", {
+    headers: {"X-VCTdle-Player": player}
+  }),db,puzzles,now)).json();
+  const reset = async (who, from=origin) => (await worker.fetch(new Request(origin+"/api/career/reset", {
+    method:"POST",headers:{origin:from,"X-VCTdle-Player":who}
+  }), {RESULTS:db,SCHEDULE:{puzzles}})).status;
+  assert.equal(Object.keys((await read()).archive).length,5);
+  assert.equal(await reset(fresh),403);
+  assert.equal(await reset(player,"https://example.org"),403);
+  assert.equal(await reset(player),200);
+  assert.equal(await reset(player),409);
+  const after = await read();
+  assert.equal(after.resetUsed,true);
+  assert.deepEqual(after.archive,{});
+  assert.deepEqual(after.groups,[{score:0,players:1}]);
+  assert.equal(after.means[6],1);
+  assert.equal(await reset(other),200);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM results").get().n,12);
   sql.close();
 });
 

@@ -751,14 +751,47 @@
   });
   $("stats").addEventListener("close", () => { rankTip.hidden = true; });
 
+  const resetKey = "guess-the-pro:rank-reset-2026";
+  let resetUsed = load(resetKey, null) === load("guess-the-pro:player", "");
+  function rememberReset() {
+    resetUsed = true;
+    save(resetKey, playerId());
+  }
+  const resetDialog = $("reset-dialog"), resetConfirm = $("reset-confirm");
+  $("rank-reset").addEventListener("click", () => {
+    $("reset-error").hidden = true;
+    resetDialog.showModal();
+  });
+  resetConfirm.addEventListener("click", async () => {
+    resetConfirm.disabled = true;
+    $("reset-error").hidden = true;
+    try {
+      const response = await fetch("/api/career/reset", {
+        method: "POST", headers: { "X-VCTdle-Player": playerId() }
+      });
+      // A second tab may have already used the reset.
+      if ((!response.ok && response.status !== 409) || !(await response.json()).reset) {
+        throw new Error("Reset unavailable");
+      }
+      rememberReset();
+      resetDialog.close();
+      renderStats();
+    } catch {
+      say("Couldn’t confirm the reset. Check your connection and try again.", "reset-error");
+      $("reset-error").hidden = false;
+    } finally {
+      resetConfirm.disabled = false;
+    }
+  });
+
   // Only today's public totals are free of later archive plays. Keep the last
   // known daily means for scores if standings are unavailable.
-  async function careerStandings(saves, signal, checkArchive) {
+  async function careerStandings(saves, signal) {
     let standings;
     try {
-      const response = checkArchive
-        ? await fetch("/api/career?placements=1", { signal, headers: { "X-VCTdle-Player": playerId() } })
-        : await fetch("/api/career", { signal });
+      const response = await fetch("/api/career?placements=1", {
+        signal, headers: { "X-VCTdle-Player": playerId() }
+      });
       if (response.ok) standings = await response.json();
     } catch { /* The preview or an offline game may have no standings. */ }
     if (signal.aborted) return;
@@ -789,8 +822,10 @@
   }
 
   let careerRequest;
-  async function showCareerRank(saves, played, scoreTile) {
+  async function showCareerRank(saves, scoreTile) {
     careerRequest?.abort();
+    $("rank-reset").hidden = true;
+    const played = [...saves.values()].filter(game => game.dailyResult).length;
     const icon = $("career-emblem");
     icon.src = placementIcon;
     const remaining = rules.PLACEMENTS - played;
@@ -800,22 +835,33 @@
       say("Unranked", "career-tier");
       say(`Play ${remaining} more daily ${remaining === 1 ? "game" : "games"} (not archive) to reveal your rank`, "career-progress");
     } else say("Ranking…", "career-tier");
-    // Browser saves have no completion timestamps. Only the server can verify
-    // which archive finishes qualified for the one-time placement credit.
-    const checkArchive = [...saves.values()].filter(saved => rules.careerResult(saved).archive).length >= rules.PLACEMENTS;
-    if (!played && !checkArchive) return;
+    if (!played && ![...saves.values()].some(saved => rules.careerResult(saved).completed)) return;
     const request = new AbortController();
     careerRequest = request;
     try {
-      if (isDaily) await sending;
+      await sending;
       if (request.signal.aborted) return;
-      const data = await careerStandings(saves, request.signal, checkArchive);
+      const data = await careerStandings(saves, request.signal);
       if (request.signal.aborted) return;
       const { means, standings, provisional } = data;
-      const archive = standings?.archive ?? {};
+      if (standings?.resetUsed && !resetUsed) {
+        rememberReset();
+        return renderStats();
+      }
+      const archive = resetUsed ? {} : standings?.archive ?? {};
+      if (!resetUsed && standings?.resetUsed === false) {
+        const kept = rules.rankedSaves(saves, true).size;
+        const left = rules.PLACEMENTS - kept;
+        say(kept === played && !Object.keys(archive).length
+          ? "You have no earlier rank points to remove. Using your reset now won’t change your rank."
+          : left > 0
+            ? `You’ll need ${left} more daily ${left === 1 ? "game" : "games"} to earn a rank.`
+            : "You’ll keep a rank based on your daily games from December 25 onward.", "reset-impact");
+        $("rank-reset").hidden = false;
+      }
       const credited = Object.keys(archive).length >= rules.PLACEMENTS;
       if (credited) $("career-progress").hidden = true;
-      const rank = standings && rules.careerRank(saves, standings);
+      const rank = standings && rules.careerRank(saves, { ...standings, archive });
       const summary = provisional ? rules.careerRank(saves, { means, groups: [], archive }) : rank;
       const scores = new Map();
       for (const [p, saved] of saves) {
@@ -855,7 +901,7 @@
     showNumbers("numbers", [["Played", s.played], ["+/- vs. Average", "—"], ["Streak", s.streak], ["Best streak", s.best]]);
     const scoreTile = $("numbers").children[1];
     scoreTile.title = "Your guesses minus the puzzle average. Giving up scores at least +5. Lower is better.";
-    showCareerRank(saves, s.played, scoreTile.querySelector("strong"));
+    showCareerRank(rules.rankedSaves(saves, resetUsed), scoreTile.querySelector("strong"));
     const byKey = new Map(players.map(p => [p.key, p]));
     $("career-list").replaceChildren(...released.map(p => careerRow(p, saves.get(p), byKey)));
     $("career-filter").value = "All";

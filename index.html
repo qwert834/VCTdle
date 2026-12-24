@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=142">
+  <link rel="stylesheet" href="style.css?v=143">
   <link rel="stylesheet" href="player.css?v=9">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -305,7 +305,15 @@
 
   <dialog id="stats" aria-labelledby="stats-title">
     <h2 id="stats-title">Career</h2>
-    <form method="dialog"><button aria-label="Close career" autofocus>&times;</button></form>
+    <form method="dialog">
+      <button id="rank-reset" type="button" hidden aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/>
+        </svg>
+        Reset rank
+      </button>
+      <button aria-label="Close career" autofocus>&times;</button>
+    </form>
     <section class="career-rating" aria-label="Career rank">
       <img id="career-emblem" alt="">
       <div class="career-heading">
@@ -329,6 +337,18 @@
     </div>
     <ol id="career-list"></ol>
     <p id="career-empty" role="status" hidden>No puzzles match this filter.</p>
+  </dialog>
+
+  <dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-details reset-impact">
+    <h2 id="reset-title">Reset rank?</h2>
+    <p id="reset-details">You can use this reset once, at any time. It removes only games finished <strong>before December 25, 2026 (Eastern time)</strong> from your rank and +/− average.</p>
+    <p id="reset-impact"></p>
+    <p>Your puzzle history, streaks and later results stay intact. This can’t be undone.</p>
+    <p id="reset-error" role="alert" hidden></p>
+    <form method="dialog">
+      <button class="pill" autofocus>Cancel</button>
+      <button class="pill filled" id="reset-confirm" type="button">Reset rank</button>
+    </form>
   </dialog>
 
   <dialog id="reward" aria-labelledby="reward-verdict reward-name">
@@ -396,11 +416,11 @@
   <script src="puzzles.js"></script>
   <script src="intel.js?v=7"></script>
   <script src="popularity.js"></script>
-  <script src="rules.js?v=17"></script>
+  <script src="rules.js?v=18"></script>
   <script src="difficulty.js?v=3"></script>
   <script src="player.js?v=10"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=92"></script>
+  <script src="game.js?v=93"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>
 </body>

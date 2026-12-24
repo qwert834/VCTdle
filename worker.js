@@ -107,6 +107,25 @@ const SAVE = [
 async function results(request, env, path) {
   if (!env.RESULTS) return json({ error: "No results here" }, 404);
   if (Object.hasOwn(EVENTS, path)) return event(request, env, EVENTS[path]);
+  if (path === "/api/career/reset") {
+    if (request.method !== "POST") return json({ error: "Use POST" }, 405);
+    const player = request.headers.get("X-VCTdle-Player");
+    if (request.headers.get("Origin") !== new URL(request.url).origin || !player || !PLAYER.test(player)) {
+      return json({ error: "Invalid reset request" }, 403);
+    }
+    if (env.RESULT_LIMIT && !(await env.RESULT_LIMIT.limit({ key: connection(request) })).success) {
+      return json({ error: "Too many requests" }, 429);
+    }
+    // One atomic claim per browser. Use the existing (puzzle, player) index.
+    const ids = env.SCHEDULE.puzzles.filter(p => p.date <= todayInNewYork()).map(p => p.id);
+    const result = await env.RESULTS.prepare(`INSERT OR IGNORE INTO rank_resets (player)
+      SELECT ?1 WHERE EXISTS (SELECT 1 FROM results
+        WHERE puzzle IN (SELECT value FROM json_each(?2)) AND player = ?1)`)
+      .bind(player, JSON.stringify(ids)).run();
+    if (result.meta.changes) return json({ reset: true });
+    const used = await env.RESULTS.prepare("SELECT 1 FROM rank_resets WHERE player = ?").bind(player).first();
+    return used ? json({ reset: true }, 409) : json({ error: "Finish a puzzle first" }, 403);
+  }
   if (path === "/api/result") {
     if (request.method !== "POST") return json({ error: "Use POST" }, 405);
     let body;

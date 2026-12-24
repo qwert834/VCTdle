@@ -59,6 +59,18 @@ test("five credited archive finishes unlock a rank without changing daily stats"
   assert.equal(rules.stats([...saves.keys()], "2026-12-24", p=>saves.get(p)).played, 0);
 });
 
+test("rank reset keeps Dec 25 and later daily placements without altering history", () => {
+  const saves = new Map([
+    [{date:"2026-12-24"}, {dailyResult:"won"}],
+    [{date:"2026-12-25"}, {dailyResult:"lost"}],
+    [{date:"2027-01-01"}, {dailyResult:"won"}],
+    [{date:"2027-01-02"}, {finished:"Solved"}]
+  ]);
+  assert.equal(rules.rankedSaves(saves,false),saves);
+  assert.deepEqual([...rules.rankedSaves(saves,true).keys()].map(p=>p.date),["2026-12-25","2027-01-01"]);
+  assert.equal(saves.size,4);
+});
+
 test("career uses all nine percentile tiers and counts five defeats as placements", () => {
   const saves = new Map(Array.from({length:5}, (_, id) => [{id},{dailyResult:"lost"}]));
   for (let n=0;n<9;n++) {
