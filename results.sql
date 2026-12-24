@@ -61,7 +61,7 @@ INSERT OR REPLACE INTO totals (puzzle, players, solved, guesses, picks)
     (SELECT json_group_object(pro, n) FROM (SELECT pro, COUNT(*) AS n FROM picks WHERE picks.puzzle = results.puzzle GROUP BY pro))
   FROM results GROUP BY puzzle;
 
--- The last analytics report, shown again for a minute.
+-- ID 1 caches private analytics for a minute. ID 2 caches career score counts for 15 minutes.
 CREATE TABLE IF NOT EXISTS saved_report (
   id INTEGER PRIMARY KEY,
   made INTEGER NOT NULL,

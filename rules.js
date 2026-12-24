@@ -45,6 +45,38 @@ globalThis.VCTRules = (() => {
     return { status, archive, completed: !!finished, count: guesses.length };
   }
 
+  const PLACEMENTS = 5;
+
+  function careerScore(game, mean) {
+    if (game.dailyResult === "lost") {
+      if (!Number.isFinite(mean) || game.finished === "Solved") return 5;
+      return Math.max(5, game.guesses.length - mean);
+    }
+    if (game.dailyResult === "won" && Number.isFinite(mean)) return game.guesses.length - mean;
+    return null;
+  }
+
+  // Match the server's release-day scoring and precision so floating point noise cannot break ties.
+  function careerRank(saves, { means, groups }) {
+    let sum = 0, games = 0;
+    for (const [puzzle, game] of saves) {
+      const contribution = careerScore(game, means[puzzle.id]);
+      if (contribution === null) continue; // Includes wins awaiting their first cached mean.
+      sum += contribution;
+      games++;
+    }
+    if (!games) return null;
+    const score = Number((sum / games).toFixed(8));
+    if (games < PLACEMENTS || !groups.length) return { score };
+    let beaten = 0, total = 0;
+    for (const group of groups) {
+      total += group.players;
+      if (group.score > score) beaten += group.players;
+    }
+    if (!total) return { score };
+    return { score, level: Math.min(9, 1 + Math.floor(9 * beaten / total)), percent: 100 * beaten / total };
+  }
+
   function takeTurn(game, guess, solution, daily) {
     if (game.finished) return game;
     const next = { ...game, guesses: [...game.guesses, guess] };
@@ -227,5 +259,5 @@ globalThis.VCTRules = (() => {
     return totals;
   }
 
-  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, careerResult, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, otherPicks, stats };
+  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, careerResult, PLACEMENTS, careerScore, careerRank, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, otherPicks, stats };
 })();

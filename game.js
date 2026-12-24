@@ -342,6 +342,7 @@
   // divisions, which have the clearest outline.
   const RANK_ICONS = "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04";
   const rankIcon = i => `${RANK_ICONS}/${Math.min(3 * i + 5, 27)}/largeicon.png`;
+  const placementIcon = RANK_ICONS + "/0/largeicon.png";
 
   function celebrateWin() {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -698,14 +699,19 @@
     }
     const label = completed ? rank?.label || "Unrated" : "Placement";
     const icon = el("img", { className: "career-rank", alt: label, title: label, loading: "lazy",
-      src: rank?.level ? rankIcon(rank.level - 1) : RANK_ICONS + "/0/largeicon.png" });
+      src: rank?.level ? rankIcon(rank.level - 1) : placementIcon });
     const meta = el("span", { className: "career-meta" },
       el("strong", { textContent: "#" + p.number }),
       el("time", { dateTime: p.date, title: formatDate(p.date),
         textContent: formatDate(p.date, p.date.slice(0, 4) !== today.slice(0, 4)) }));
     const result = el("span", { className: "career-result" }, el("strong", { textContent: status }));
-    if (completed || count) result.append(el("span", { textContent: `${count} ${count === 1 ? "Guess" : "Guesses"}` }));
-    link.append(face, icon, meta, result);
+    if (completed || count) {
+      const guesses = `${count} ${count === 1 ? "Guess" : "Guesses"}`;
+      result.append(el("span", { textContent: status === "Defeat" ? guesses + " · FF" : guesses }));
+    }
+    const badge = el("span", { className: "career-badge" }, icon);
+    if (completed && !archive) badge.dataset.puzzle = p.id;
+    link.append(face, badge, meta, result);
     const map = window.INTEL?.maps?.[p.map];
     if (map) link.append(el("img", { className: "career-map", loading: "lazy", alt: "", src: art("maps", map, "splash") }));
     if (archive) link.append(el("small", { textContent: "Archive" }));
@@ -727,11 +733,122 @@
   }
   $("career-filter").addEventListener("change", filterHistory);
 
+  const rankHelp = $("rank-help"), rankTip = $("rank-tip");
+  rankHelp.addEventListener("pointerenter", e => {
+    if (e.pointerType === "mouse") rankTip.hidden = false;
+  });
+  rankHelp.parentElement.addEventListener("pointerleave", () => {
+    if (document.activeElement !== rankHelp) rankTip.hidden = true;
+  });
+  rankHelp.addEventListener("focus", () => { rankTip.hidden = false; });
+  rankHelp.addEventListener("click", () => { rankHelp.focus(); rankTip.hidden = false; });
+  rankHelp.addEventListener("blur", () => { rankTip.hidden = true; });
+  $("stats").addEventListener("keydown", e => {
+    if (e.key === "Escape" && !rankTip.hidden) {
+      e.preventDefault();
+      rankTip.hidden = true;
+    }
+  });
+  $("stats").addEventListener("close", () => { rankTip.hidden = true; });
+
+  // Only today's public totals are free of later archive plays. Keep the last
+  // known daily means for scores if standings are unavailable.
+  async function careerStandings(saves, signal) {
+    let standings;
+    try {
+      const response = await fetch("/api/career", { signal });
+      if (response.ok) standings = await response.json();
+    } catch { /* The preview or an offline game may have no standings. */ }
+    if (signal.aborted) return;
+    const key = "guess-the-pro:career-means";
+    const cached = load(key, {});
+    const means = { ...standings?.means };
+    let provisional = !standings;
+    for (const [p, saved] of saves) {
+      // A solve takes at least one guess, so a loss in six turns or fewer always scores +5.
+      if (saved.dailyResult !== "won" && !(saved.dailyResult === "lost" && saved.guesses.length > 6)) continue;
+      if (!Number.isFinite(means[p.id])) {
+        provisional = true;
+        means[p.id] = cached[p.id];
+        if (p.date === today && rules.dayKey() === today) {
+          try {
+            const response = await fetch(`/api/difficulty/${p.id}`, { signal });
+            if (response.ok) {
+              const { guesses, solved } = await response.json();
+              if (solved > 0) means[p.id] = guesses / solved;
+            }
+          } catch { /* Keep the cached mean. Defeats need no mean. */ }
+        }
+      }
+      if (Number.isFinite(means[p.id])) cached[p.id] = means[p.id];
+    }
+    if (!signal.aborted) save(key, cached);
+    return { means, standings, provisional };
+  }
+
+  let careerRequest;
+  async function showCareerRank(saves, played, scoreTile) {
+    careerRequest?.abort();
+    const icon = $("career-emblem");
+    icon.src = placementIcon;
+    const remaining = rules.PLACEMENTS - played;
+    $("career-comparison").hidden = true;
+    $("career-progress").hidden = remaining <= 0;
+    if (remaining > 0) {
+      say("Unranked", "career-tier");
+      say(`Play ${remaining} more daily ${remaining === 1 ? "game" : "games"} (not archive) to reveal your rank`, "career-progress");
+    } else say("Ranking…", "career-tier");
+    if (!played) return;
+    const request = new AbortController();
+    careerRequest = request;
+    try {
+      if (isDaily) await sending;
+      if (request.signal.aborted) return;
+      const data = await careerStandings(saves, request.signal);
+      if (request.signal.aborted) return;
+      const { means, standings, provisional } = data;
+      // Only official daily means can determine a percentile.
+      const rank = standings && rules.careerRank(saves, standings);
+      const summary = provisional ? rules.careerRank(saves, { means, groups: [] }) : rank;
+      const scores = new Map();
+      for (const [p, saved] of saves) {
+        scores.set(String(p.id), rules.careerScore(saved, means[p.id]));
+      }
+      for (const badge of $("career-list").querySelectorAll(".career-badge[data-puzzle]")) {
+        const score = scores.get(badge.dataset.puzzle);
+        if (!score || Math.abs(score) < 0.005) continue;
+        badge.append(el("span", {
+          className: score < 0 ? "career-under" : "career-over",
+          textContent: score.toLocaleString(undefined, { signDisplay: "always", maximumFractionDigits: 2 }),
+          title: "Score vs. average (lower is better)",
+        }));
+      }
+      if (summary) {
+        scoreTile.textContent = summary.score.toLocaleString(undefined, {
+          signDisplay: "exceptZero", minimumFractionDigits: 2, maximumFractionDigits: 2,
+        });
+      }
+      if (remaining > 0) return;
+      if (!rank?.level) {
+        say(standings ? "Rank pending" : "Rank unavailable", "career-tier");
+        return;
+      }
+      icon.src = rankIcon(rank.level - 1);
+      say(window.VCTDifficulty.MODEL.levels[rank.level - 1].label, "career-tier");
+      say(rank.percent.toLocaleString(undefined, { maximumFractionDigits: 1 }) + "%", "career-percentile");
+      $("career-comparison").hidden = false;
+    } catch {
+      if (remaining <= 0 && !request.signal.aborted) say("Rank unavailable", "career-tier");
+    }
+  }
+
   function renderStats() {
     const saves = new Map(released.map(p => [p, p === puzzle ? game : readGame(p)]));
     const s = rules.stats(released, today, p => saves.get(p));
-    const rate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
-    showNumbers("numbers", [["Played", s.played], ["Solved", `${rate}%`], ["Streak", s.streak], ["Best streak", s.best]]);
+    showNumbers("numbers", [["Played", s.played], ["+/- vs. Average", "—"], ["Streak", s.streak], ["Best streak", s.best]]);
+    const scoreTile = $("numbers").children[1];
+    scoreTile.title = "Your guesses minus the puzzle average. Giving up scores at least +5. Lower is better.";
+    showCareerRank(saves, s.played, scoreTile.querySelector("strong"));
     const byKey = new Map(players.map(p => [p.key, p]));
     $("career-list").replaceChildren(...released.map(p => careerRow(p, saves.get(p), byKey)));
     $("career-filter").value = "All";

@@ -7,6 +7,55 @@ const path = require("node:path");
 require("../rules.js");
 const rules = globalThis.VCTRules;
 
+test("giving up keeps the actual difference above the +5 minimum", () => {
+  const loss = rules.giveUp({ guesses: Array(7).fill(null) }, true);
+  assert.equal(rules.careerScore(loss, 1), 6);
+  assert.equal(rules.careerScore(loss, 1.75), 5.25);
+  assert.equal(rules.careerScore(loss, 2), 5);
+  assert.equal(rules.careerScore(loss, 4), 5);
+  assert.equal(rules.careerScore(loss, null), 5);
+  assert.equal(rules.careerScore({ ...loss, finished: "Solved" }, 1), 5);
+});
+
+test("career puzzle scores use signed guess differences for daily results only", () => {
+  const win = { dailyResult: "won", guesses: [{}, {}, {}] };
+  assert.equal(rules.careerScore(win, 4.25), -1.25);
+  assert.equal(rules.careerScore(win, 2.5), 0.5);
+  assert.equal(rules.careerScore(win, 3), 0);
+  assert.equal(rules.careerScore(win, null), null);
+  assert.equal(rules.careerScore({ dailyResult: "lost" }, null), 5);
+  assert.equal(rules.careerScore({ finished: "Solved", guesses: [{}] }, 3), null);
+});
+
+test("career requires five daily finishes and averages wins and losses without archive games", () => {
+  const saves = new Map();
+  const means = {};
+  for (let id=1; id<=4; id++) {
+    means[id] = id + 2;
+    saves.set({id},{dailyResult:"won",guesses:Array(id).fill(null)});
+  }
+  saves.set({id:5},{finished:"Solved",guesses:[{}]});
+  saves.set({id:6},{guesses:[]});
+  const groups = [{score:5,players:8},{score:-0.6,players:1},{score:-1,players:1}];
+  assert.equal(rules.careerRank(new Map(),{means,groups}),null);
+  assert.deepEqual(rules.careerRank(saves,{means,groups}),{score:-2});
+  saves.set({id:7},{dailyResult:"lost",guesses:Array(8).fill(null)});
+  // Four wins worth -2 and one defeat worth +5 give -0.6. Ties do not count as beaten.
+  assert.deepEqual(rules.careerRank(saves,{means,groups}),{score:-0.6,level:8,percent:80});
+  assert.deepEqual(rules.careerRank(saves,{means,groups:[]}),{score:-0.6});
+  assert.deepEqual(rules.careerRank(saves,{means:{...means,1:6},groups}),{score:-1.2,level:9,percent:100});
+  saves.set({id:8},{dailyResult:"won",guesses:[{}]});
+  assert.deepEqual(rules.careerRank(saves,{means,groups}),{score:-0.6,level:8,percent:80});
+});
+
+test("career uses all nine percentile tiers and counts five defeats as placements", () => {
+  const saves = new Map(Array.from({length:5}, (_, id) => [{id},{dailyResult:"lost"}]));
+  for (let n=0;n<9;n++) {
+    const groups = [{score:6,players:n},{score:5,players:9-n}];
+    assert.equal(rules.careerRank(saves,{means:{},groups}).level,n+1);
+  }
+});
+
 test("career keeps unfinished puzzles hidden and counts skips", () => {
   assert.deepEqual(rules.careerResult({guesses: []}),
     {status: "Not Started", archive: false, completed: false, count: 0});

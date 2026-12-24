@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { dashboard, report, savedReport } from "../analytics.mjs";
+import { dashboard, report, savedReport, careerRanks } from "../analytics.mjs";
 import { render } from "../analytics-view.mjs";
 
 const origin = "https://vctdle.org";
@@ -23,6 +23,44 @@ function fixture() {
   };
   return {db, sql};
 }
+
+test("career averages only release-day results and caches qualified scores independently of analytics", async () => {
+  const {db,sql} = fixture();
+  const dates = Array.from({length:7}, (_, i) => ({id:10+i,date:"2026-12-"+(21+i)}));
+  const now = Date.parse("2026-12-26T22:00:00Z");
+  sql.exec("INSERT INTO saved_report VALUES (1,1,'private')");
+  const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  for (const {id,date} of dates.slice(0,5)) {
+    add.run(id,"fast",2,1,date+" 12:00:00");
+    add.run(id,"slow",6,1,date+" 12:00:00");
+    add.run(id,"tied",2,1,date+" 13:00:00");
+    add.run(id,"defeat",10,0,date+" 14:00:00");
+    if (id !== 14) add.run(id,"placing",6,1,date+" 15:00:00");
+  }
+  add.run(14,"placing",1,1,"2026-12-26 05:00:00"); // midnight Eastern, archive
+  add.run(14,"partial",6,1,"2026-12-26 04:59:59");
+  add.run(15,"early",1,1,"2026-12-26 04:59:59"); // before release
+  const ranks = t => careerRanks(get(),db,dates,t);
+  const first = await ranks(now);
+  assert.equal(first.headers.get("Cache-Control"),"public, max-age=900");
+  const snapshot = await first.json();
+  assert.deepEqual(snapshot.means,{10:4,11:4,12:4,13:4,14:4});
+  assert.deepEqual(snapshot.groups,[{score:-2,players:2},{score:2,players:1},{score:6,players:1}]);
+  add.run(14,"late",9,1,"2026-12-25 12:00:00");
+  add.run(15,"fast",7,0,"2026-12-26 22:00:01");
+  const cached = await ranks(now+899000);
+  assert.equal(cached.headers.get("Cache-Control"),"public, max-age=1");
+  assert.deepEqual(await cached.json(),snapshot);
+  const next = await (await ranks(now+900000)).json();
+  assert.equal(next.means[14],5);
+  assert.deepEqual(next.groups,[{score:-2.2,players:1},{score:-1,players:1},{score:1.8,players:1},{score:5.8,players:1}]);
+  const midnight = Date.parse("2026-12-27T05:00:00Z");
+  assert.equal((await ranks(midnight-1000)).headers.get("Cache-Control"),"public, max-age=0");
+  assert.deepEqual(await (await ranks(midnight)).json(),next);
+  assert.equal(sql.prepare("SELECT report FROM saved_report WHERE id=1").get().report,"private");
+  assert.equal((await careerRanks(post({}),db,dates,now)).status,405);
+  sql.close();
+});
 
 test("forms preserve the same-site Origin and reject opaque origins", async () => {
   const form = await dashboard(get(),env);

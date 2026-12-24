@@ -19,7 +19,7 @@ class GameHandler(SimpleHTTPRequestHandler):
 
     def send_head(self):
         url = unquote(urlsplit(self.path).path)
-        if re.fullmatch(r"/api/difficulty/[0-9]+", url):
+        if url == "/api/career" or re.fullmatch(r"/api/difficulty/[0-9]+", url):
             self.send_response(307)
             self.send_header("Location", "https://vctdle.org" + url)
             self.end_headers()

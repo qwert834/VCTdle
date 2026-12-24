@@ -62,6 +62,50 @@ function boundary(day) {
 }
 
 const firstDay = "2026-12-21";
+
+// Slot 1 holds the private report. Slot 2 holds only puzzle averages and anonymous score counts.
+const RANK_INTERVAL = 15 * 60_000;
+const SCORING = "loss-floor-5";
+export async function careerRanks(request, db, puzzles, now = Date.now()) {
+  if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
+  const today = eastern.format(now);
+  const saved = await db.prepare("SELECT made, report FROM saved_report WHERE id = 2").first();
+  let data = saved && JSON.parse(saved.report);
+  let expires = saved && saved.made + RANK_INTERVAL;
+  if (data?.scoring !== SCORING || data.today !== today || now >= expires) {
+    const dates = puzzles.filter(p => p.date <= today).map(({ id, date }) => ({ id, date }));
+    // Read qualifying finishes once. Players still placing contribute to the puzzle mean,
+    // but the comparison pool only includes players with five or more finishes.
+    const [distribution] = await db.batch([db.prepare(`WITH daily AS MATERIALIZED (
+        SELECT puzzle, player, guesses, solved
+        FROM json_each(?) JOIN results ON puzzle = json_extract(value, '$.id')
+        WHERE ${easternDay("finished")} = json_extract(value, '$.date')
+      ), means AS (
+        SELECT puzzle, AVG(guesses) FILTER (WHERE solved = 1) AS mean FROM daily GROUP BY puzzle
+      ), scores AS (
+        SELECT ROUND(AVG(CASE WHEN solved = 1 THEN guesses - mean
+          ELSE MAX(5, COALESCE(guesses - mean, 5)) END), 8) AS score
+        FROM daily JOIN means USING (puzzle) GROUP BY player HAVING COUNT(*) >= 5
+      )
+      SELECT puzzle, mean, NULL AS score, NULL AS players FROM means
+      UNION ALL
+      SELECT NULL, NULL, score, COUNT(*) FROM scores GROUP BY score`).bind(JSON.stringify(dates))]);
+    const means = {}, groups = [];
+    for (const { puzzle, mean, score, players } of distribution.results) {
+      if (puzzle !== null) means[puzzle] = mean;
+      else groups.push({score, players});
+    }
+    data = { scoring: SCORING, today, means, groups };
+    expires = now + RANK_INTERVAL;
+    await db.prepare("INSERT OR REPLACE INTO saved_report (id, made, report) VALUES (2, ?, ?)").bind(now, JSON.stringify(data)).run();
+  }
+  const ttl = eastern.format(expires) === today ? Math.floor((expires - now) / 1000) : 0;
+  return Response.json({ means: data.means, groups: data.groups }, { headers: {
+    "Cache-Control": "public, max-age=" + ttl,
+    "Access-Control-Allow-Origin": "*",
+  } });
+}
+
 const cutoff = boundary(firstDay);
 const activity = "SELECT player, started AS at FROM starts WHERE started >= ? UNION ALL SELECT player, finished FROM results WHERE finished >= ?";
 
