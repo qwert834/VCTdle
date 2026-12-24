@@ -31,6 +31,21 @@ CREATE TABLE IF NOT EXISTS starts (
   PRIMARY KEY (puzzle, player)
 );
 
+-- One row per shared result: sent the first time someone presses Share Result on a finished puzzle.
+CREATE TABLE IF NOT EXISTS shares (
+  puzzle INTEGER NOT NULL,
+  player TEXT NOT NULL,
+  shared TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (puzzle, player)
+);
+
+-- One row per browser that opened a link from someone's shared result: the first time, and the puzzle it opened.
+CREATE TABLE IF NOT EXISTS arrivals (
+  player TEXT PRIMARY KEY,
+  puzzle INTEGER NOT NULL,
+  arrived TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Running totals per puzzle, which the game reads instead of adding up every result: finished games, solved
 -- games, the guesses those took, and how many games guessed each pro. The Worker adds each result as it saves it.
 CREATE TABLE IF NOT EXISTS totals (

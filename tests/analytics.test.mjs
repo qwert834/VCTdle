@@ -86,9 +86,9 @@ test("counts browsers once, handles Eastern DST, unfinished games and first-gues
   assert.deepEqual({...data.games.find(g=>g.puzzle===3)},{puzzle:3,started:3,finished:2,won:1,average:1});
   const html = render(data,[{id:3,date:data.today,player:{name:"<name>"}}]);
   assert.match(html,/66.7%/);
-  assert.match(html,/Mar 14: Back next day 100\.0% \(1 of 1\)/);
-  assert.match(html,/Mar 13: Back next day no new players/);
-  assert.doesNotMatch(html,/Mar 1[56]: Back next day/); // not a full day yet
+  assert.match(html,/Mar 14: Next day 100\.0% \(1 of 1\), 7 days later too early"/);
+  assert.match(html,/Mar 13: Next day no new players/);
+  assert.doesNotMatch(html,/Mar 1[56]: Next day/); // not a full day yet
   assert.doesNotMatch(html,/<details class="archive-toggle">/);
   assert.doesNotMatch(html,/alpha|bravo|charlie|<name>/);
   sql.close();
@@ -127,6 +127,100 @@ test("audience reporting starts Dec 21 but puzzle performance covers the full ar
   assert.deepEqual([...html.matchAll(/href="\/#(\d+)"/g)].map(m=>m[1]),["5","4","3","2","1"]);
   assert.match(html,/<details class="archive-toggle"><summary aria-controls="puzzle-performance">.*Show all 5 puzzles.*Show latest 3 puzzles/);
   assert.match(html,/#1<\/a> test <small>Dec 18<\/small><\/th>\s*<td>0<\/td><td>0<\/td>/);
+  sql.close();
+});
+
+test("weekly new players run Monday to Sunday and skip growth against the first week", async () => {
+  const {db,sql} = fixture();
+  const add = (day,count) => { for (let i = 0; i < count; i++)
+    sql.prepare("INSERT INTO starts VALUES (1,?,?)").run(day+"-"+i,day+" 12:00:00"); };
+  add("2026-12-21",9); add("2026-12-27",1); add("2026-12-28",4); add("2027-01-04",2); add("2027-01-10",3); add("2027-01-18",7);
+  sql.exec("INSERT INTO starts VALUES (2,'2026-12-21-0','2027-01-05 12:00:00')"); // returning, so not new again
+  const data = await report(db,Date.parse("2027-01-19T12:00:00Z"));
+  assert.deepEqual(data.weeks,[["2026-12-21",10],["2026-12-28",4],["2027-01-04",5],["2027-01-11",0],["2027-01-18",7]]
+    .map(([day,fresh])=>({day,fresh})));
+  const html = render(data,[]);
+  assert.match(html,/aria-label="Dec 21 – Dec 27: New 10"/);
+  assert.match(html,/aria-label="Dec 28 – Jan 3: New 4"/);
+  assert.match(html,/aria-label="Jan 4 – Jan 10: New 5 · \+25\.0%"/);
+  assert.match(html,/Last full week <b>0<\/b> · -100\.0%/);
+  assert.match(html,/This week so far <b>7<\/b>/);
+  assert.doesNotMatch(html,/Jan 18 – /);
+  assert.match(render({...data,weeks:undefined},[]),/The first week shows up here once it is over/); // a copy saved before weeks existed
+  sql.close();
+});
+
+test("7-day retention counts players back exactly a week later, once that day is over", async () => {
+  const {db,sql} = fixture();
+  const play = (player,day,puzzle) => sql.prepare("INSERT INTO starts VALUES (?,?,?)").run(puzzle,player,day+" 12:00:00");
+  for (const player of ["a","b","c","d"]) play(player,"2026-12-21",1);
+  play("a","2026-12-28",2); play("b","2026-12-27",2); play("c","2026-12-29",2); play("d","2026-12-28",2); play("d","2026-12-28",3);
+  play("e","2026-12-22",1); play("e","2026-12-29",2);
+  const early = await report(db,Date.parse("2026-12-28T17:00:00Z"));
+  assert.ok(early.rows.every(r=>r.week === null));
+  assert.match(render(early,[]),/<b>—<\/b> 7 days later/);
+  const data = await report(db,Date.parse("2026-12-29T17:00:00Z"));
+  assert.deepEqual(data.rows.slice(0,3).map(r=>r.week),[2,null,null]);
+  const html = render(data,[]);
+  assert.match(html,/Dec 21: Next day 0\.0% \(0 of 4\), 7 days later 50\.0% \(2 of 4\)/);
+  assert.match(html,/<b>50\.0%<\/b> 7 days later/);
+  sql.close();
+});
+
+test("shares are counted per puzzle, and the report works without their table", async () => {
+  const {db,sql} = fixture();
+  const now = Date.parse("2026-12-25T17:00:00Z");
+  sql.exec(`INSERT INTO results (puzzle,player,guesses,solved,finished) VALUES (1,'a',1,1,'2026-12-24 12:00:00'),
+    (1,'b',1,1,'2026-12-24 12:00:00'),(2,'a',1,1,'2026-12-24 12:00:00');
+    INSERT INTO shares (puzzle,player) VALUES (1,'a'),(2,'a');`);
+  const puzzles = [{id:2,date:"2026-12-23",player:{name:"old"}},{id:1,date:"2026-12-24",player:{name:"new"}}];
+  const last = html => [...html.matchAll(/<td>([^<]*)<\/td><\/tr>/g)].slice(-2).map(m=>m[1]);
+  assert.deepEqual(last(render(await report(db,now),puzzles)),["1 · 50.0%","1"]);
+  sql.exec("DROP TABLE shares");
+  const data = await report(db,now);
+  assert.equal(data.shares,null);
+  assert.deepEqual(last(render(data,puzzles)),["—","—"]);
+  sql.close();
+});
+
+test("streaks need each day's puzzle solved on its day and end after a missed day", async () => {
+  const {db,sql} = fixture();
+  const puzzles = Array.from({length:12},(_,i)=>({id:50-i,date:"2026-12-"+(13+i)}));
+  const win = (player,day,{on=day,solved=1,time="17:00:00"}={}) => sql.prepare("INSERT INTO results VALUES (?,?,3,?,?)")
+    .run(63-day,player,solved,`2026-12-${on} ${time}`);
+  for (let day = 13; day <= 23; day++) win("eleven",day);
+  for (const day of [21,22,23]) win("three",day);
+  for (const day of [20,21,22]) win("yesterday",day); // today's puzzle can still be solved
+  for (const day of [19,20,21]) win("ended",day);
+  for (const day of [18,19,20,22,23]) win("gap",day);
+  for (const day of [20,21,22]) win("losttoday",day);
+  win("losttoday",23,{solved:0});
+  win("lost",21); win("lost",22,{solved:0}); win("lost",23);
+  for (const day of [21,22,23]) win("archive",day,{on:23}); // only the 23rd was on its day
+  win("late",23,{on:24,time:"04:59:59"}); // still the 23rd in New York
+  const data = await report(db,Date.parse("2026-12-24T04:59:59Z"),puzzles);
+  assert.deepEqual(data.streaks.map(s=>({...s})),[{length:1,players:3},{length:2,players:1},{length:3,players:2},{length:11,players:1}]);
+  const html = render(data,[]);
+  assert.match(html,/3\+ days<\/small><b>3<\/b>.*7\+ days<\/small><b>1<\/b>.*30\+ days<\/small><b>0<\/b>.*<b>11 days<\/b>/);
+  sql.close();
+});
+
+test("shared links count new players who then played, and the report works without their table", async () => {
+  const {db,sql} = fixture();
+  const now = Date.parse("2026-12-26T17:00:00Z");
+  sql.exec(`INSERT INTO arrivals (player,puzzle,arrived) VALUES ('old',1,'2026-12-25 12:00:00'),('new',1,'2026-12-25 12:00:00'),
+    ('left',1,'2026-12-25 12:00:00'),('fast',1,'2026-12-25 12:00:00');
+    INSERT INTO starts VALUES (1,'old','2026-12-10 12:00:00'),(2,'old','2026-12-25 13:00:00'),(1,'new','2026-12-25 12:05:00'),
+      (1,'direct','2026-12-25 12:05:00');
+    INSERT INTO results VALUES (1,'fast',1,1,'2026-12-25 12:00:00');`);
+  const data = await report(db,now);
+  assert.deepEqual({...data.arrivals},{opened:4,fresh:3,played:2});
+  assert.match(render(data,[]),/<b>4<\/b>.*<b>3 · 75\.0%<\/b>.*<b>2 · 66\.7%<\/b>/);
+  sql.exec("DROP TABLE arrivals");
+  const without = await report(db,now);
+  assert.equal(without.arrivals,null);
+  assert.match(render(without,[]),/Opened a shared link<\/small><b>—/);
+  assert.match(render({...without,streaks:undefined},[]),/3\+ days<\/small><b>—/); // a copy saved before streaks existed
   sql.close();
 });
 

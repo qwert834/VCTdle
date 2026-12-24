@@ -2,6 +2,8 @@ const number = n => n.toLocaleString("en-US");
 const rate = (n,d) => d ? (100 * n / d).toFixed(1) + "%" : "—";
 // The share of the players who were returning, to go next to their number
 const share = (returning,players) => players ? " · " + rate(returning,players) : "";
+// Share Result has been counted since this day, so earlier puzzles have finishes without a chance to share.
+const SHARES_SINCE = "2026-12-24";
 const date = day => new Date(day).toLocaleDateString("en-US", {month:"short",day:"numeric",timeZone:"UTC"});
 const escape = s => String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 
@@ -63,9 +65,10 @@ function card(p, photos) {
     </div></article>`;
 }
 
-// A line graph of some days. Each series is a class name, a title and the value of a day, or null for a gap.
+// A line graph of some days, or of weeks with a label of their own. Each series is a class name, a title and the value of a day, or null for a gap.
 function graph(rows, series, text, unit = "") {
   if (!rows.length) return "";
+  const title = r => r.label ?? date(r.day);
   // The top of the graph is a round, even number, so that the line halfway up is one too.
   const peak = Math.max(1, ...rows.flatMap(r => series.map(([,,value]) => value(r) ?? 0)));
   const size = 10 ** Math.floor(Math.log10(peak));
@@ -83,17 +86,17 @@ function graph(rows, series, text, unit = "") {
     return `<path class="${name}" d="${path}"/>`;
   }).join("");
   const columns = rows.map((r,i) => {
-    const label = date(r.day) + ": " + series.map(([name,title,value]) => title + " " + text(r,name,value(r))).join(", ");
+    const label = title(r) + ": " + series.map(([name,about,value]) => about + " " + text(r,name,value(r))).join(", ");
     return `<div class="day" aria-label="${label}" role="img">
       ${series.map(([name,,value]) => value(r) === null ? "" : `<i class="${name}" style="bottom:${(100*value(r)/top).toFixed(2)}%"></i>`).join("")}
-      <div class="tip${i >= rows.length/2 ? " left" : ""}"><b>${date(r.day)}</b>${series.map(([name,title,value]) => `<span><i class="${name}"></i>${title}<b>${text(r,name,value(r))}</b></span>`).join("")}</div>
+      <div class="tip${i >= rows.length/2 ? " left" : ""}"><b>${title(r)}</b>${series.map(([name,about,value]) => `<span><i class="${name}"></i>${about}<b>${text(r,name,value(r))}</b></span>`).join("")}</div>
       ${i % Math.ceil(rows.length/5) === 0 ? "<small>"+date(r.day)+"</small>" : ""}</div>`;
   }).join("");
   const ticks = [top,top/2,0].map(n => `<span class="tick" style="bottom:${100*n/top}%">${number(n)}${unit}</span>`).join("");
   return `<div class="chart">${ticks}<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${columns}</div>`;
 }
 
-export function render({ today, firstDay, totals, rows, games }, puzzles, upcoming = [], photos = {}) {
+export function render({ today, firstDay, totals, rows, weeks = [], games, shares, streaks, arrivals }, puzzles, upcoming = [], photos = {}) {
   const current = rows.at(-1) ?? { active: 0, fresh: 0 };
   const complete = rows.slice(0,-2);
   const sum = key => complete.reduce((n,r) => n + r[key],0);
@@ -105,14 +108,33 @@ export function render({ today, firstDay, totals, rows, games }, puzzles, upcomi
   ];
   const series = [["active","Active",r => r.active], ["returning","Returning",r => r.active - r.fresh], ["fresh","New",r => r.fresh]];
   const chart = graph(rows, series, (r,name,value) => number(value) + (name === "returning" ? share(value,r.active) : ""));
-  // A day without new players has no retention, so the line has a gap there.
-  const retention = graph(complete, [["retained","Back next day",r => r.fresh ? 100*r.retained/r.fresh : null]],
-    (r,name,value) => value === null ? "no new players" : `${rate(r.retained,r.fresh)} (${number(r.retained)} of ${number(r.fresh)})`, "%");
+  // A day without new players has no retention, so the lines have a gap there. The second one ends a week earlier.
+  const kept = [["retained","Next day",r => r.fresh ? 100*r.retained/r.fresh : null],
+    ["week","7 days later",r => r.fresh && r.week != null ? 100*r.week/r.fresh : null]];
+  const retention = graph(complete, kept, (r,name,value) => value !== null ? `${rate(r[name],r.fresh)} (${number(r[name])} of ${number(r.fresh)})`
+    : r.fresh ? "too early" : "no new players", "%");
+  const aged = rows.filter(r => r.week != null);
+  const total = (list,key) => list.reduce((n,r) => n + r[key],0);
+  const overall = { retained: rate(sum("retained"),sum("fresh")), week: rate(total(aged,"week"),total(aged,"fresh")) };
+  // Tracking started in the first week, so everyone counted as new then. Growth is only shown between later weeks.
+  const full = weeks.slice(0,-1).map((w,i) => {
+    const before = i > 1 ? weeks[i-1].fresh : 0;
+    const change = 100 * (w.fresh - before) / before;
+    return { ...w, label: date(w.day) + " – " + date(Date.parse(w.day) + 6*86400000),
+      growth: before ? (change > 0 ? "+" : "") + change.toFixed(1) + "%" : "" };
+  });
+  const lastWeek = full.at(-1);
+  const weekly = graph(full.slice(-12), [["fresh","New",r => r.fresh]], (r,name,value) => number(value) + (r.growth && " · " + r.growth));
+  const streak = days => streaks ? number(streaks.reduce((n,s) => s.length >= days ? n + s.players : n,0)) : "—";
+  const longest = Math.max(0, ...(streaks ?? []).map(s => s.length));
+  const boxes = list => `<div class="stats">${list.map(([label,value]) => `<div><small>${label}</small><b>${value}</b></div>`).join("")}</div>`;
   const entries = puzzles.map((p,i) => {
     const g = games.find(row => row.puzzle === p.id) || { started:0, finished:0, won:0 };
+    const shared = shares?.find(row => row.puzzle === p.id)?.shared ?? 0;
     return `<tr><th scope="row"><a href="/#${i+1}">#${i+1}</a> ${escape(p.player.name)} <small>${date(p.date)}</small></th>
       <td>${number(g.started)}</td><td>${number(g.finished)}</td><td>${rate(g.finished,g.started)}</td>
-      <td>${rate(g.won,g.finished)}</td><td>${g.average?.toFixed(2) ?? "—"}</td></tr>`;
+      <td>${rate(g.won,g.finished)}</td><td>${g.average?.toFixed(2) ?? "—"}</td>
+      <td>${shares ? number(shared) + (p.date >= SHARES_SINCE ? share(shared,g.finished) : "") : "—"}</td></tr>`;
   }).reverse().join("");
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Player analytics · VCTdle</title>
@@ -129,7 +151,7 @@ article{border-top:3px solid #35434e}article:first-child{border-color:#52e2ca}se
 article span{display:block;color:#bbaaff;margin-top:5px;font-size:clamp(14px,1.4vw,17px)}
 small,p,article,th,summary{color:#abbac6}p{margin:12px 0 0}small{font-size:13px}summary{cursor:pointer;padding-top:18px}
 .chart{display:flex;position:relative;height:220px;margin:28px 0 40px 48px;border-bottom:1px solid #52606a;background:linear-gradient(#31404b 1px,transparent 1px) 0 0/100% 50%}
-.active{--line:#f4f7fa}.returning{--line:#9981f4}.fresh{--line:#52e2ca}.retained{--line:#ffb454}
+.active{--line:#f4f7fa}.returning{--line:#9981f4}.fresh{--line:#52e2ca}.retained{--line:#d98324}.week{--line:#4a90e2}
 .chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .chart path{fill:none;stroke:var(--line);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .tick{position:absolute;right:100%;margin-right:10px;transform:translateY(50%);color:#abbac6;font-size:13px}
@@ -157,6 +179,7 @@ header button:hover{background:#425260}
 .who{display:flex;gap:12px;align-items:center;margin-top:10px}.who img{width:56px;height:56px;object-fit:cover;background:#0b1218}
 .who small{display:block}.play{color:#f4f7fa}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
 .stats div{background:#0b1218;padding:6px 8px}.stats b{display:block;color:white;font-weight:normal;font-size:18px}
+section>.stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}section>.stats div{padding:12px 14px}section>.stats b{font-size:26px}
 .card nav{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}
 </style>
 <main><header><a href="/">VCTdle</a><span>PRIVATE ANALYTICS</span>
@@ -167,17 +190,27 @@ header button:hover{background:#425260}
 <section><div class="line"><h2>Daily activity</h2><div class="key"><span>Today</span>${series.map(([name,title,value]) => `<span><i class="${name}"></i> <b>${number(value(current))}</b> ${title.toLowerCase()}${name === "returning" ? share(value(current),current.active) : ""}</span>`).join("")}</div></div>
 <p>${rows.length ? date(rows[0].day) + (rows.length > 1 ? " – " + date(today) : "") : "No activity yet"} · Peak ${number(Math.max(0,...rows.map(r=>r.active)))} players</p>
 ${chart}
-<details><summary>Daily breakdown</summary><div class="scroll"><table><thead><tr><th>Date</th><th>Active</th><th>New</th><th>Returning</th><th>Back next day</th></tr></thead><tbody>
-${rows.map((r,i)=>`<tr><th>${date(r.day)}</th><td>${number(r.active)}</td><td>${number(r.fresh)}</td><td>${number(r.active-r.fresh)}${share(r.active-r.fresh,r.active)}</td><td>${i<complete.length?rate(r.retained,r.fresh):"—"}</td></tr>`).reverse().join("")}
+<details><summary>Daily breakdown</summary><div class="scroll"><table><thead><tr><th>Date</th><th>Active</th><th>New</th><th>Returning</th><th>Back next day</th><th>Back 7 days later</th></tr></thead><tbody>
+${rows.map((r,i)=>`<tr><th>${date(r.day)}</th><td>${number(r.active)}</td><td>${number(r.fresh)}</td><td>${number(r.active-r.fresh)}${share(r.active-r.fresh,r.active)}</td><td>${i<complete.length?rate(r.retained,r.fresh):"—"}</td><td>${r.week != null ? rate(r.week,r.fresh) : "—"}</td></tr>`).reverse().join("")}
 </tbody></table></div></details></section>
-<section><div class="line"><h2>Next-day retention</h2><div class="key"><span>Overall</span><span><b>${rate(sum("retained"),sum("fresh"))}</b></span></div></div>
-<p>The share of each day's new players who came back the next day</p>
+<section><div class="line"><h2>Retention</h2><div class="key"><span>Overall</span>${kept.map(([name,title]) => `<span><i class="${name}"></i> <b>${overall[name]}</b> ${title.toLowerCase()}</span>`).join("")}</div></div>
+<p>The share of each day's new players who played again the next day, and exactly 7 days later</p>
 ${retention || "<p>The first day shows up here two days later.</p>"}
-<p>${number(sum("retained"))} of ${number(sum("fresh"))} new players returned the next day. Excludes today and yesterday so everyone had a full day to return.</p></section>
-<section class="performance"><h2>Puzzle performance</h2><div class="scroll"><table id="puzzle-performance"><thead><tr><th>Puzzle</th><th>Started</th><th>Finished</th><th>Completion</th><th>Wins / finishes</th><th>Avg turns on wins</th></tr></thead>
+<p>${number(sum("retained"))} of ${number(sum("fresh"))} new players returned the next day. Excludes today and yesterday so everyone had a full day to return.${aged.length ? ` ${number(total(aged,"week"))} of ${number(total(aged,"fresh"))} played 7 days later.` : ""} A day's 7-day number shows up 8 days after it.</p></section>
+<section><div class="line"><h2>Weekly new players</h2><div class="key">${lastWeek ? `<span>Last full week <b>${number(lastWeek.fresh)}</b>${lastWeek.growth && " · " + lastWeek.growth}</span>` : ""}<span>This week so far <b>${number(weeks.at(-1)?.fresh ?? 0)}</b></span></div></div>
+<p>New players in each full week, Monday to Sunday, and the change from the week before</p>
+${weekly || "<p>The first week shows up here once it is over.</p>"}
+<p>The week of ${date(firstDay)} counts everyone as new because tracking started then, so no change is shown against it.</p></section>
+<section><h2>Streaks</h2>
+${boxes([["3+ days",streak(3)],["7+ days",streak(7)],["30+ days",streak(30)],["Longest now",streaks ? number(longest) + (longest === 1 ? " day" : " days") : "—"]])}
+<p>Players on a streak right now. A streak is solving each day's puzzle on the day it comes out. Longer streaks count in the shorter ones too.</p></section>
+<section><h2>Shared links</h2>
+${boxes([["Opened a shared link",arrivals ? number(arrivals.opened) : "—"],["Hadn't played before",arrivals ? number(arrivals.fresh) + share(arrivals.fresh,arrivals.opened) : "—"],["Then played",arrivals ? number(arrivals.played) + share(arrivals.played,arrivals.fresh) : "—"]])}
+<p>Each browser counts once, since ${date(SHARES_SINCE)}. "Then played" is how many new players sharing has brought in.</p></section>
+<section class="performance"><h2>Puzzle performance</h2><div class="scroll"><table id="puzzle-performance"><thead><tr><th>Puzzle</th><th>Started</th><th>Finished</th><th>Completion</th><th>Wins / finishes</th><th>Avg turns on wins</th><th>Shared</th></tr></thead>
 <tbody>${entries}</tbody></table></div>
 ${puzzles.length > 3 ? `<details class="archive-toggle"><summary aria-controls="puzzle-performance"><span class="expand">Show all ${puzzles.length} puzzles</span><span class="collapse">Show latest 3 puzzles</span></summary></details>` : ""}
-<p>Totals include all recorded plays, including archive plays. Turns include skips.</p></section>
+<p>Totals include all recorded plays, including archive plays. Turns include skips. Shared counts players who pressed Share Result, since ${date(SHARES_SINCE)}. The percentage is out of finishes, for puzzles released from that day on.</p></section>
 <section><h2>Upcoming puzzles</h2>${upcoming.length ? `<div class="cards">${upcoming.map(p => card(p, photos)).join("")}</div>` : "<p>Nothing scheduled after today.</p>"}
 <p>Answers for puzzles that aren't out yet. Only signed-in visitors see this section.</p></section>
 <p>Players are distinct browser IDs with a recorded start or finish. Browsers and devices count separately. Visits without a guess or skip and repeat attempts without a new record are excluded.</p>

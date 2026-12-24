@@ -162,6 +162,32 @@ test("a started game is saved once it's valid", async () => {
   assert.equal(keys[0], "start 192.0.2.1"); // doesn't use up the limit for results
 });
 
+test("a shared result is saved like a start, with its own limit", async () => {
+  const saved = [], keys = [];
+  const site = {
+    SCHEDULE: { firstDay: "2020-01-02", puzzles: [{ id: 12, date: "2020-01-02" }, { id: 13, date: "2999-01-01" }] },
+    RESULT_LIMIT: { limit: async ({ key }) => ({ success: keys.push(key) <= 1 }) },
+    RESULTS: { prepare: sql => ({ bind: (...values) => ({ run: async () => saved.push([sql, ...values]) }) }) },
+  };
+  const send = async (body, path = "/api/share") => (await worker.fetch(new Request("https://example.test" + path, {
+    method: "POST", headers: { "CF-Connecting-IP": "192.0.2.1" }, body: JSON.stringify(body),
+  }), site)).status;
+  const player = "0123456789abcdef01234567";
+  assert.equal(await send({ puzzle: 12, player: "x" }), 400);
+  assert.equal(await send({ puzzle: 13, player }), 404); // not out yet
+  assert.equal(await send({ puzzle: 12, player }, "/api/constructor"), 404);
+  assert.equal(await send({ puzzle: 12, player }), 200);
+  assert.equal(await send({ puzzle: 12, player }), 429);
+  assert.equal(saved.length, 1);
+  assert.match(saved[0][0], /INSERT OR IGNORE INTO shares/);
+  assert.deepEqual(saved[0].slice(1), [12, player]);
+  assert.equal(keys[0], "share 192.0.2.1");
+  keys.length = 0;
+  assert.equal(await send({ puzzle: 12, player }, "/api/arrival"), 200);
+  assert.match(saved[1][0], /INSERT OR IGNORE INTO arrivals/);
+  assert.equal(keys[0], "arrival 192.0.2.1");
+});
+
 test("finished games are saved once and added up per puzzle", async () => {
   const sql = new DatabaseSync(":memory:");
   const setup = await readFile(new URL("../results.sql", import.meta.url), "utf8");

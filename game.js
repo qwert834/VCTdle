@@ -412,6 +412,27 @@
       body: JSON.stringify({ puzzle: puzzle.id, player: playerId() }),
     }).then(response => { if (response.ok) save(sent, true); }).catch(() => { /* offline: the next guess tries again */ });
   }
+  // Pressing Share Result counts once per puzzle, so we can see how many people share.
+  function sendShare() {
+    const sent = `guess-the-pro:shared:${puzzle.id}`;
+    if (load(sent, false)) return;
+    fetch("/api/share", {
+      method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+      body: JSON.stringify({ puzzle: puzzle.id, player: playerId() }),
+    }).then(response => { if (response.ok) save(sent, true); }).catch(() => { /* offline: the next press tries again */ });
+  }
+  // The link in a shared result has ?s, so we can see whether sharing brings people here. Each browser counts
+  // once. The ?s then leaves the address bar, so that it isn't in links copied from there.
+  function sendArrival() {
+    if (!new URLSearchParams(location.search).has("s")) return;
+    history.replaceState(null, "", location.pathname + location.hash);
+    const sent = "guess-the-pro:arrived";
+    if (load(sent, false)) return;
+    fetch("/api/arrival", {
+      method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+      body: JSON.stringify({ puzzle: puzzle.id, player: playerId() }),
+    }).then(response => { if (response.ok) save(sent, true); }).catch(() => { /* offline: it isn't counted */ });
+  }
   let sending = Promise.resolve();
   function sendResult() {
     const sent = `guess-the-pro:sent:${puzzle.id}`;
@@ -942,7 +963,7 @@
       ? rules.results(g, solution).map(result => result.share).join("") : "Skipped");
     if (n > rows.length) rows.unshift(`… ${n - rows.length} earlier ${n - rows.length === 1 ? "turn" : "turns"}`);
     const link = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname)
-      ? [] : [location.origin + location.pathname + "#" + puzzle.number];
+      ? [] : [location.origin + location.pathname + "?s#" + puzzle.number];
     const outcome = gaveUp() ? `Gave up after ${n} ${n === 1 ? "turn" : "turns"}`
       : `Solved in ${n} ${n === 1 ? "guess" : "guesses"}`;
     return [`VCTdle #${puzzle.number} · ${puzzle.date} · ${outcome}`, ...rows, ...link].join("\n");
@@ -950,6 +971,7 @@
 
   async function share(where) {
     if (!over()) return;
+    sendShare();
     const text = shareText();
     try {
       await navigator.clipboard.writeText(text);
@@ -1155,6 +1177,7 @@
   render();
   revealClip(false);
   showHome();
+  sendArrival();
   sendStart(); // in case these didn't get through last time
   sendResult();
   // The counts under the guesses, once. While the player card is open they update with it.

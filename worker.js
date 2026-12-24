@@ -65,19 +65,25 @@ function connection(request) {
 // A random id the browser made up
 const PLAYER = /^[a-z0-9]{16,40}$/;
 
-// Someone made their first guess or skip. Each browser counts once per puzzle.
-async function started(request, env) {
+// Someone made their first guess or skip ("start"), shared their result ("share"), or opened the
+// link in a shared result ("arrival"). Each browser counts once per puzzle, and once ever for arrivals.
+const EVENTS = {
+  "/api/start": { kind: "start", save: "INSERT OR IGNORE INTO starts (puzzle, player) VALUES (?, ?)" },
+  "/api/share": { kind: "share", save: "INSERT OR IGNORE INTO shares (puzzle, player) VALUES (?, ?)" },
+  "/api/arrival": { kind: "arrival", save: "INSERT OR IGNORE INTO arrivals (puzzle, player) VALUES (?, ?)" },
+};
+async function event(request, env, { kind, save }) {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
   let body;
   try { body = await request.json(); } catch { return json({ error: "Not JSON" }, 400); }
   const { puzzle, player } = body ?? {};
-  if (!Number.isInteger(puzzle) || typeof player !== "string" || !PLAYER.test(player)) return json({ error: "Bad start" }, 400);
+  if (!Number.isInteger(puzzle) || typeof player !== "string" || !PLAYER.test(player)) return json({ error: `Bad ${kind}` }, 400);
   if (!isOut(puzzle, env)) return json({ error: "No such puzzle" }, 404);
   // The same limit as for results, counted separately
-  if (env.RESULT_LIMIT && !(await env.RESULT_LIMIT.limit({ key: "start " + connection(request) })).success) {
-    return json({ error: "Too many starts" }, 429);
+  if (env.RESULT_LIMIT && !(await env.RESULT_LIMIT.limit({ key: kind + " " + connection(request) })).success) {
+    return json({ error: `Too many ${kind}s` }, 429);
   }
-  await env.RESULTS.prepare("INSERT OR IGNORE INTO starts (puzzle, player) VALUES (?, ?)").bind(puzzle, player).run();
+  await env.RESULTS.prepare(save).bind(puzzle, player).run();
   return json({ saved: true });
 }
 
@@ -100,7 +106,7 @@ const SAVE = [
 
 async function results(request, env, path) {
   if (!env.RESULTS) return json({ error: "No results here" }, 404);
-  if (path === "/api/start") return started(request, env);
+  if (Object.hasOwn(EVENTS, path)) return event(request, env, EVENTS[path]);
   if (path === "/api/result") {
     if (request.method !== "POST") return json({ error: "Use POST" }, 405);
     let body;

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent
 class GameHandler(SimpleHTTPRequestHandler):
     def do_POST(self):
         # Finished games are accepted and dropped, so local play never adds to the real results.
-        if urlsplit(self.path).path in ("/api/result", "/api/start"):
+        if urlsplit(self.path).path in ("/api/result", "/api/start", "/api/share", "/api/arrival"):
             self.send_response(204)
             self.end_headers()
         else:
