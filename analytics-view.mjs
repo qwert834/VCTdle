@@ -116,7 +116,7 @@ export function render({ today, firstDay, totals, rows, weeks = [], games, share
   const aged = rows.filter(r => r.week != null);
   const total = (list,key) => list.reduce((n,r) => n + r[key],0);
   const overall = { retained: rate(sum("retained"),sum("fresh")), week: rate(total(aged,"week"),total(aged,"fresh")) };
-  // Tracking started in the first week, so everyone counted as new then. Growth is only shown between later weeks.
+  // The first week tracked had the launch rush, so any week after it would look like a drop. Growth is only shown between later weeks.
   const full = weeks.slice(0,-1).map((w,i) => {
     const before = i > 1 ? weeks[i-1].fresh : 0;
     const change = 100 * (w.fresh - before) / before;
@@ -200,7 +200,7 @@ ${retention || "<p>The first day shows up here two days later.</p>"}
 <section><div class="line"><h2>Weekly new players</h2><div class="key">${lastWeek ? `<span>Last full week <b>${number(lastWeek.fresh)}</b>${lastWeek.growth && " · " + lastWeek.growth}</span>` : ""}<span>This week so far <b>${number(weeks.at(-1)?.fresh ?? 0)}</b></span></div></div>
 <p>New players in each full week, Monday to Sunday, and the change from the week before</p>
 ${weekly || "<p>The first week shows up here once it is over.</p>"}
-<p>The week of ${date(firstDay)} counts everyone as new because tracking started then, so no change is shown against it.</p></section>
+<p>The week of ${date(firstDay)} was the first one tracked and includes the launch rush, so no change is shown against it.</p></section>
 <section><h2>Streaks</h2>
 ${boxes([["3+ days",streak(3)],["7+ days",streak(7)],["30+ days",streak(30)],["Longest now",streaks ? number(longest) + (longest === 1 ? " day" : " days") : "—"]])}
 <p>Players on a streak right now. A streak is solving each day's puzzle on the day it comes out. Longer streaks count in the shorter ones too.</p></section>
