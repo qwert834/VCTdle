@@ -165,7 +165,7 @@ export async function dashboard(request, env, schedule) {
     if (!["GET","POST"].includes(request.method))
       return new Response("Method not allowed", { status: 405, headers: { ...headers, Allow: "GET, POST" } });
     const password = env.ANALYTICS_PASSWORD;
-    if (typeof password !== "string" || password.trim().length < 20 || !env.LOGIN_LIMIT)
+    if (typeof password !== "string" || !password.trim() || !env.LOGIN_LIMIT)
       return new Response("Analytics unavailable", { status: 503, headers });
     const key = await keyFor(password);
     const now = Math.floor(Date.now() / 1000);

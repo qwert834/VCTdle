@@ -31,9 +31,19 @@ test("forms preserve the same-site Origin and reject opaque origins", async () =
   assert.equal((await dashboard(post({action:"logout"},"null"),env)).status,403);
 });
 
+test("a single-character analytics password allows sign-in", async () => {
+  const settings = {...env, ANALYTICS_PASSWORD:"x"};
+  assert.equal((await dashboard(get(),settings)).status,200);
+  assert.equal((await dashboard(post({password:"y"}),settings)).status,401);
+  const signed = await dashboard(post({password:"x"}),settings);
+  assert.equal(signed.status,303);
+  assert.ok(signed.headers.get("Set-Cookie"));
+});
+
 test("missing settings, bad passwords and throttled requests do not read D1", async () => {
   for (const [req,settings,status] of [
-    [get(),{},503], [get(),{...env, ANALYTICS_PASSWORD:"short"},503],
+    [get(),{},503], [get(),{...env, ANALYTICS_PASSWORD:""},503],
+    [get(),{...env, ANALYTICS_PASSWORD:"   "},503],
     [get(),{...env, LOGIN_LIMIT:null},503], [get(),env,200],
     [post({password:"wrong"}),env,401], [post({password},"https://other.example"),env,403],
     [post({password:"x".repeat(4100)}),env,413],
