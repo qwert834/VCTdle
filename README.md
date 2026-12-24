@@ -77,6 +77,7 @@ Progress, streaks and theme preferences live in the browser. The Worker uses a r
 | `POST /api/result` | Records the first completed result, including the turn count, outcome and distinct pros guessed. |
 | `GET /api/difficulty/<puzzle-id>` | Returns aggregate results and the number of finished games that guessed each pro. |
 | `GET /api/career` | Returns release-day puzzle means and counts by career score. These aggregates are cached for 15 minutes. |
+| `GET /api/career?placements=1` | With the browser's existing random ID in `X-VCTdle-Player`, also returns that browser's one-time archive credits. Personalized responses are private and uncached. |
 
 The group icon below a guessed player shows that pro's count for the puzzle. Unfinished games are excluded. Your own finished game can be included.
 
@@ -91,7 +92,9 @@ Pushes to `main` trigger **Workers Builds: vctdle**. [Wrangler](wrangler.jsonc) 
 - **D1** binds `vctdle-results` as `RESULTS`. [results.sql](results.sql) defines the `starts`, `results`, `picks`, `shares` and `arrivals` tables and includes a query for starts versus finishes. It also defines `totals`, the running totals the game reads. The free plan allows 5 million rows read a day, so don't add queries that scan a whole table for every player.
 - **Cloudflare Web Analytics** tracks visits separately from gameplay. Keep the privacy notice in [index.html](index.html) current when data collection changes.
 
-Career ranks unlock after five release-day finishes, including previous games. Lower scores are better. Each win scores the player's guesses, including skips, minus the puzzle's mean guesses among release-day winners. Giving up scores the same difference with a minimum of +5. If nobody has solved the puzzle yet, a defeat scores +5. Missed days and archive plays do not count. The player's score is the mean of these points across all qualifying games. The nine tiers use the percentage of qualified browsers with a strictly higher score. Tied scores share a rank. The Worker uses the Eastern date when a result arrives, so delayed submissions can differ from browser history. The distribution uses row 2 of `saved_report`, separate from private analytics in row 1.
+Career ranks unlock after five release-day finishes, including previous games. Lower scores are better. Each win scores the player's guesses, including skips, minus the puzzle's mean guesses among release-day winners. Giving up scores the same difference with a minimum of +5. If nobody has solved the puzzle yet, a defeat scores +5. The player's score is the mean of these points across all qualifying games. The nine tiers use the percentage of qualified browsers with a strictly higher score. Tied scores share a rank. The Worker uses the Eastern date when a result arrives, so delayed submissions can differ from browser history. The distribution uses row 2 of `saved_report`, separate from private analytics in row 1.
+
+One-time archive exception: browsers with at least five distinct post-release puzzle finishes recorded by 2026-12-24 23:32:54 UTC receive rank credit for all their archive finishes through that second. If a puzzle has no recorded release-day winners, these credits use its archive winners' mean through the cutoff. Later archive plays never qualify or affect those means. Archive credits do not change daily play counts or streaks.
 
 ## Private player analytics
 

@@ -57,10 +57,10 @@ globalThis.VCTRules = (() => {
   }
 
   // Match the server's release-day scoring and precision so floating point noise cannot break ties.
-  function careerRank(saves, { means, groups }) {
+  function careerRank(saves, { means, groups, archive = {} }) {
     let sum = 0, games = 0;
     for (const [puzzle, game] of saves) {
-      const contribution = careerScore(game, means[puzzle.id]);
+      const contribution = archive[puzzle.id] ?? careerScore(game, means[puzzle.id]);
       if (contribution === null) continue; // Includes wins awaiting their first cached mean.
       sum += contribution;
       games++;

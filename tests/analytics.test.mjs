@@ -62,6 +62,37 @@ test("career averages only release-day results and caches qualified scores indep
   sql.close();
 });
 
+test("archive credit is frozen at the cutoff and only returned to the matching browser", async () => {
+  const { db, sql } = fixture();
+  const puzzles = Array.from({ length: 7 }, (_, i) => ({ id: i+1, date: "2026-12-" + (18+i) }));
+  const now = Date.parse("2026-12-24T23:40:00Z");
+  const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  const eligible = "aaaaaaaaaaaaaaaaaaaaaaaa", late = "bbbbbbbbbbbbbbbbbbbbbbbb";
+  add.run(1, "daily", 4, 1, "2026-12-18 15:00:00");
+  for (let id=1; id<=5; id++) {
+    add.run(id, eligible, 2, id===5 ? 0 : 1, "2026-12-24 23:32:54");
+    add.run(id, late, 6, 1, id===5 ? "2026-12-24 23:32:55" : "2026-12-24 22:00:00");
+  }
+  add.run(7, late, 2, 1, "2026-12-24 20:00:00"); // Four archive games plus one daily.
+  const personal = async (id, t=now) => careerRanks(new Request(origin+"/api/career?placements=1", {
+    headers: { "X-VCTdle-Player": id }
+  }), db, puzzles, t);
+  const first = await personal(eligible);
+  assert.equal(first.headers.get("Cache-Control"), "private, no-store");
+  const scores = {1:-2,2:-2,3:-2,4:-2,5:5};
+  assert.deepEqual((await first.json()).archive, scores);
+  assert.deepEqual((await (await personal(late)).json()).archive, {});
+  const publicData = await (await careerRanks(get(),db,puzzles,now)).json();
+  assert.deepEqual(publicData, { means:{1:4,7:2}, groups:[{score:-0.6,players:1}] });
+  add.run(6, eligible, 1, 1, "2026-12-24 23:41:00");
+  add.run(2, "later", 99, 1, "2026-12-24 23:42:00");
+  add.run(7, eligible, 4, 1, "2026-12-24 23:43:00");
+  const updated = await (await personal(eligible,now+901000)).json();
+  assert.deepEqual(updated.archive, scores);
+  assert.deepEqual(updated.groups, [{score:-0.33333333,players:1}]);
+  sql.close();
+});
+
 test("forms preserve the same-site Origin and reject opaque origins", async () => {
   const form = await dashboard(get(),env);
   assert.equal(form.headers.get("Referrer-Policy"),"same-origin");

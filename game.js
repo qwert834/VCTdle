@@ -710,7 +710,7 @@
       result.append(el("span", { textContent: status === "Defeat" ? guesses + " · FF" : guesses }));
     }
     const badge = el("span", { className: "career-badge" }, icon);
-    if (completed && !archive) badge.dataset.puzzle = p.id;
+    if (completed) badge.dataset.puzzle = p.id;
     link.append(face, badge, meta, result);
     const map = window.INTEL?.maps?.[p.map];
     if (map) link.append(el("img", { className: "career-map", loading: "lazy", alt: "", src: art("maps", map, "splash") }));
@@ -753,10 +753,12 @@
 
   // Only today's public totals are free of later archive plays. Keep the last
   // known daily means for scores if standings are unavailable.
-  async function careerStandings(saves, signal) {
+  async function careerStandings(saves, signal, checkArchive) {
     let standings;
     try {
-      const response = await fetch("/api/career", { signal });
+      const response = checkArchive
+        ? await fetch("/api/career?placements=1", { signal, headers: { "X-VCTdle-Player": playerId() } })
+        : await fetch("/api/career", { signal });
       if (response.ok) standings = await response.json();
     } catch { /* The preview or an offline game may have no standings. */ }
     if (signal.aborted) return;
@@ -798,21 +800,26 @@
       say("Unranked", "career-tier");
       say(`Play ${remaining} more daily ${remaining === 1 ? "game" : "games"} (not archive) to reveal your rank`, "career-progress");
     } else say("Ranking…", "career-tier");
-    if (!played) return;
+    // Browser saves have no completion timestamps. Only the server can verify
+    // which archive finishes qualified for the one-time placement credit.
+    const checkArchive = [...saves.values()].filter(saved => rules.careerResult(saved).archive).length >= rules.PLACEMENTS;
+    if (!played && !checkArchive) return;
     const request = new AbortController();
     careerRequest = request;
     try {
       if (isDaily) await sending;
       if (request.signal.aborted) return;
-      const data = await careerStandings(saves, request.signal);
+      const data = await careerStandings(saves, request.signal, checkArchive);
       if (request.signal.aborted) return;
       const { means, standings, provisional } = data;
-      // Only official daily means can determine a percentile.
+      const archive = standings?.archive ?? {};
+      const credited = Object.keys(archive).length >= rules.PLACEMENTS;
+      if (credited) $("career-progress").hidden = true;
       const rank = standings && rules.careerRank(saves, standings);
-      const summary = provisional ? rules.careerRank(saves, { means, groups: [] }) : rank;
+      const summary = provisional ? rules.careerRank(saves, { means, groups: [], archive }) : rank;
       const scores = new Map();
       for (const [p, saved] of saves) {
-        scores.set(String(p.id), rules.careerScore(saved, means[p.id]));
+        scores.set(String(p.id), archive[p.id] ?? rules.careerScore(saved, means[p.id]));
       }
       for (const badge of $("career-list").querySelectorAll(".career-badge[data-puzzle]")) {
         const score = scores.get(badge.dataset.puzzle);
@@ -828,7 +835,7 @@
           signDisplay: "exceptZero", minimumFractionDigits: 2, maximumFractionDigits: 2,
         });
       }
-      if (remaining > 0) return;
+      if (remaining > 0 && !credited) return;
       if (!rank?.level) {
         say(standings ? "Rank pending" : "Rank unavailable", "career-tier");
         return;

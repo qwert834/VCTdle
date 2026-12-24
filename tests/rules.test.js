@@ -48,6 +48,17 @@ test("career requires five daily finishes and averages wins and losses without a
   assert.deepEqual(rules.careerRank(saves,{means,groups}),{score:-0.6,level:8,percent:80});
 });
 
+test("five credited archive finishes unlock a rank without changing daily stats", () => {
+  const saves = new Map(Array.from({length:6}, (_,i) => [
+    {id:i+1}, {finished:"Solved", guesses:[{}]}
+  ]));
+  const standings = {means:{6:10}, groups:[{score:0,players:1},{score:1,players:1}]};
+  assert.equal(rules.careerRank(saves, standings), null);
+  standings.archive = {1:-1,2:-1,3:-1,4:-2,5:5};
+  assert.deepEqual(rules.careerRank(saves, standings), {score:0,level:5,percent:50});
+  assert.equal(rules.stats([...saves.keys()], "2026-12-24", p=>saves.get(p)).played, 0);
+});
+
 test("career uses all nine percentile tiers and counts five defeats as placements", () => {
   const saves = new Map(Array.from({length:5}, (_, id) => [{id},{dailyResult:"lost"}]));
   for (let n=0;n<9;n++) {
