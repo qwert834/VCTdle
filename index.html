@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=126">
+  <link rel="stylesheet" href="style.css?v=127">
   <link rel="stylesheet" href="player.css?v=9">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -88,7 +88,7 @@
           <circle cx="12" cy="17.5" r="1.15" fill="currentColor" stroke="none"/>
         </svg>
       </button>
-      <button type="button" class="pill" data-opens="stats" aria-label="Stats" title="Stats">
+      <button type="button" class="pill" data-opens="stats" aria-label="Career" title="Career">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M2 21V10h6.5V3h7v9H22v9zM8.5 10v11m7-9v9"/>
         </svg>
@@ -301,12 +301,21 @@
   </dialog>
 
   <dialog id="stats" aria-labelledby="stats-title">
-    <h2 id="stats-title">Daily stats</h2>
-    <ul id="numbers" class="numbers"></ul>
-    <h3>Guesses needed</h3>
-    <p id="no-solves" hidden>No daily solves yet.</p>
-    <ol id="spread"></ol>
-    <form method="dialog"><button class="pill filled">Close</button></form>
+    <h2 id="stats-title">Career</h2>
+    <form method="dialog"><button aria-label="Close career" autofocus>&times;</button></form>
+    <ul id="numbers" class="numbers" aria-label="Daily stats"></ul>
+    <div class="career-tools">
+      <h3>Puzzle history</h3>
+      <select id="career-filter" aria-label="Filter puzzle history">
+        <option value="All">All puzzles</option>
+        <option>Victory</option>
+        <option>Defeat</option>
+        <option>In Progress</option>
+        <option>Not Started</option>
+      </select>
+    </div>
+    <ol id="career-list"></ol>
+    <p id="career-empty" role="status" hidden>No puzzles match this filter.</p>
   </dialog>
 
   <dialog id="reward" aria-labelledby="reward-verdict reward-name">
@@ -374,11 +383,11 @@
   <script src="puzzles.js"></script>
   <script src="intel.js?v=7"></script>
   <script src="popularity.js"></script>
-  <script src="rules.js?v=9"></script>
+  <script src="rules.js?v=10"></script>
   <script src="difficulty.js?v=3"></script>
   <script src="player.js?v=10"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=78"></script>
+  <script src="game.js?v=79"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>
 </body>

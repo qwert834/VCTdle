@@ -126,6 +126,20 @@
   const canUnmute = () => rules.hasSound(misses(), over());
   const videoAccess = () => ({ canUnmute: canUnmute(), solved: over() });
 
+  function puzzleLink(p, dialog) {
+    const link = el("a", { href: "#" + p.number });
+    if (p === puzzle) link.setAttribute("aria-current", "page");
+    link.addEventListener("click", () => {
+      dialog.close();
+      // Re-selecting the same hash won't trigger the usual page reload.
+      if (link.hash === location.hash && p === puzzle) {
+        if (over()) openReward();
+        else startIntel();
+      }
+    });
+    return link;
+  }
+
   function renderArchive() {
     const rows = rules.calendar(released, today, window.FIRST_DAY).map(({ date: day, puzzle: p }) => {
       const date = day === today ? "Today" : formatDate(day);
@@ -135,26 +149,17 @@
       }
       const saved = p === puzzle ? game : rules.resume(readGame(p));
       const status = saved.finished || (saved.guesses.length ? "In progress" : "Unplayed");
-      const link = el("a", { href: "#" + p.number },
-        el("span", { textContent: `#${p.number} · ${date}` }),
+      const link = puzzleLink(p, $("archive"));
+      link.append(el("span", { textContent: `#${p.number} · ${date}` }),
         el("small", { textContent: status }));
-      if (p === puzzle) link.setAttribute("aria-current", "page");
-      link.addEventListener("click", () => {
-        $("archive").close();
-        // Re-selecting the same hash won't trigger the usual page reload.
-        if (link.hash === location.hash && p === puzzle) {
-          if (over()) openReward();
-          else startIntel();
-        }
-      });
       return el("li", {}, link);
     });
     $("days").replaceChildren(...rows);
   }
 
-  function formatDate(date) {
+  function formatDate(date, showYear = true) {
     return new Date(date + "T12:00:00").toLocaleDateString(undefined,
-      { month: "short", day: "numeric", year: "numeric" });
+      { month: "short", day: "numeric", year: showYear ? "numeric" : undefined });
   }
 
   const regionTip = $("region-tip");
@@ -660,9 +665,7 @@
     $("reward-event").textContent = puzzle.event;
     $("reward-profile").href = "https://www.vlr.gg" + (id ? "/player/" + id : "");
     showNumbers("reward-numbers", stats);
-    showPrediction(pickedRank(puzzle.prediction) ?? window.VCTDifficulty?.rate({
-      posts: window.POPULARITY?.clips?.[puzzle.id], followers: window.POPULARITY?.players?.[id],
-    }));
+    showPrediction(puzzleRank(puzzle, id));
     showResults(null);
     say("", "reward-note");
     $("reward").showModal();
@@ -671,18 +674,68 @@
     followResults();
   }
 
+  const art = (kind, id, file) => `https://media.valorant-api.com/${kind}/${id}/${file}.png`;
+
+  function puzzleRank(p, id) {
+    return pickedRank(p.prediction) ?? window.VCTDifficulty?.rate({
+      posts: window.POPULARITY?.clips?.[p.id], followers: window.POPULARITY?.players?.[id],
+    });
+  }
+
+  function careerRow(p, saved, byKey) {
+    const { status, archive, completed, count } = rules.careerResult(saved);
+    const link = puzzleLink(p, $("stats"));
+    link.className = "career-row";
+    const face = el("span", { className: "face" });
+    const agent = p.agent?.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const player = completed && (byKey.get("vlr:" + p.player.id) ?? p.player);
+    const rank = completed && puzzleRank(p, p.player.id);
+    showFace(face, completed ? player.photo : agent && `https://www.vlr.gg/img/vlr/game/agents/${agent}.png`);
+    face.title = completed ? player.name : p.agent || "";
+    const agentId = window.INTEL?.agents?.[p.agent];
+    if (!completed && agentId) {
+      face.firstChild?.addEventListener("error", () => showFace(face, art("agents", agentId, "displayicon")), { once: true });
+    }
+    const label = completed ? rank?.label || "Unrated" : "Placement";
+    const icon = el("img", { className: "career-rank", alt: label, title: label, loading: "lazy",
+      src: rank?.level ? rankIcon(rank.level - 1) : RANK_ICONS + "/0/largeicon.png" });
+    const meta = el("span", { className: "career-meta" },
+      el("strong", { textContent: "#" + p.number }),
+      el("time", { dateTime: p.date, title: formatDate(p.date),
+        textContent: formatDate(p.date, p.date.slice(0, 4) !== today.slice(0, 4)) }));
+    const result = el("span", { className: "career-result" }, el("strong", { textContent: status }));
+    if (completed || count) result.append(el("span", { textContent: `${count} ${count === 1 ? "Guess" : "Guesses"}` }));
+    link.append(face, icon, meta, result);
+    const map = window.INTEL?.maps?.[p.map];
+    if (map) link.append(el("img", { className: "career-map", loading: "lazy", alt: "", src: art("maps", map, "splash") }));
+    if (archive) link.append(el("small", { textContent: "Archive" }));
+    const row = el("li", {}, link);
+    row.dataset.status = status;
+    return row;
+  }
+
+  function filterHistory() {
+    const filter = $("career-filter").value;
+    const list = $("career-list");
+    let shown = 0;
+    for (const item of list.children) {
+      item.hidden = filter !== "All" && item.dataset.status !== filter;
+      if (!item.hidden) shown++;
+    }
+    $("career-empty").hidden = shown > 0;
+    list.scrollTop = 0;
+  }
+  $("career-filter").addEventListener("change", filterHistory);
+
   function renderStats() {
-    const s = rules.stats(released, today, p => p === puzzle ? game : readGame(p));
+    const saves = new Map(released.map(p => [p, p === puzzle ? game : readGame(p)]));
+    const s = rules.stats(released, today, p => saves.get(p));
     const rate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
     showNumbers("numbers", [["Played", s.played], ["Solved", `${rate}%`], ["Streak", s.streak], ["Best streak", s.best]]);
-    const most = Math.max(1, ...Object.values(s.spread));
-    // Only draw observed counts. A solve on turn 100 should not add 99 empty bars.
-    $("spread").replaceChildren(...Object.entries(s.spread).map(([attempts, n]) => {
-      const bar = el("span", { className: "bar", textContent: n });
-      bar.style.width = `${Math.max(9, (n / most) * 100)}%`;
-      return el("li", {}, el("span", { textContent: attempts }), bar);
-    }));
-    $("no-solves").hidden = s.wins > 0;
+    const byKey = new Map(players.map(p => [p.key, p]));
+    $("career-list").replaceChildren(...released.map(p => careerRow(p, saves.get(p), byKey)));
+    $("career-filter").value = "All";
+    filterHistory();
   }
 
   /* ---------- Picking a player ---------- */
@@ -863,7 +916,6 @@
     const { agents = {}, maps = {} } = window.INTEL || {};
     const { agent, map, event } = puzzle;
     const clue = window.INTEL?.eventClue(event) ?? { name: event };
-    const art = (kind, id, file) => `https://media.valorant-api.com/${kind}/${id}/${file}.png`;
     const line = (className, textContent) => textContent ? [el("p", { className, textContent })] : [];
     // Anything that has no picture, or whose picture doesn't load, is written out or left out.
     const picture = (className, src, alt, instead = []) => {

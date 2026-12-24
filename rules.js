@@ -36,6 +36,15 @@ globalThis.VCTRules = (() => {
     return { ...game, finished: "Gave up", ...(daily && !game.dailyResult && { dailyResult: "lost" }) };
   }
 
+  function careerResult(game) {
+    const { finished, guesses, dailyResult } = resume(game);
+    const status = finished === "Solved" ? "Victory" : finished === "Gave up" ? "Defeat"
+      : guesses.length ? "In Progress" : "Not Started";
+    // A resumed legacy loss can be solved later without changing its daily result.
+    const archive = !!finished && dailyResult !== (finished === "Solved" ? "won" : "lost");
+    return { status, archive, completed: !!finished, count: guesses.length };
+  }
+
   function takeTurn(game, guess, solution, daily) {
     if (game.finished) return game;
     const next = { ...game, guesses: [...game.guesses, guess] };
@@ -218,5 +227,5 @@ globalThis.VCTRules = (() => {
     return totals;
   }
 
-  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, otherPicks, stats };
+  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, careerResult, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, otherPicks, stats };
 })();

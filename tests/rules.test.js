@@ -7,6 +7,28 @@ const path = require("node:path");
 require("../rules.js");
 const rules = globalThis.VCTRules;
 
+test("career keeps unfinished puzzles hidden and counts skips", () => {
+  assert.deepEqual(rules.careerResult({guesses: []}),
+    {status: "Not Started", archive: false, completed: false, count: 0});
+  assert.deepEqual(rules.careerResult({guesses: [null, {key: "wrong"}]}),
+    {status: "In Progress", archive: false, completed: false, count: 2});
+});
+
+test("career marks archive finishes independently of daily stats", () => {
+  const player = {key: "answer"};
+  for (const daily of [true, false]) {
+    const started = {guesses: [null]};
+    const win = rules.takeTurn(started, player, player, daily);
+    const loss = rules.giveUp(started, daily);
+    assert.deepEqual(rules.careerResult(win),
+      {status: "Victory", archive: !daily, completed: true, count: 2});
+    assert.deepEqual(rules.careerResult(loss),
+      {status: "Defeat", archive: !daily, completed: true, count: 1});
+  }
+  const replay = {dailyResult: "lost", finished: "Solved", guesses: [null, player]};
+  assert.equal(rules.careerResult(replay).archive, true);
+});
+
 test("the daily puzzle rolls over at midnight in New York", () => {
   for (const [day, next] of [
     ["2026-12-20", "2026-12-21T05:00:00Z"],

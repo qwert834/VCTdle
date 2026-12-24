@@ -762,11 +762,6 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 /* Equal columns share a type size capped by the space needed for BEST STREAK. */
 #numbers li { container-type: inline-size; }
 #numbers li span { font-size: min(0.8em, 17cqw); white-space: nowrap; }
-#spread { display: grid; gap: 2px; margin-top: 8px; padding: 0; list-style: none; }
-#spread li { display: grid; grid-template-columns: 5ch minmax(0, 1fr); align-items: center; gap: 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
-#spread .bar { min-width: max-content; padding: 2px 8px; background: var(--row-hover); text-align: end; }
-#no-solves { margin-top: 8px; color: var(--muted); }
-
 /* Grow the start screen and menus together, bounded by the shorter viewing dimension. */
 @media (min-width: 1200px) and (min-height: 760px) {
   .home, #archive, #stats, #help, #reward {
@@ -794,7 +789,7 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
   :is(#stats, #reward) .numbers strong { font-size: 1.87em; }
   :is(#stats, #reward) .numbers span { font-size: 0.8em; }
   #stats h3 { font-size: 0.9em; margin-top: 1.5em; }
-  #spread .bar { padding: 0.15em 0.55em; }
+
 }
 
 /* Player card, after a win: a player intro with the verdict in the green of a correct tile */
@@ -1044,3 +1039,85 @@ body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the p
   .home-tip { font-size: 0.8em; }
 }
 @media (prefers-reduced-motion: reduce) { .home { transition: none; } }
+
+
+/* Career keeps the daily totals visible while the puzzle history scrolls. */
+dialog#stats {
+  width: min(56em, 100% - 24px);
+  max-height: min(90svh, 58em);
+  padding: 0 clamp(10px, 2vw, 22px) 1em;
+  background: #151a23;
+  color: #f2f4f6;
+}
+[data-theme="light"] dialog#stats { background: var(--bar); color: var(--text); }
+#stats[open] { display: flex; flex-direction: column; }
+#stats #stats-title { margin: 0; padding: 0.65em 0; border: 0; background: none; }
+#stats form { position: absolute; top: 0.65em; right: 0.65em; margin: 0; }
+#stats form button { font: 400 1.85em/1 var(--font-text); width: 1.45em; height: 1.45em; color: inherit; background: transparent; border: none; cursor: pointer; }
+#stats form button:hover { background: var(--row); }
+#numbers { flex: none; }
+.career-tools { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 1.15em 0 0.55em; border-bottom: 1px solid var(--line); padding-bottom: 0.55em; }
+#stats .career-tools h3 { font-size: 1em; margin: 0; color: inherit; }
+#career-filter {
+  width: min(42%, 15em); min-width: 9.5em; padding: 0.55em 0.85em;
+  font: 500 0.95em/1.3 var(--font-text); text-transform: uppercase; cursor: pointer;
+  border: none; border-radius: 0; background: #383b43; color: #fff1ce;
+}
+#career-filter option { background: #252a30; color: #f6f6f6; padding: 0.45em 0.8em; }
+#career-filter option:nth-child(even) { background: #20252a; }
+#career-filter option:is(:checked, :hover, :focus) { background: #d0d0d0; color: #15191e; }
+@supports (appearance: base-select) {
+  #career-filter, #career-filter::picker(select) { appearance: base-select; }
+  #career-filter::picker(select) { border: 0; margin-top: 2px; background: #20252a; }
+  #career-filter::picker-icon { content: ""; align-self: center; border: 0.48em solid transparent; border-bottom: 0; border-top: 0.58em solid #bbb; }
+  #career-filter option::checkmark { display: none; }
+}
+#career-list { list-style: none; padding: 0; margin: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #80858e transparent; }
+#career-list li + li { margin-top: 5px; }
+#career-empty { padding: 2em 0; text-align: center; color: var(--muted); }
+.career-row {
+  --tone: #234052; --stripe: #9ab8ca; --result: #ffe198;
+  display: grid; grid-template-columns: 5em 4em calc(39% - 9em) 24% 1fr; align-items: center;
+  min-height: 5em; position: relative; isolation: isolate; overflow: hidden;
+  color: #f6f8fa; text-decoration: none; border-left: 4px solid var(--stripe);
+  background: linear-gradient(100deg, rgb(255 255 255 / 0.11), transparent 38%), var(--tone);
+  font-variant-numeric: tabular-nums;
+}
+[data-status="Victory"] .career-row { --tone: #132828; --stripe: #34ffda; --result: #20e8a0; }
+[data-status="Defeat"] .career-row { --tone: #401d25; --stripe: #ff4655; --result: #ff6472; }
+.career-row:is(:hover,:focus-visible) { outline: 1px solid var(--stripe); outline-offset: -1px; filter: brightness(1.16); }
+.career-map {
+  position: absolute; right: 0; z-index: -1; width: 38%; height: 100%; object-fit: cover;
+  mask-image: linear-gradient(90deg, transparent, black 60%); opacity: 0.57;
+}
+.career-row .face { align-self: stretch; background: none; }
+.career-row .face::before { display: none; }
+.career-row .face img, .career-row .face:empty::after { height: 100%; object-fit: contain; object-position: left bottom; }
+.career-rank { justify-self: center; width: min(70%, 3em); font-size: 0.88em; }
+.career-meta, .career-result { display: grid; line-height: 1.2; gap: 0.15em; }
+.career-meta strong { font-size: 1.12em; }
+.career-meta time { font-size: 0.9em; color: #cdd6db; }
+.career-result { text-align: center; }
+.career-result strong { font-size: 1.28em; color: var(--result); text-transform: uppercase; }
+.career-row small { justify-self: end; margin-right: 1em; font-size: 0.8em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.22em 0.55em; background: #0d151ee0; border: 1px solid #ffffff59; }
+@media (max-width: 660px) {
+  .career-row { grid-template-columns: 16% 12% 23% 33% 1fr; min-height: 4.9em; font-size: clamp(11px, 3.2vw, 15px); }
+  .career-result strong { font-size: 1.06em; }
+  .career-map { width: 25%; }
+  .career-row small { position: absolute; right: 0; bottom: 0; margin: 0; font-size: 0.76em; padding: 0.12em 0.24em; }
+  #stats .career-tools h3 { font-size: 0.84em; }
+  #career-filter { font-size: 0.85em; }
+}
+@media (max-width: 350px) {
+  dialog#stats { width: calc(100% - 12px); max-width: none; padding-inline: 6px; }
+  #stats .career-tools h3 { font-size: 0.76em; }
+  #career-filter { font-size: 0.78em; }
+  .career-row { grid-template-columns: 16% 12% 21% 35% 1fr; }
+}
+@media (max-height: 480px) {
+  #stats #stats-title { padding-block: 0.32em; }
+  #stats form { top: 0; }
+  #numbers li { padding-block: 3px; }
+  #numbers strong { font-size: 1.25em; }
+  .career-tools { margin-block: 4px; padding-bottom: 0; }
+}
