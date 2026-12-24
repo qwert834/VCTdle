@@ -10,13 +10,13 @@
 [data-theme="light"].holiday .site-name { background-image: repeating-linear-gradient(120deg, #c8142a 0 12px, #18806a 13px 16px, #c8142a 17px); }
 
 /* Snow along the bottom of the top bar, from a pile at the logo to the first button. In light mode, the sun on the
-   light and night switch melts all the snow around the switch. The snow is cut away with a mask, which waits above the
-   bar until then. --snow-shift lines the snow up from the right, so that it ends in a slope just before the switch. */
+   light and night switch melts all the snow around the switch. The snow is cut away with a mask, which waits right
+   on top of the snow until then, so that the melting shows at once. --snow-shift lines the snow up from the right, so that it ends in a slope just before the switch. */
 @property --snow-melt { syntax: "<length>"; inherits: false; initial-value: 30px; }
 @property --snow-edge { syntax: "<length>"; inherits: false; initial-value: 30px; }
 .holiday .brand { position: relative; flex: 1 1 auto; }
 .holiday .brand::after {
-  --snow-tall: 17px; --snow-shift: -121px; --snow-melt: 30px; --snow-edge: 30px;
+  --snow-tall: 17px; --snow-shift: -121px; --snow-melt: calc(var(--snow-tall) * 0.62); --snow-edge: 30px;
   content: "";
   position: absolute;
   inset: auto -102px 0 0; /* on to the first button */
@@ -33,7 +33,7 @@
   pointer-events: none;
 }
 /* The slope gets its outline once the snow has melted that far */
-[data-theme="light"].holiday .brand::after { --snow-melt: 0px; --snow-edge: 0px; transition: --snow-melt 0.35s ease-out, --snow-edge 0s 0.25s; }
+[data-theme="light"].holiday .brand::after { --snow-melt: 0px; --snow-edge: 0px; transition: --snow-melt 0.2s ease-out, --snow-edge 0s 0.14s; }
 .holiday #theme { position: relative; } /* in front of the snow */
 /* On phones the switch is at the edge of the screen, and .brand is three of the bar's four columns */
 @media (max-width: 639px) { .holiday .brand::after { --snow-tall: 12px; --snow-shift: -52px; right: -33.3%; } }
