@@ -30,7 +30,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=124">
+  <link rel="stylesheet" href="style.css?v=125">
   <link rel="stylesheet" href="player.css?v=9">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -172,10 +172,14 @@
       <h2 id="board-title" class="sr">Guesses</h2>
       <div class="table">
         <div id="region-tip" hidden>
-          <span role="status">Region partial match means the correct player has played in this region before.</span>
+          <span role="status">Region partial match means the correct player has played in at least one of these regions.</span>
           <button type="button" aria-label="Close region tip">×</button>
         </div>
-        <div class="columns" aria-hidden="true"><span>Player</span><span>Team</span><span>Country</span><span>Region</span><span>Winnings</span></div>
+        <div class="columns">
+          <span aria-hidden="true">Player</span><span aria-hidden="true">Team</span><span aria-hidden="true">Country</span>
+          <span class="region-head"><span aria-hidden="true">Region</span><button type="button" class="region-info" data-opens="region-help" aria-label="How region works"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 0a12 12 0 1 0 0 24a12 12 0 1 0 0-24zM10 10h4v9h-4zM10 4.5h4v3.5h-4z"/></svg></button></span>
+          <span aria-hidden="true">Winnings</span>
+        </div>
         <ol id="guesses"></ol>
         <div class="legend" aria-label="Match key">
           <span><b class="mark hit" aria-hidden="true"></b> Correct</span>
@@ -208,6 +212,12 @@
         and <span class="color-key">red <b class="mark miss" aria-hidden="true"></b></span> means incorrect.</li>
       <li>Winnings are career prize money from VLR.gg. Gold means within 25% of the answer, and the arrow shows whether the answer earned more ↑ or less ↓.</li>
     </ol>
+    <form method="dialog"><button class="pill filled">Got it</button></form>
+  </dialog>
+
+  <dialog id="region-help" aria-labelledby="region-help-title">
+    <h2 id="region-help-title">How it works</h2>
+    <p><span class="color-key">Yellow <b class="mark partial" aria-hidden="true"></b></span> means the correct player has played in at least one of these regions.</p>
     <form method="dialog"><button class="pill filled">Got it</button></form>
   </dialog>
 
