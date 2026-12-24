@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=125">
+  <link rel="stylesheet" href="style.css?v=126">
   <link rel="stylesheet" href="player.css?v=9">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -101,7 +101,9 @@
 
   <main class="game">
     <section class="screen" aria-label="The play">
-      <div id="intel" class="stage" hidden></div>
+      <!-- The empty intel, the guess count and the space for the clue buttons (style.css) are here from the start,
+           so that the page doesn't jump when game.js fills them in. -->
+      <div id="intel" class="stage"></div>
       <div id="frame" class="stage" hidden></div>
       <div id="video" class="stage" hidden></div>
       <div id="clues" role="group" aria-label="Clues"></div>
@@ -123,7 +125,7 @@
             <button type="button" class="spike-art" data-opens="artwork">Submit your artwork!</button>
           </div>
         </div>
-        <p id="hint"></p>
+        <p id="hint" hidden></p>
       </div>
 
       <div class="panel">
@@ -140,7 +142,7 @@
           <div class="surrender-timer" aria-hidden="true"><span></span></div>
         </div>
         <form id="form" autocomplete="off">
-          <p id="left"></p>
+          <p id="left">Guess 1</p>
           <label for="player" class="sr">Your guess</label>
           <div class="field">
             <input id="player" type="text" role="combobox" aria-expanded="false" aria-controls="options" aria-autocomplete="list" placeholder="Type a player or team" spellcheck="false" autocapitalize="off">

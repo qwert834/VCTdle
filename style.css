@@ -373,7 +373,7 @@ main {
     align-content: stretch;
     padding-block: var(--edge-space);
   }
-  .game #clues button { min-height: var(--tabs); }
+  .game #clues:empty, .game #clues button { min-height: var(--tabs); }
   .game .columns { min-height: var(--labels); }
   .game .guess > :is(.tile, .portrait, .face) { min-height: var(--guess-height); }
   .side {
@@ -412,6 +412,7 @@ main {
 
 /* Under the screen, one button per clue. The ones that aren't unlocked yet are faint. */
 #clues { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 1px; background: var(--page); counter-reset: clue; }
+#clues:empty { min-height: 36px; } /* until game.js adds the buttons */
 #clues button { min-height: 36px; border: 0; background: var(--solid); color: var(--muted); font: 700 0.8125rem/1.3 var(--font-text); text-transform: uppercase; cursor: pointer; counter-increment: clue; }
 #clues button::before { content: counter(clue) "\00a0\00b7\00a0"; }
 #clues button:focus-visible { outline-offset: -4px; }
