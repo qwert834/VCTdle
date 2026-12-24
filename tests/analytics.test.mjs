@@ -86,6 +86,9 @@ test("counts browsers once, handles Eastern DST, unfinished games and first-gues
   assert.deepEqual({...data.games.find(g=>g.puzzle===3)},{puzzle:3,started:3,finished:2,won:1,average:1});
   const html = render(data,[{id:3,date:data.today,player:{name:"<name>"}}]);
   assert.match(html,/66.7%/);
+  assert.match(html,/Mar 14: Back next day 100\.0% \(1 of 1\)/);
+  assert.match(html,/Mar 13: Back next day no new players/);
+  assert.doesNotMatch(html,/Mar 1[56]: Back next day/); // not a full day yet
   assert.doesNotMatch(html,/<details class="archive-toggle">/);
   assert.doesNotMatch(html,/alpha|bravo|charlie|<name>/);
   sql.close();
@@ -137,7 +140,8 @@ test("returning counts deduplicate by Eastern day and include earlier visits out
     (3,'today','2027-03-16 04:30:00'),(1,'once','2027-03-15 23:55:00');
     INSERT INTO results VALUES (1,'once',1,1,'2027-03-16 00:05:00');`);
   const html = render(await report(db,Date.parse("2027-03-16T12:00:00Z")),[]);
-  assert.deepEqual([...html.matchAll(/<span>(\d+) returning<\/span>/g)].map(m=>Number(m[1])),[1,2,3,4]);
+  assert.deepEqual([...html.matchAll(/<span>(\d+) returning · ([\d.]+%)<\/span><\/article>/g)].map(m=>[Number(m[1]),m[2]]),
+    [[1,"100.0%"],[2,"66.7%"],[3,"75.0%"],[4,"80.0%"]]);
   sql.close();
 });
 
