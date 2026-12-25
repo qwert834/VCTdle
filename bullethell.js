@@ -881,7 +881,7 @@
       // Nearsighted: the paint covers all of the arena but a hole around the player
       c.save();
       c.clip(COVER);
-      c.globalAlpha = Math.min(1, g.blind / 0.4);
+      c.globalAlpha = Math.min(1, g.blind / 0.4) * 0.97; // slightly see-through
       if (blind.complete && blind.naturalWidth) c.drawImage(blind, g.player.x - 583, g.player.y - 583, 1166, 1166);
       c.restore();
     }
