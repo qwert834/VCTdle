@@ -1158,9 +1158,7 @@
     if (n > rows.length) rows.unshift(`… ${n - rows.length} earlier ${n - rows.length === 1 ? "turn" : "turns"}`);
     const link = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname)
       ? [] : [location.origin + location.pathname + "?s#" + puzzle.number];
-    const outcome = gaveUp() ? `Gave up after ${n} ${n === 1 ? "turn" : "turns"}`
-      : `Solved in ${n} ${n === 1 ? "guess" : "guesses"}`;
-    return [`VCTdle #${puzzle.number} · ${puzzle.date} · ${outcome}`, ...rows, ...link].join("\n");
+    return [`VCTdle #${puzzle.number}`, ...rows, ...link].join("\n");
   }
 
   async function share(where) {
