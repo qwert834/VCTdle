@@ -566,10 +566,17 @@
     $("guess-why").textContent = predicted?.label === "Radiant" ? "I saw this in a dacoit video once" : "";
   }
 
+  const liveRanks = new Map();
+  function liveDifficulty(id, results) {
+    const live = window.VCTDifficulty.fromResults(results);
+    if (live) liveRanks.set(String(id), live);
+    return live;
+  }
+
   // results is null when they couldn't be loaded (offline, or the local preview).
   function showResults(results) {
     if (results) showPickCounts(results);
-    const live = window.VCTDifficulty.fromResults(results);
+    const live = liveDifficulty(puzzle.id, results);
     const level = $("reward-level"), stats = $("reward-stats"), verdict = $("guess-verdict");
     const n = results?.players ?? 0;
     level.classList.toggle("live", Boolean(live));
@@ -683,6 +690,29 @@
     });
   }
 
+  // Only load totals for finished rows as they come into view.
+  const historyRanks = new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      historyRanks.unobserve(target);
+      refreshHistoryRank(target);
+    }
+  });
+
+  async function refreshHistoryRank(icon) {
+    const id = icon.dataset.puzzle;
+    await sending;
+    if (!icon.isConnected) return;
+    try {
+      const response = await fetch(`/api/difficulty/${id}`);
+      if (!response.ok) return;
+      const live = liveDifficulty(id, await response.json());
+      if (!live) return;
+      icon.alt = icon.title = live.label;
+      icon.src = rankIcon(live.level - 1);
+    } catch { /* Keep the last known rank or prediction when offline. */ }
+  }
+
   function careerRow(p, saved, byKey) {
     const { status, archive, completed, count } = rules.careerResult(saved);
     const link = puzzleLink(p, $("stats"));
@@ -690,7 +720,7 @@
     const face = el("span", { className: "face" });
     const agent = p.agent?.toLowerCase().replace(/[^a-z0-9]/g, "");
     const player = completed && (byKey.get("vlr:" + p.player.id) ?? p.player);
-    const rank = completed && puzzleRank(p, p.player.id);
+    const rank = completed && (liveRanks.get(String(p.id)) ?? puzzleRank(p, p.player.id));
     showFace(face, completed ? player.photo : agent && `https://www.vlr.gg/img/vlr/game/agents/${agent}.png`);
     face.title = completed ? player.name : p.agent || "";
     const agentId = window.INTEL?.agents?.[p.agent];
@@ -700,6 +730,10 @@
     const label = completed ? rank?.label || "Unrated" : "Placement";
     const icon = el("img", { className: "career-rank", alt: label, title: label, loading: "lazy",
       src: rank?.level ? rankIcon(rank.level - 1) : placementIcon });
+    if (completed) {
+      icon.dataset.puzzle = p.id;
+      historyRanks.observe(icon);
+    }
     const meta = el("span", { className: "career-meta" },
       el("strong", { textContent: "#" + p.number }),
       el("time", { dateTime: p.date, title: formatDate(p.date),
@@ -747,7 +781,10 @@
       rankTip.hidden = true;
     }
   });
-  $("stats").addEventListener("close", () => { rankTip.hidden = true; });
+  $("stats").addEventListener("close", () => {
+    historyRanks.disconnect();
+    rankTip.hidden = true;
+  });
 
   async function careerStandings(saves, signal) {
     let standings;
@@ -821,7 +858,8 @@
         return;
       }
       icon.src = rankIcon(rank.level - 1);
-      say(window.VCTDifficulty.MODEL.levels[rank.level - 1].label, "career-tier");
+      const tier = window.VCTDifficulty.MODEL.levels[rank.level - 1].label;
+      say(rank.placement ? `${tier} #${rank.placement}` : tier, "career-tier");
       say(rank.percent.toLocaleString(undefined, { maximumFractionDigits: 1 }) + "%", "career-percentile");
       $("career-comparison").hidden = false;
     } catch {
@@ -832,7 +870,7 @@
   function renderStats() {
     const saves = new Map(released.map(p => [p, p === puzzle ? game : readGame(p)]));
     const s = rules.stats(released, today, p => saves.get(p));
-    showNumbers("numbers", [["Played", s.played], ["+/- vs. Average", "—"], ["Streak", s.streak], ["Best streak", s.best]]);
+    showNumbers("numbers", [["Played", s.played], ["+/- vs. Average", "—"], ["Daily streak", s.streak], ["Best streak", s.best]]);
     const scoreTile = $("numbers").children[1];
     scoreTile.title = "Your guesses minus the puzzle average. Giving up scores at least +5. Lower is better.";
     showCareerRank(saves, scoreTile.querySelector("strong"));

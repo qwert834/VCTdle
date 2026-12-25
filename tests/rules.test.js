@@ -43,18 +43,49 @@ test("career requires five finishes and averages daily wins and archive defeats"
   // Four wins worth -2 and one defeat worth +5 give -0.6. Ties do not count as beaten.
   assert.deepEqual(rules.careerRank(saves,{means,groups}),{score:-0.6,level:8,percent:80});
   assert.deepEqual(rules.careerRank(saves,{means,groups:[]}),{score:-0.6});
-  assert.deepEqual(rules.careerRank(saves,{means:{...means,1:6},groups}),{score:-1.2,level:9,percent:100});
+  assert.deepEqual(rules.careerRank(saves,{means:{...means,1:6},groups}),{score:-1.2,level:9,percent:100,placement:1});
   saves.set({id:8},{dailyResult:"won",guesses:[{}]});
   assert.deepEqual(rules.careerRank(saves,{means,groups}),{score:-0.6,level:8,percent:80});
 });
 
-test("five archive finishes unlock a rank without changing daily stats", () => {
+test("Radiant placement counts only strictly better scores after five finishes", () => {
+  const saves = new Map();
+  const means = {};
+  const groups = [{score:-3,players:13},{score:-2,players:50},{score:-1,players:7},{score:0,players:930}];
+  for (let id=1; id<=4; id++) {
+    means[id] = 2;
+    saves.set({id}, {finished:"Solved", guesses:[{}]});
+  }
+  assert.deepEqual(rules.careerRank(saves,{means,groups}), {score:-1});
+  means[5] = 2;
+  saves.set({id:5}, {dailyResult:"won", guesses:[{}]});
+  assert.deepEqual(rules.careerRank(saves,{means,groups}), {score:-1,level:9,percent:93,placement:64});
+});
+
+test("five archive finishes count toward Played and rank without building streaks", () => {
   const saves = new Map(Array.from({length:5}, (_,i) => [
     {id:i+1}, {finished:i===4 ? "Gave up" : "Solved", guesses:[{}]}
   ]));
   const standings = {means:{1:2,2:2,3:2,4:3}, groups:[{score:0,players:1},{score:1,players:1}]};
   assert.deepEqual(rules.careerRank(saves, standings), {score:0,level:5,percent:50});
-  assert.equal(rules.stats([...saves.keys()], "2026-12-24", p=>saves.get(p)).played, 0);
+  const stats = rules.stats([...saves.keys()], "2026-12-24", p=>saves.get(p));
+  assert.equal(stats.played, 5);
+  assert.equal(stats.streak, 0);
+  assert.equal(stats.best, 0);
+});
+
+test("Played counts each finish once and archive wins cannot bridge a daily streak gap", () => {
+  const games = [
+    {date:"2026-12-24", dailyResult:"won", finished:"Solved", guesses:[{}]},
+    {date:"2026-12-23", finished:"Solved", guesses:[{}]},
+    {date:"2026-12-22", dailyResult:"won", finished:"Solved", guesses:[{}]},
+    {date:"2026-12-21", guesses:[{}]},
+    {date:"2026-12-20", guesses:[]}
+  ];
+  const stats = rules.stats(games, "2026-12-24", game => game);
+  assert.equal(stats.played, 3);
+  assert.equal(stats.streak, 1);
+  assert.equal(stats.best, 1);
 });
 
 test("all completed daily and archive games count regardless of date", () => {

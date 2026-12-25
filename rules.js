@@ -77,13 +77,15 @@ globalThis.VCTRules = (() => {
     if (!games) return null;
     const score = Number((sum / games).toFixed(8));
     if (games < PLACEMENTS || !groups.length) return { score };
-    let beaten = 0, total = 0;
+    let beaten = 0, ahead = 0, total = 0;
     for (const group of groups) {
       total += group.players;
       if (group.score > score) beaten += group.players;
+      if (group.score < score) ahead += group.players;
     }
     if (!total) return { score };
-    return { score, level: Math.min(9, 1 + Math.floor(9 * beaten / total)), percent: 100 * beaten / total };
+    const level = Math.min(9, 1 + Math.floor(9 * beaten / total));
+    return { score, level, percent: 100 * beaten / total, ...(level === 9 && { placement: ahead + 1 }) };
   }
 
   function takeTurn(game, guess, solution, daily) {
@@ -242,16 +244,15 @@ globalThis.VCTRules = (() => {
     });
   }
 
-  // Only completions on the release date are eligible. Reopening an old puzzle
-  // cannot fill a gap in a streak or modify a recorded daily win.
+  // Played counts every finish. Only release-day wins build streaks.
   function stats(released, today, readGame) {
     const totals = { played: 0, wins: 0, streak: 0, best: 0, spread: {} };
     let lastWin;
     const dayNumber = date => Date.parse(date) / 86400000;
     for (const p of [...released].reverse()) {
       const game = readGame(p);
+      if (careerOutcome(game)) totals.played++;
       if (!game.dailyResult) continue;
-      totals.played++;
       if (game.dailyResult === "lost") {
         totals.streak = 0;
         continue;

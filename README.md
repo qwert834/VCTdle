@@ -28,7 +28,7 @@ After a finish, the player card shows the answer, event stats, difficulty and ti
 
 Open the **medal** in the header or on the player card, or select **View Career** after a game. The **calendar** opens the date-based archive. Both let you revisit released puzzles. Progress and streaks are saved in the current browser.
 
-**Puzzle History** lists the newest release first. Select a row to play, resume or review it. The filter includes Unplayed, In Progress, Victory and Defeat. Unfinished rows show the agent and a placement icon. Finished rows show the player and predicted puzzle difficulty. **FF** marks a surrender, and **Archive** marks a finish outside the release day.
+**Puzzle History** lists the newest release first. Select a row to play, resume or review it. The filter includes Unplayed, In Progress, Victory and Defeat. Unfinished rows show the agent and a placement icon. Finished rows show the player and puzzle difficulty. **FF** marks a surrender, and **Archive** marks a finish outside the release day.
 
 ### Rank and scoring
 
@@ -42,9 +42,9 @@ Finish **five puzzles in any mix of daily and archive games** to earn a rank. Wi
 
 A win waits for a recorded winner average. A defeat counts as +5 while the average is unavailable.
 
-Your Career score is the average of your qualifying scores. **Better than** is the percentage of ranked browsers with a strictly higher, worse score. Nine equal percentile bands run from Iron through Radiant. Tied scores share a rank. Standings refresh about every 15 minutes. The Worker uses the Eastern date when it receives a finish, so delayed submissions can differ from local history.
+Your Career score is the average of your qualifying scores. **Better than** is the percentage of ranked browsers with a strictly higher, worse score. Nine equal percentile bands run from Iron through Radiant. Radiant players see their exact placement beside their rank. Tied scores share a placement. Standings refresh about every 15 minutes. The Worker uses the Eastern date when it receives a finish, so delayed submissions can differ from local history.
 
-**Played**, **Streak** and **Best Streak** track release-day results. Solve on consecutive Eastern dates to build a streak. An archive win cannot repair a missed day.
+**Played** counts daily and archive wins and defeats. **Daily Streak** and **Best Streak** track release-day wins. Solve on consecutive Eastern dates to build a streak. An archive win cannot repair a missed day.
 
 Every completed puzzle counts toward rank, including games played before a previous rank reset.
 
@@ -115,7 +115,7 @@ To refresh, add events in chronological order using the schedule's event labels.
 
 ### Puzzle difficulty
 
-The difficulty badge in Career uses the scheduled prediction or a popularity estimate when available. The player card switches to live difficulty after **20 finishes**, using solve rate and average turns on wins, including archive results. It refreshes every 10 seconds while visible and shows the number of finishes from 100 onward. These thresholds apply to puzzle difficulty only.
+Career and the player card use the scheduled prediction or a popularity estimate until **20 finishes**. Both then use live difficulty based on solve rate and average turns on wins, including archive results. Career checks completed rows as they come into view. The player card refreshes every 10 seconds while visible and shows the number of finishes from 100 onward. These thresholds apply to puzzle difficulty only.
 
 ### Checks
 
@@ -128,7 +128,7 @@ node --test
 
 - Check clues, sound, surrender, the player card and the reveal on desktop and mobile.
 - Verify that reloads restore progress and that **Archive → Today** opens today's puzzle. Check both Career shortcuts and the history filters.
-- Confirm archive wins and defeats count toward rank and the score average while daily play counts and streaks stay unchanged.
+- Confirm archive wins and defeats count toward Played, rank and the score average while streaks stay unchanged.
 - Bump the relevant `?v=` in [index.html](index.html) when changing versioned assets.
 
 ## Deployment
