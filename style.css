@@ -730,6 +730,7 @@ dialog h2 { margin: 1px -20px 16px; padding: 12px 20px; border-left: 3px solid v
 dialog h3 { margin-top: 20px; color: var(--label); }
 dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 #click-spike { align-self: flex-end; margin-right: auto; color: var(--muted); font-size: 0.8125rem; }
+#bh-lock { padding-top: 20px; }
 #bh-lock-form { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; margin: 0; }
 #bh-lock-form :is(label, input, p) { grid-column: 1 / -1; margin: 0; }
 #bh-lock-form .pill:first-of-type { grid-column: 2; }

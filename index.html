@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=159">
+  <link rel="stylesheet" href="style.css?v=160">
   <link rel="stylesheet" href="player.css?v=9">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -415,8 +415,7 @@
   </dialog>
 
   <!-- Wingman asks for the beta password first. bullethell.js checks it and then opens the game. -->
-  <dialog id="bh-lock" aria-labelledby="bh-lock-title">
-    <h2 id="bh-lock-title">Bullet hell beta</h2>
+  <dialog id="bh-lock" aria-label="Password">
     <form id="bh-lock-form">
       <label for="bh-password">Password</label>
       <input id="bh-password" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus>
