@@ -8,6 +8,7 @@
   const LEFT = ARENA.x, RIGHT = ARENA.x + ARENA.size, TOP = ARENA.y, BOTTOM = ARENA.y + ARENA.size;
   const EDGE = 36; // how far outside the arena the warnings sit
   const SPEED = 200, HIT = 6.9, FACE = 32; // the player's speed, a hit area smaller than the face, and the face's width
+  const LAST = 0.85; // the hit area is 15% smaller on the last heart
   const DASH = { speed: 640, life: 0.15, wait: 2.4, lines: 0.36 };
   const HEARTS = 5; // a knife or a pulse costs one, and Chamber's bullet all of them
   const MOLLY = { radius: 62, flight: 1, life: 1.5, pulse: 0.45, every: 15, most: 8 }; // long enough for three pulses
@@ -16,8 +17,8 @@
   const OMEN = { warn: 1.1, speed: 430, radius: 26, blind: 3, most: 3 };
   // Now and then Wingman comes down into the arena, spins and throws knives all around, while the other attacks wait.
   const VISIT = { arrive: 1.3, ready: 0.2, shoot: 6, leave: 1.1, reach: 30, turns: 5, tightest: 5 }; // every visit is tighter than the last, up to the fifth
-  // A mini Wingman joins after half a minute. It throws one knife at a time at the player, slower than Wingman but without a break.
-  const MINI = { from: 30, arrive: 1.2, pace: 0.55, speed: 210, near: 60 };
+  // A mini Wingman joins after half a minute. It goes from one simple pattern to another without a break, and never aims at the player.
+  const MINI = { from: 30, arrive: 1.2, pattern: 3.5, speed: 190, near: 40 };
   const SIDES = ["left", "right", "top", "bottom"];
 
   const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
@@ -34,6 +35,8 @@
       next: { knives: 1, molly: 5, omen: 9, visit: 12, chamber: 13, seize: 18 },
     };
   }
+
+  const hitArea = g => g.hearts === 1 ? HIT * LAST : HIT;
 
   // The short safe time after a hit doesn't cover the next pulses of the molly that did it.
   function hurt(g, damage = 1, molly = null) {
@@ -56,20 +59,42 @@
     g.shot = g.time + mix(0.16, 0.1, hard);
   }
 
-  // It walks along the bottom line, and keeps going while Wingman is in the arena. It waits to throw while the player is right next to it.
+  // It walks along the bottom line, and keeps going while Wingman is in the arena. It holds a knife that would start on top of the player.
   function stepMini(g, dt) {
     if (g.time < MINI.from) return;
-    g.mini ??= { x: 0, y: 0, age: 0, shot: MINI.arrive };
+    g.mini ??= { x: 0, y: 0, age: 0, shot: MINI.arrive, until: 0, kind: -1, way: 1, count: 0 };
     const m = g.mini;
     m.age += dt;
     m.x = W / 2 - Math.sin(g.time * 0.7) * 235;
     m.y = mix(H + 40, BOTTOM + 4, 1 - (1 - Math.min(1, m.age / MINI.arrive)) ** 3);
     if (m.age < m.shot) return;
-    const from = { x: m.x, y: m.y - 18 };
-    if (far(from, g.player) < MINI.near) return;
-    const angle = Math.atan2(g.player.y - from.y, g.player.x - from.x);
-    g.knives.push({ ...from, vx: Math.cos(angle) * MINI.speed, vy: Math.sin(angle) * MINI.speed, small: true, inside: true });
-    m.shot = m.age + MINI.pace;
+    if (m.age >= m.until) { // on to another pattern, never the same one twice in a row
+      m.kind = m.kind < 0 ? Math.floor(g.random() * 4) : (m.kind + 1 + Math.floor(g.random() * 3)) % 4;
+      m.way = g.random() < 0.5 ? -1 : 1;
+      m.count = 0;
+      m.until = m.age + MINI.pattern;
+    }
+    const n = m.count++;
+    // Straight up is 0, and positive angles go right.
+    const up = angle => {
+      const from = { x: m.x, y: m.y - 18 };
+      if (far(from, g.player) < MINI.near) return;
+      g.knives.push({ ...from, vx: Math.sin(angle) * MINI.speed, vy: -Math.cos(angle) * MINI.speed, small: true, inside: true });
+    };
+    if (m.kind === 0) { // a slow sweep from side to side
+      up(m.way * Math.sin(n * 0.5) * 0.9);
+      m.shot = m.age + 0.32;
+    } else if (m.kind === 1) { // small fans, leaning one way and then the other
+      for (const i of [-1, 0, 1]) up(m.way * (n % 2 ? 0.25 : -0.25) + i * 0.35);
+      m.shot = m.age + 0.95;
+    } else if (m.kind === 2) { // pairs that open like a V
+      const wide = 0.15 + (n % 5) * 0.2;
+      up(wide); up(-wide);
+      m.shot = m.age + 0.65;
+    } else { // one here, one there
+      up((g.random() - 0.5) * 1.9);
+      m.shot = m.age + 0.36;
+    }
   }
 
   // Fans, quick sweeps and walls, on top of the stream
@@ -253,7 +278,7 @@
     p.y = clamp(p.y, TOP + 15, BOTTOM - 15);
 
     // Bumping into Wingman hurts as well
-    if (g.visit && far(p, g.boss) < VISIT.reach + HIT) hurt(g);
+    if (g.visit && far(p, g.boss) < VISIT.reach + hitArea(g)) hurt(g);
 
     // New attacks. They wait while Wingman is in the arena, or is about to come down.
     if (g.visit || g.time >= g.next.visit) {
@@ -278,7 +303,7 @@
       }
       k.x += k.vx * dt;
       k.y += k.vy * dt;
-      if (far(k, p) < HIT + 6) {
+      if (far(k, p) < hitArea(g) + 6) {
         if (g.safe > 0 || g.dash > 0) return true;
         hurt(g);
         return false;
@@ -292,7 +317,7 @@
       const landed = m.age - MOLLY.flight;
       if (landed >= (m.pulses + 0.6) * MOLLY.pulse) {
         m.pulses++;
-        if (far(m, p) < MOLLY.radius + HIT) hurt(g, 1, m);
+        if (far(m, p) < MOLLY.radius + hitArea(g)) hurt(g, 1, m);
       }
       return landed < MOLLY.life;
     });
@@ -318,12 +343,12 @@
         if (fired < 0) return true;
         const gone = Math.min(o.long, fired * CHAMBER.speed), dx = Math.cos(o.angle), dy = Math.sin(o.angle);
         const depth = (p.x - o.x) * dx + (p.y - o.y) * dy, off = Math.abs((p.x - o.x) * dy - (p.y - o.y) * dx);
-        if (off < CHAMBER.width / 2 + HIT && depth > 0 && depth < gone) hurt(g, HEARTS); // the bullet and its trail both kill
+        if (off < CHAMBER.width / 2 + hitArea(g) && depth > 0 && depth < gone) hurt(g, HEARTS); // the bullet and its trail both kill
         return fired < o.long / CHAMBER.speed + CHAMBER.trail;
       }
       const fired = o.age - OMEN.warn;
       if (fired < 0) return true;
-      if (!o.hit && far(spot(o, fired * OMEN.speed), p) < OMEN.radius + HIT) {
+      if (!o.hit && far(spot(o, fired * OMEN.speed), p) < OMEN.radius + hitArea(g)) {
         o.hit = true;
         g.blind = OMEN.blind;
       }
@@ -671,7 +696,7 @@
     wingman.onload = art.onload = box.onload = face.onload = () => { if (!running()) draw(game); };
     if (!wingman.src) {
       wingman.src = "icons/mascot-boss.png";
-      art.src = "icons/bullet-hell.png?v=12";
+      art.src = "icons/bullet-hell.png?v=13";
       face.src = "icons/bullet-hell-player.png";
       blind.src = "icons/bullet-hell-blind.png?v=2";
       box.src = "icons/bullet-hell-arena.png?v=3";
