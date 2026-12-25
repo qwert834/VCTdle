@@ -81,7 +81,7 @@ test("career uses all nine percentile tiers and counts five defeats as placement
 
 test("career keeps unfinished puzzles hidden and counts skips", () => {
   assert.deepEqual(rules.careerResult({guesses: []}),
-    {status: "Not Started", archive: false, completed: false, count: 0});
+    {status: "Unplayed", archive: false, completed: false, count: 0});
   assert.deepEqual(rules.careerResult({guesses: [null, {key: "wrong"}]}),
     {status: "In Progress", archive: false, completed: false, count: 2});
 });

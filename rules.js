@@ -39,7 +39,7 @@ globalThis.VCTRules = (() => {
   function careerResult(game) {
     const { finished, guesses, dailyResult } = resume(game);
     const status = finished === "Solved" ? "Victory" : finished === "Gave up" ? "Defeat"
-      : guesses.length ? "In Progress" : "Not Started";
+      : guesses.length ? "In Progress" : "Unplayed";
     // A resumed legacy loss can be solved later without changing its daily result.
     const archive = !!finished && dailyResult !== (finished === "Solved" ? "won" : "lost");
     return { status, archive, completed: !!finished, count: guesses.length };
