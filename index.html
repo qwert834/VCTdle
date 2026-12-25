@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=145">
+  <link rel="stylesheet" href="style.css?v=146">
   <link rel="stylesheet" href="player.css?v=9">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -64,6 +64,8 @@
       </div>
     </div>
   </section>
+  <!-- The mascot in the corner, which turns into a devil on hover and opens its bullet hell. It comes before the game so that the game covers it. -->
+  <button type="button" class="mascot" data-opens="bullet-hell" aria-label="Play Wingman's bullet hell"><img src="icons/mascot.png?v=2" width="328" height="416" alt=""><img src="icons/mascot-hover.png?v=2" width="328" height="416" alt=""></button>
   <header class="top">
     <div class="brand">
       <a class="site-name" href="index.html">VCTdle</a>
@@ -412,6 +414,19 @@
     </form>
   </dialog>
 
+  <!-- bullethell.js draws the game and fills in the menu on top of it. -->
+  <dialog id="bullet-hell" aria-label="Wingman's bullet hell">
+    <div class="bh-stage">
+      <canvas id="bh-canvas" width="640" height="710" tabindex="-1" role="img" aria-label="The arena, with Wingman above it"></canvas>
+      <div id="bh-menu">
+        <p id="bh-title"></p>
+        <p id="bh-text"></p>
+        <button type="button" class="pill filled" id="bh-play">Play</button>
+      </div>
+    </div>
+    <form method="dialog"><button class="bh-close"><img src="icons/bullet-hell-close.png" width="392" height="130" alt="Close"></button></form>
+  </dialog>
+
   <script src="players.js?v=4"></script>
   <script src="puzzles.js"></script>
   <script src="intel.js?v=7"></script>
@@ -421,6 +436,7 @@
   <script src="player.js?v=10"></script>
   <script src="wheel.js?v=6"></script>
   <script src="game.js?v=95"></script>
+  <script src="bullethell.js?v=33"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>
 </body>

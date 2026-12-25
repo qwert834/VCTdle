@@ -107,6 +107,7 @@ git diff -- puzzles.js
 | Playback, masks and reveals | [player.js](player.js), [player.css](player.css), [reveals/](reveals/) |
 | Puzzle difficulty | [difficulty.js](difficulty.js), [popularity.js](popularity.js) |
 | Results, standings and dashboard | [worker.js](worker.js), [analytics.mjs](analytics.mjs), [analytics-view.mjs](analytics-view.mjs), [results.sql](results.sql) |
+| Wingman in the corner and its bullet hell | [bullethell.js](bullethell.js), [style.css](style.css), [icons/](icons/) |
 
 ### Roster
 
