@@ -3,21 +3,21 @@
 (() => {
   // The canvas in its own units. The arena is the box the player stays in. The space around it is where the
   // off-screen projectiles (Chamber's bullet and Omen's blind) show up before they fire.
-  const W = 640, H = 710;
-  const ARENA = { x: 70, y: 140, size: 500 };
+  const W = 640, H = 724;
+  const ARENA = { x: 45, y: 140, size: 550 };
   const LEFT = ARENA.x, RIGHT = ARENA.x + ARENA.size, TOP = ARENA.y, BOTTOM = ARENA.y + ARENA.size;
   const EDGE = 36; // how far outside the arena the warnings sit
   const SPEED = 200, HIT = 6.9, FACE = 32; // the player's speed, a hit area smaller than the face, and the face's width
-  const DASH = { speed: 640, life: 0.15, wait: 1.2, lines: 0.36 };
-  const HEARTS = 4; // a knife costs one, a pulse half of one, and Chamber's bullet all of them
+  const DASH = { speed: 640, life: 0.15, wait: 2.4, lines: 0.36 };
+  const HEARTS = 5; // a knife or a pulse costs one, and Chamber's bullet all of them
   const MOLLY = { radius: 62, flight: 1, life: 1.5, pulse: 0.45, every: 15, most: 8 }; // long enough for three pulses
   const SEIZE = { radius: 78, windup: 0.35, flight: 1.2, open: 0.35, life: 5, miss: 0.3, slow: 0.55, every: 30, most: 4 };
   const CHAMBER = { warn: 1.4, speed: 2200, trail: 0.5, width: 20, every: 15, most: 10 };
   const OMEN = { warn: 1.1, speed: 430, radius: 26, blind: 3, most: 3 };
   // Now and then Wingman comes down into the arena, spins and throws knives all around, while the other attacks wait.
   const VISIT = { arrive: 1.3, ready: 0.2, shoot: 6, leave: 1.1, reach: 30, turns: 5, tightest: 5 }; // every visit is tighter than the last, up to the fifth
-  // A mini Wingman joins after a minute. It throws one knife at a time at the player, slower than Wingman but without a break.
-  const MINI = { from: 60, arrive: 1.2, pace: 0.55, speed: 210 };
+  // A mini Wingman joins after half a minute. It throws one knife at a time at the player, slower than Wingman but without a break.
+  const MINI = { from: 30, arrive: 1.2, pace: 0.55, speed: 210, near: 60 };
   const SIDES = ["left", "right", "top", "bottom"];
 
   const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
@@ -26,7 +26,7 @@
 
   function create(random = Math.random) {
     return {
-      random, time: 0, hearts: HEARTS, safe: 0, blind: 0, tether: null, over: false,
+      random, time: 0, hearts: HEARTS, safe: 0, burnt: null, blind: 0, tether: null, over: false,
       dash: 0, rest: 0, way: { x: 0, y: -1 }, dashed: { x: 0, y: -1 }, // time left of a dash and until the next one, and which way the player last moved and dashed
       player: { x: W / 2, y: TOP + ARENA.size * 0.65 }, boss: { x: W / 2, y: 78 }, visit: null, visits: 0, mini: null,
       knives: [], queue: [], shot: 0.6, mollies: [], seizes: [], osps: [],
@@ -35,8 +35,11 @@
     };
   }
 
-  function hurt(g, damage = 1) {
-    if ((g.safe > 0 || g.dash > 0) && damage < HEARTS) return; // a dash goes through everything but Chamber's bullet
+  // The short safe time after a hit doesn't cover the next pulses of the molly that did it.
+  function hurt(g, damage = 1, molly = null) {
+    const safe = g.safe > 0 && !(molly && molly === g.burnt);
+    if ((safe || g.dash > 0) && damage < HEARTS) return; // a dash goes through everything but Chamber's bullet
+    g.burnt = molly;
     g.hearts = Math.max(0, g.hearts - damage);
     g.safe = 0.8;
     if (!g.hearts) g.over = true;
@@ -53,17 +56,19 @@
     g.shot = g.time + mix(0.16, 0.1, hard);
   }
 
-  // It floats along the top, on the other side from Wingman most of the time, and keeps going while he's in the arena.
+  // It walks along the bottom line, and keeps going while Wingman is in the arena. It waits to throw while the player is right next to it.
   function stepMini(g, dt) {
     if (g.time < MINI.from) return;
     g.mini ??= { x: 0, y: 0, age: 0, shot: MINI.arrive };
     const m = g.mini;
     m.age += dt;
-    m.x = W / 2 - Math.sin(g.time * 0.9) * 200;
-    m.y = mix(-40, 100, 1 - (1 - Math.min(1, m.age / MINI.arrive)) ** 3);
+    m.x = W / 2 - Math.sin(g.time * 0.7) * 235;
+    m.y = mix(H + 40, BOTTOM + 4, 1 - (1 - Math.min(1, m.age / MINI.arrive)) ** 3);
     if (m.age < m.shot) return;
-    const from = { x: m.x, y: m.y + 18 }, angle = Math.atan2(g.player.y - from.y, g.player.x - from.x);
-    g.knives.push({ ...from, vx: Math.cos(angle) * MINI.speed, vy: Math.sin(angle) * MINI.speed, small: true });
+    const from = { x: m.x, y: m.y - 18 };
+    if (far(from, g.player) < MINI.near) return;
+    const angle = Math.atan2(g.player.y - from.y, g.player.x - from.x);
+    g.knives.push({ ...from, vx: Math.cos(angle) * MINI.speed, vy: Math.sin(angle) * MINI.speed, small: true, inside: true });
     m.shot = m.age + MINI.pace;
   }
 
@@ -287,7 +292,7 @@
       const landed = m.age - MOLLY.flight;
       if (landed >= (m.pulses + 0.6) * MOLLY.pulse) {
         m.pulses++;
-        if (far(m, p) < MOLLY.radius + HIT) hurt(g, 0.5);
+        if (far(m, p) < MOLLY.radius + HIT) hurt(g, 1, m);
       }
       return landed < MOLLY.life;
     });
@@ -569,7 +574,7 @@
       c.save();
       c.clip(COVER);
       c.globalAlpha = Math.min(1, g.blind / 0.4);
-      if (blind.complete && blind.naturalWidth) c.drawImage(blind, g.player.x - 530, g.player.y - 530, 1060, 1060);
+      if (blind.complete && blind.naturalWidth) c.drawImage(blind, g.player.x - 583, g.player.y - 583, 1166, 1166);
       c.restore();
     }
     if (box.complete && box.naturalWidth) c.drawImage(box, LEFT - AROUND, TOP - AROUND, ARENA.size + 2 * AROUND, ARENA.size + 2 * AROUND);
@@ -590,9 +595,9 @@
     for (const m of g.mollies) if (m.age < MOLLY.flight) drawMolly(m);
     for (const s of g.seizes) if (s.age < SEIZE.flight) drawSeize(g, s);
 
-    for (let i = 0; i < HEARTS; i++) { // full, half, or a faint one once it's lost
-      const left = g.hearts - i, name = (left === 0.5 ? "half" : "full") + i, [, , w, h] = ART[name];
-      c.globalAlpha = left > 0 ? 1 : 0.18;
+    for (let i = 0; i < HEARTS; i++) { // a faint one once it's lost. There are four drawings, so the fifth is the first again.
+      const name = "full" + i % 4, [, , w, h] = ART[name];
+      c.globalAlpha = g.hearts > i ? 1 : 0.18;
       sprite(name, 25 + i * 30, 25, 34 * w / h, 34);
     }
     c.globalAlpha = 1;
