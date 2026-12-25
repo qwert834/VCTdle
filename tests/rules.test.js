@@ -17,17 +17,17 @@ test("giving up keeps the actual difference above the +5 minimum", () => {
   assert.equal(rules.careerScore({ ...loss, finished: "Solved" }, 1), 5);
 });
 
-test("career puzzle scores use signed guess differences for daily results only", () => {
+test("career puzzle scores use signed guess differences for daily and archive results", () => {
   const win = { dailyResult: "won", guesses: [{}, {}, {}] };
   assert.equal(rules.careerScore(win, 4.25), -1.25);
   assert.equal(rules.careerScore(win, 2.5), 0.5);
   assert.equal(rules.careerScore(win, 3), 0);
   assert.equal(rules.careerScore(win, null), null);
   assert.equal(rules.careerScore({ dailyResult: "lost" }, null), 5);
-  assert.equal(rules.careerScore({ finished: "Solved", guesses: [{}] }, 3), null);
+  assert.equal(rules.careerScore({ finished: "Solved", guesses: [{}] }, 3), -2);
 });
 
-test("career requires five daily finishes and averages wins and losses without archive games", () => {
+test("career requires five finishes and averages daily wins and archive defeats", () => {
   const saves = new Map();
   const means = {};
   for (let id=1; id<=4; id++) {
@@ -39,7 +39,7 @@ test("career requires five daily finishes and averages wins and losses without a
   const groups = [{score:5,players:8},{score:-0.6,players:1},{score:-1,players:1}];
   assert.equal(rules.careerRank(new Map(),{means,groups}),null);
   assert.deepEqual(rules.careerRank(saves,{means,groups}),{score:-2});
-  saves.set({id:7},{dailyResult:"lost",guesses:Array(8).fill(null)});
+  saves.set({id:7},{finished:"Gave up",guesses:Array(8).fill(null)});
   // Four wins worth -2 and one defeat worth +5 give -0.6. Ties do not count as beaten.
   assert.deepEqual(rules.careerRank(saves,{means,groups}),{score:-0.6,level:8,percent:80});
   assert.deepEqual(rules.careerRank(saves,{means,groups:[]}),{score:-0.6});
@@ -48,27 +48,29 @@ test("career requires five daily finishes and averages wins and losses without a
   assert.deepEqual(rules.careerRank(saves,{means,groups}),{score:-0.6,level:8,percent:80});
 });
 
-test("five credited archive finishes unlock a rank without changing daily stats", () => {
-  const saves = new Map(Array.from({length:6}, (_,i) => [
-    {id:i+1}, {finished:"Solved", guesses:[{}]}
+test("five archive finishes unlock a rank without changing daily stats", () => {
+  const saves = new Map(Array.from({length:5}, (_,i) => [
+    {id:i+1}, {finished:i===4 ? "Gave up" : "Solved", guesses:[{}]}
   ]));
-  const standings = {means:{6:10}, groups:[{score:0,players:1},{score:1,players:1}]};
-  assert.equal(rules.careerRank(saves, standings), null);
-  standings.archive = {1:-1,2:-1,3:-1,4:-2,5:5};
+  const standings = {means:{1:2,2:2,3:2,4:3}, groups:[{score:0,players:1},{score:1,players:1}]};
   assert.deepEqual(rules.careerRank(saves, standings), {score:0,level:5,percent:50});
   assert.equal(rules.stats([...saves.keys()], "2026-12-24", p=>saves.get(p)).played, 0);
 });
 
-test("rank reset keeps Dec 25 and later daily placements without altering history", () => {
+test("all completed daily and archive games count regardless of date", () => {
   const saves = new Map([
     [{date:"2026-12-24"}, {dailyResult:"won"}],
     [{date:"2026-12-25"}, {dailyResult:"lost"}],
     [{date:"2027-01-01"}, {dailyResult:"won"}],
     [{date:"2027-01-02"}, {finished:"Solved"}]
   ]);
-  assert.equal(rules.rankedSaves(saves,false),saves);
-  assert.deepEqual([...rules.rankedSaves(saves,true).keys()].map(p=>p.date),["2026-12-25","2027-01-01"]);
-  assert.equal(saves.size,4);
+  saves.set({date:"2026-12-21"}, {finished:"Solved",finishedOn:"2026-12-25"});
+  saves.set({date:"2026-12-22",id:10}, {finished:"Gave up"});
+  saves.set({date:"2026-12-23"}, {guesses:[{}]});
+  const ranked = rules.rankedSaves(saves);
+  assert.equal(ranked.size,6);
+  assert.ok([...ranked.keys()].every(p => p.date !== "2026-12-23"));
+  assert.equal(saves.size,7);
 });
 
 test("career uses all nine percentile tiers and counts five defeats as placements", () => {

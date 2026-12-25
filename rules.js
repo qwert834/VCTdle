@@ -47,27 +47,29 @@ globalThis.VCTRules = (() => {
 
   const PLACEMENTS = 5;
 
-  // Only daily results can count after the reset. All one-time archive
-  // credits were earned before Dec 25, even if the reset is used years later.
-  function rankedSaves(saves, resetUsed) {
-    if (!resetUsed) return saves;
-    return new Map([...saves].filter(([p, game]) => p.date >= "2026-12-25" && game.dailyResult));
+  function careerOutcome(game) {
+    return game.dailyResult || (game.finished === "Solved" ? "won" : game.finished === "Gave up" ? "lost" : null);
+  }
+
+  function rankedSaves(saves) {
+    return new Map([...saves].filter(([, game]) => careerOutcome(game)));
   }
 
   function careerScore(game, mean) {
-    if (game.dailyResult === "lost") {
+    const outcome = careerOutcome(game);
+    if (outcome === "lost") {
       if (!Number.isFinite(mean) || game.finished === "Solved") return 5;
       return Math.max(5, game.guesses.length - mean);
     }
-    if (game.dailyResult === "won" && Number.isFinite(mean)) return game.guesses.length - mean;
+    if (outcome === "won" && Number.isFinite(mean)) return game.guesses.length - mean;
     return null;
   }
 
-  // Match the server's release-day scoring and precision so floating point noise cannot break ties.
-  function careerRank(saves, { means, groups, archive = {} }) {
+  // Match the server's scoring and precision so floating point noise cannot break ties.
+  function careerRank(saves, { means, groups }) {
     let sum = 0, games = 0;
     for (const [puzzle, game] of saves) {
-      const contribution = archive[puzzle.id] ?? careerScore(game, means[puzzle.id]);
+      const contribution = careerScore(game, means[puzzle.id]);
       if (contribution === null) continue; // Includes wins awaiting their first cached mean.
       sum += contribution;
       games++;
@@ -266,5 +268,5 @@ globalThis.VCTRules = (() => {
     return totals;
   }
 
-  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, careerResult, PLACEMENTS, rankedSaves, careerScore, careerRank, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, otherPicks, stats };
+  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, careerResult, PLACEMENTS, careerOutcome, rankedSaves, careerScore, careerRank, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, otherPicks, stats };
 })();

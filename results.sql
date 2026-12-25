@@ -67,9 +67,3 @@ CREATE TABLE IF NOT EXISTS saved_report (
   made INTEGER NOT NULL,
   report TEXT NOT NULL
 );
-
--- Permanent opt-out of pre-Christmas rank contributions. Keep game history intact.
-CREATE TABLE IF NOT EXISTS rank_resets (
-  player TEXT PRIMARY KEY,
-  used TEXT NOT NULL DEFAULT (datetime('now'))
-);

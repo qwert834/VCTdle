@@ -26,7 +26,7 @@ function fixture() {
   return {db, sql};
 }
 
-test("career averages only release-day results and caches qualified scores independently of analytics", async () => {
+test("career combines daily and archive results and caches qualified scores independently of analytics", async () => {
   const {db,sql} = fixture();
   const dates = Array.from({length:7}, (_, i) => ({id:10+i,date:"2026-12-"+(21+i)}));
   const now = Date.parse("2026-12-26T22:00:00Z");
@@ -39,7 +39,7 @@ test("career averages only release-day results and caches qualified scores indep
     add.run(id,"defeat",10,0,date+" 14:00:00");
     if (id !== 14) add.run(id,"placing",6,1,date+" 15:00:00");
   }
-  add.run(14,"placing",1,1,"2026-12-26 05:00:00"); // midnight Eastern, archive
+  add.run(14,"placing",4,1,"2026-12-26 05:00:00"); // midnight Eastern, archive
   add.run(14,"partial",6,1,"2026-12-26 04:59:59");
   add.run(15,"early",1,1,"2026-12-26 04:59:59"); // before release
   const ranks = t => careerRanks(get(),db,dates,t);
@@ -47,15 +47,15 @@ test("career averages only release-day results and caches qualified scores indep
   assert.equal(first.headers.get("Cache-Control"),"public, max-age=900");
   const snapshot = await first.json();
   assert.deepEqual(snapshot.means,{10:4,11:4,12:4,13:4,14:4});
-  assert.deepEqual(snapshot.groups,[{score:-2,players:2},{score:2,players:1},{score:6,players:1}]);
-  add.run(14,"late",9,1,"2026-12-25 12:00:00");
+  assert.deepEqual(snapshot.groups,[{score:-2,players:2},{score:1.6,players:1},{score:2,players:1},{score:6,players:1}]);
+  add.run(14,"late",10,1,"2026-12-25 12:00:00");
   add.run(15,"fast",7,0,"2026-12-26 22:00:01");
   const cached = await ranks(now+899000);
   assert.equal(cached.headers.get("Cache-Control"),"public, max-age=1");
   assert.deepEqual(await cached.json(),snapshot);
   const next = await (await ranks(now+900000)).json();
   assert.equal(next.means[14],5);
-  assert.deepEqual(next.groups,[{score:-2.2,players:1},{score:-1,players:1},{score:1.8,players:1},{score:5.8,players:1}]);
+  assert.deepEqual(next.groups,[{score:-2.2,players:1},{score:-1,players:1},{score:1.4,players:1},{score:1.8,players:1},{score:5.8,players:1}]);
   const midnight = Date.parse("2026-12-27T05:00:00Z");
   assert.equal((await ranks(midnight-1000)).headers.get("Cache-Control"),"public, max-age=0");
   assert.deepEqual(await (await ranks(midnight)).json(),next);
@@ -64,65 +64,49 @@ test("career averages only release-day results and caches qualified scores indep
   sql.close();
 });
 
-test("archive credit is frozen at the cutoff and only returned to the matching browser", async () => {
-  const { db, sql } = fixture();
-  const puzzles = Array.from({ length: 7 }, (_, i) => ({ id: i+1, date: "2026-12-" + (18+i) }));
-  const now = Date.parse("2026-12-24T23:40:00Z");
+test("five archive games or mixed finishes earn a rank using the same averages and defeat penalty", async () => {
+  const {db,sql} = fixture();
+  const puzzles = Array.from({length:5}, (_,i)=>({id:i+1,date:"2026-12-"+(18+i)}));
+  const now = Date.parse("2026-12-28T17:00:00Z");
   const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
-  const eligible = "aaaaaaaaaaaaaaaaaaaaaaaa", late = "bbbbbbbbbbbbbbbbbbbbbbbb";
-  add.run(1, "daily", 4, 1, "2026-12-18 15:00:00");
-  for (let id=1; id<=5; id++) {
-    add.run(id, eligible, 2, id===5 ? 0 : 1, "2026-12-24 23:32:54");
-    add.run(id, late, 6, 1, id===5 ? "2026-12-24 23:32:55" : "2026-12-24 22:00:00");
+  for (const {id,date} of puzzles) {
+    add.run(id,"archive",2,1,"2026-12-27 18:00:00");
+    add.run(id,"mixed",6,1,id === 5 ? date+" 18:00:00" : "2026-12-27 18:00:00");
+    add.run(id,"loss",10,0,"2026-12-27 18:00:00");
   }
-  add.run(7, late, 2, 1, "2026-12-24 20:00:00"); // Four archive games plus one daily.
-  const personal = async (id, t=now) => careerRanks(new Request(origin+"/api/career?placements=1", {
-    headers: { "X-VCTdle-Player": id }
-  }), db, puzzles, t);
-  const first = await personal(eligible);
-  assert.equal(first.headers.get("Cache-Control"), "private, no-store");
-  const scores = {1:-2,2:-2,3:-2,4:-2,5:5};
-  assert.deepEqual((await first.json()).archive, scores);
-  assert.deepEqual((await (await personal(late)).json()).archive, {});
-  const publicData = await (await careerRanks(get(),db,puzzles,now)).json();
-  assert.deepEqual(publicData, { means:{1:4,7:2}, groups:[{score:-0.6,players:1}] });
-  add.run(6, eligible, 1, 1, "2026-12-24 23:41:00");
-  add.run(2, "later", 99, 1, "2026-12-24 23:42:00");
-  add.run(7, eligible, 4, 1, "2026-12-24 23:43:00");
-  const updated = await (await personal(eligible,now+901000)).json();
-  assert.deepEqual(updated.archive, scores);
-  assert.deepEqual(updated.groups, [{score:-0.33333333,players:1}]);
+  const data = await (await careerRanks(get(),db,puzzles,now)).json();
+  assert.deepEqual(data, {means:{1:4,2:4,3:4,4:4,5:4},
+    groups:[{score:-2,players:1},{score:2,players:1},{score:6,players:1}]});
   sql.close();
 });
 
-test("one reset drops early rank points, keeps history and later daily scores, and refreshes standings", async () => {
+test("retired reset endpoint rejects requests and previous resets no longer exclude any finishes", async () => {
   const {db,sql} = fixture();
   const puzzles = Array.from({length: 11}, (_,i)=>({id:i+1,date:"2026-12-"+(19+i)}));
-  const player = "0123456789abcdef01234567", other = "aaaabbbbccccdddd", fresh = "1111222233334444";
+  const player = "0123456789abcdef01234567", other = "aaaabbbbccccdddd";
   const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
   for (let i=1;i<=5;i++) add.run(i,player,2,1,"2026-12-24 18:00:00");
   add.run(6,player,7,0,"2026-12-25 04:59:59");
   add.run(6,other,1,1,"2026-12-25 04:30:00");
   for (let i=7;i<=11;i++) add.run(i,player,3,1,puzzles[i-1].date+" 05:00:00");
+  puzzles.push({id:12,date:"2026-12-14"});
+  add.run(12,player,9,0,"2026-12-25 05:00:00");
   const now = Date.parse("2027-02-02T15:00:00Z");
   const read = async () => (await careerRanks(new Request(origin+"/api/career", {
     headers: {"X-VCTdle-Player": player}
   }),db,puzzles,now)).json();
-  const reset = async (who, from=origin) => (await worker.fetch(new Request(origin+"/api/career/reset", {
-    method:"POST",headers:{origin:from,"X-VCTdle-Player":who}
-  }), {RESULTS:db,SCHEDULE:{puzzles}})).status;
-  assert.equal(Object.keys((await read()).archive).length,5);
-  assert.equal(await reset(fresh),403);
-  assert.equal(await reset(player,"https://example.org"),403);
-  assert.equal(await reset(player),200);
-  assert.equal(await reset(player),409);
+  const response = await worker.fetch(new Request(origin+"/api/career/reset", {
+    method:"POST",headers:{origin,"X-VCTdle-Player":player}
+  }), {RESULTS:db,SCHEDULE:{puzzles}});
+  assert.equal(response.status,404);
+  sql.exec("CREATE TABLE rank_resets (player TEXT PRIMARY KEY)");
+  sql.prepare("INSERT INTO rank_resets (player) VALUES (?)").run(player);
   const after = await read();
-  assert.equal(after.resetUsed,true);
-  assert.deepEqual(after.archive,{});
-  assert.deepEqual(after.groups,[{score:0,players:1}]);
+  // Ten wins at the mean and two defeats (+6 and +5), across all twelve games.
+  assert.deepEqual(after.groups,[{score:0.91666667,players:1}]);
+  assert.deepEqual(after,await (await careerRanks(get(),db,puzzles,now)).json());
   assert.equal(after.means[6],1);
-  assert.equal(await reset(other),200);
-  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM results").get().n,12);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM results").get().n,13);
   sql.close();
 });
 

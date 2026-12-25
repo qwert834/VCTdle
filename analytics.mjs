@@ -63,73 +63,42 @@ function boundary(day) {
 
 const firstDay = "2026-12-21";
 
-// Slot 1 holds the private report. Slot 2 also includes private archive credits.
+// Slot 1 holds the private report. Slot 2 caches aggregate career standings.
 const RANK_INTERVAL = 15 * 60_000;
-// D1 timestamps are UTC. This is a one-time exception, never a rolling window.
-const ARCHIVE_CUTOFF = "2026-12-24 23:32:54";
-const RESET_DAY = "2026-12-25"; // Eastern calendar day, regardless of when the reset is used.
-const SCORING = "archive-" + ARCHIVE_CUTOFF + "-reset-" + RESET_DAY;
+const SCORING = "all-finishes";
 export async function careerRanks(request, db, puzzles, now = Date.now()) {
   if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
   const today = eastern.format(now);
-  const player = request.headers.get("X-VCTdle-Player");
-  const saved = await db.prepare(`SELECT made, report, resets, used FROM
-    (SELECT COALESCE(MAX(rowid), 0) AS resets, EXISTS(SELECT 1 FROM rank_resets WHERE player = ?) AS used
-      FROM rank_resets) LEFT JOIN saved_report ON id = 2`).bind(player).first();
-  let data = saved.report && JSON.parse(saved.report);
-  let expires = saved.made + RANK_INTERVAL;
-  if (data?.scoring !== SCORING || data.resets !== saved.resets || data.today !== today || now >= expires) {
+  const saved = await db.prepare("SELECT made, report FROM saved_report WHERE id = 2").first();
+  let data = saved && JSON.parse(saved.report);
+  let expires = (saved?.made ?? 0) + RANK_INTERVAL;
+  if (data?.scoring !== SCORING || data.today !== today || now >= expires) {
     const dates = puzzles.filter(p => p.date <= today).map(({ id, date }) => ({ id, date }));
-    // Keep the normal daily means separate. Older puzzles with no recorded daily
-    // winners use the winners recorded by the cutoff for archive scores only.
     const [distribution] = await db.batch([db.prepare(`WITH plays AS MATERIALIZED (
-        SELECT puzzle, player, guesses, solved, finished, json_extract(value, '$.date') AS release,
-          ${easternDay("finished")} AS day
+        SELECT puzzle, player, guesses, solved
         FROM json_each(?) JOIN results ON puzzle = json_extract(value, '$.id')
-      ), archive AS (
-        SELECT *, COUNT(*) OVER (PARTITION BY player) AS completed FROM plays
-        WHERE day > release AND finished <= ?2
+        WHERE ${easternDay("finished")} >= json_extract(value, '$.date')
       ), means AS (
-        SELECT puzzle, AVG(guesses) FILTER (WHERE solved = 1) AS mean
-        FROM plays WHERE day = release GROUP BY puzzle
-      ), archiveMeans AS (
-        SELECT puzzle, AVG(guesses) FILTER (WHERE solved = 1) AS historical FROM archive GROUP BY puzzle
-      ), qualifying AS (
-        SELECT puzzle, player, guesses, solved, mean, 0 AS credit
-        FROM plays JOIN means USING (puzzle) WHERE day = release
-          AND (day >= ?3 OR NOT EXISTS (SELECT 1 FROM rank_resets r WHERE r.player = plays.player))
-        UNION ALL
-        SELECT puzzle, player, guesses, solved, COALESCE(mean, historical), 1
-        FROM archive JOIN archiveMeans USING (puzzle) LEFT JOIN means USING (puzzle) WHERE completed >= 5
-          AND NOT EXISTS (SELECT 1 FROM rank_resets r WHERE r.player = archive.player)
-      ), points AS (
-        SELECT puzzle, player, credit, CASE WHEN solved = 1 THEN guesses - mean
-          ELSE MAX(5, COALESCE(guesses - mean, 5)) END AS points FROM qualifying
+        SELECT puzzle, AVG(guesses) FILTER (WHERE solved = 1) AS mean FROM plays GROUP BY puzzle
       ), scores AS (
-        SELECT ROUND(AVG(points), 8) AS score FROM points GROUP BY player HAVING COUNT(*) >= 5
+        SELECT ROUND(AVG(CASE WHEN solved = 1 THEN guesses - mean
+          ELSE MAX(5, COALESCE(guesses - mean, 5)) END), 8) AS score
+        FROM plays JOIN means USING (puzzle)
+        GROUP BY player HAVING COUNT(*) >= 5
       )
-      SELECT puzzle, mean, NULL AS score, NULL AS players, NULL AS player FROM means
+      SELECT puzzle, mean, NULL AS score, NULL AS players FROM means
       UNION ALL
-      SELECT NULL, NULL, score, COUNT(*), NULL FROM scores GROUP BY score
-      UNION ALL
-      SELECT puzzle, NULL, points, NULL, player FROM points WHERE credit = 1`).bind(JSON.stringify(dates), ARCHIVE_CUTOFF, RESET_DAY)]);
-    const means = {}, groups = [], credits = Object.create(null);
-    for (const { puzzle, mean, score, players, player } of distribution.results) {
-      if (player !== null) (credits[player] ??= {})[puzzle] = score;
-      else if (puzzle !== null) means[puzzle] = mean;
+      SELECT NULL, NULL, score, COUNT(*) FROM scores GROUP BY score`).bind(JSON.stringify(dates))]);
+    const means = {}, groups = [];
+    for (const { puzzle, mean, score, players } of distribution.results) {
+      if (puzzle !== null) means[puzzle] = mean;
       else groups.push({score, players});
     }
-    data = { scoring: SCORING, resets: saved.resets, today, means, groups, credits };
+    data = { scoring: SCORING, today, means, groups };
     expires = now + RANK_INTERVAL;
     await db.prepare("INSERT OR REPLACE INTO saved_report (id, made, report) VALUES (2, ?, ?)").bind(now, JSON.stringify(data)).run();
   }
   const ttl = eastern.format(expires) === today ? Math.floor((expires - now) / 1000) : 0;
-  if (player) {
-    const archive = Object.hasOwn(data.credits, player) ? data.credits[player] : {};
-    return Response.json({ means: data.means, groups: data.groups, archive, resetUsed: !!saved.used }, {
-      headers: { "Cache-Control": "private, no-store", "Vary": "X-VCTdle-Player" }
-    });
-  }
   return Response.json({ means: data.means, groups: data.groups }, { headers: {
     "Cache-Control": "public, max-age=" + ttl,
     "Access-Control-Allow-Origin": "*",

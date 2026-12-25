@@ -32,25 +32,21 @@ Open the **medal** in the header or on the player card, or select **View Career*
 
 ### Rank and scoring
 
-Finish **five daily puzzles on their release days** to earn a rank. Wins and defeats count toward placement. Your **+/− vs. Average** starts with your first scored result. Lower is better.
+Finish **five puzzles in any mix of daily and archive games** to earn a rank. Wins and defeats count toward placement. Your **+/− vs. Average** starts with your first scored result. Lower is better.
 
 | Result | Score | Example |
 | --- | --- | --- |
-| Victory | Your turns minus the average turns among release-day winners | 3 turns against a 5.5 average gives −2.5 |
+| Victory | Your turns minus the average turns among daily and archive winners | 3 turns against a 5.5 average gives −2.5 |
 | Defeat | The same difference, with a minimum of +5 | 7 turns against a 1-turn average gives +6 |
 | Unfinished or missed | No score | No effect on the average |
 
-A win waits for a recorded winner average. A defeat counts as +5 while the average is unavailable. Puzzle rows show negative scores in green and positive scores in red. Zero has no label.
+A win waits for a recorded winner average. A defeat counts as +5 while the average is unavailable.
 
 Your Career score is the average of your qualifying scores. **Better than** is the percentage of ranked browsers with a strictly higher, worse score. Nine equal percentile bands run from Iron through Radiant. Tied scores share a rank. Standings refresh about every 15 minutes. The Worker uses the Eastern date when it receives a finish, so delayed submissions can differ from local history.
 
 **Played**, **Streak** and **Best Streak** track release-day results. Solve on consecutive Eastern dates to build a streak. An archive win cannot repair a missed day.
 
-### Archive credit and one-time reset
-
-New archive plays do not affect rank. Browsers with at least five archive finishes recorded by **December 24, 2026 at 6:32:54 p.m. Eastern** received credit for all archive finishes through that moment. For puzzles without recorded release-day winners, those scores use the archive winners' average at the cutoff.
-
-After one completed puzzle, **Reset Rank** is available once per browser ID. You can use it at any time. It removes only results finished **before December 25, 2026, Eastern time** from your rank, placement count and +/− average. It preserves later results, puzzle history, play counts and streaks. The confirmation shows how many daily placements you would still need. The reset is permanent.
+Every completed puzzle counts toward rank, including games played before a previous rank reset.
 
 ## Local preview
 
@@ -64,7 +60,7 @@ On Windows, `py play.py` also works. Use `--no-browser` to skip opening a tab. V
 
 [play.py](play.py) serves the checkout, including the local schedule. Clips and public results come from [vctdle.org](https://vctdle.org/) and need internet access. No Cloudflare credentials or local MP4s are required.
 
-The preview discards starts, finishes, shares and shared-link arrivals. Local shares omit the puzzle link. The Python server does not run the Worker or D1, so personalized ranks may be unavailable. Use the automated tests for rank resets and private analytics.
+The preview discards starts, finishes, shares and shared-link arrivals. Local shares omit the puzzle link. The Python server does not run the Worker or D1, so personalized ranks may be unavailable. Use the automated tests for Career scoring and private analytics.
 
 ## Publish a puzzle
 
@@ -132,7 +128,7 @@ node --test
 
 - Check clues, sound, surrender, the player card and the reveal on desktop and mobile.
 - Verify that reloads restore progress and that **Archive → Today** opens today's puzzle. Check both Career shortcuts and the history filters.
-- Confirm archive plays leave daily stats unchanged. Exercise the one-time reset with test data only.
+- Confirm archive wins and defeats count toward rank and the score average while daily play counts and streaks stay unchanged.
 - Bump the relevant `?v=` in [index.html](index.html) when changing versioned assets.
 
 ## Deployment
@@ -141,7 +137,7 @@ Pushes to `main` trigger the `vctdle` Cloudflare Workers build. [wrangler.jsonc]
 
 - **Schedule** — The Worker serves a filtered `/puzzles.js` with a one-minute allowance for clock differences. The browser checks the release date again.
 - **R2** — `CLIPS` binds the private `vctdle-clips` bucket. The Worker supports byte ranges for seeking. Masked clips are accessible by URL. Reveals require a released puzzle that references the unblurred file. Check both versions on release day.
-- **D1** — `RESULTS` binds `vctdle-results`. [results.sql](results.sql) defines the schema, including `rank_resets`. It also rebuilds `totals` from recorded results. The Worker caches the private dashboard in `saved_report` row 1 and Career standings in row 2.
+- **D1** — `RESULTS` binds `vctdle-results`. [results.sql](results.sql) defines the schema. It also rebuilds `totals` from recorded results. The Worker caches the private dashboard in `saved_report` row 1 and Career standings in row 2.
 - **Web Analytics** — Cloudflare tracks site visits separately from gameplay. Update the privacy notice in [index.html](index.html) when data collection changes.
 
 ### Gameplay API
@@ -153,9 +149,7 @@ A random browser ID lets the Worker count each browser once per puzzle. A player
 | `POST /api/start` | Records the first guess or skip for an unfinished game. First-turn wins count through the result. |
 | `POST /api/result` | Records the first finish, turn count, outcome and distinct pros guessed. |
 | `GET /api/difficulty/<puzzle-id>` | Returns finish totals and counts of finished games that guessed each pro. |
-| `GET /api/career` | Returns release-day winner averages and counts of ranked browsers by score. |
-| `GET /api/career?placements=1` | With `X-VCTdle-Player`, also returns the browser's archive credits and reset status. The personalized response is private and uncached. |
-| `POST /api/career/reset` | Records the one-time reset. Requires a finished puzzle, the same origin and `X-VCTdle-Player`. |
+| `GET /api/career` | Returns combined daily and archive winner averages and counts of ranked browsers by score. |
 | `POST /api/share` | Counts a Share Result press once per browser per puzzle. |
 | `POST /api/arrival` | Counts a visit through a shared `?s` link once per browser. |
 

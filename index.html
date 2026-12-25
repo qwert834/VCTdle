@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=171">
+  <link rel="stylesheet" href="style.css?v=173">
   <link rel="stylesheet" href="player.css?v=9">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -242,7 +242,7 @@
     <h3>Which players can I guess?</h3>
     <p>Tier 1 VCT pros, with player details from <a href="https://www.vlr.gg" target="_blank" rel="noopener">VLR.gg</a>.</p>
     <h3>Can I play past days?</h3>
-    <p>Yes, open the Archive. Only today's puzzle counts toward your streak.</p>
+    <p>Yes, open the Archive. Archive games count toward your rank. Only today's puzzle counts toward your streak.</p>
     <h3>Where are my stats saved?</h3>
     <p>Only in this browser. Clearing your browser data or switching devices starts you fresh.</p>
     <h3>Is VCTdle made by Riot Games?</h3>
@@ -300,7 +300,7 @@
 
   <dialog id="archive" aria-labelledby="archive-title">
     <h2 id="archive-title" tabindex="-1" autofocus>Puzzle archive</h2>
-    <p>Play past puzzles without changing your daily stats.</p>
+    <p>Play past puzzles!</p>
     <ol id="days"></ol>
     <form method="dialog"><button class="pill filled">Close</button></form>
   </dialog>
@@ -308,12 +308,6 @@
   <dialog id="stats" aria-labelledby="stats-title">
     <h2 id="stats-title">Career</h2>
     <form method="dialog">
-      <button id="rank-reset" type="button" hidden aria-haspopup="dialog">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/>
-        </svg>
-        Reset rank
-      </button>
       <button aria-label="Close career" autofocus>&times;</button>
     </form>
     <section class="career-rating" aria-label="Career rank">
@@ -321,12 +315,12 @@
       <div class="career-heading">
         <strong id="career-tier" aria-live="polite"></strong>
         <button type="button" id="rank-help" aria-label="How career ranks work" aria-describedby="rank-tip">?</button>
-        <span id="rank-tip" role="tooltip" hidden>Finish 5 puzzles on their release days to rank. Your score is guesses minus the puzzle average. Giving up scores at least +5. Lower is better.</span>
+        <span id="rank-tip" role="tooltip" hidden>Finish 5 daily or archive puzzles to rank. Your score is guesses minus the puzzle average. Giving up scores at least +5. Lower is better.</span>
       </div>
       <p id="career-progress" hidden></p>
       <p id="career-comparison" hidden>Better than <strong id="career-percentile"></strong> of players</p>
     </section>
-    <ul id="numbers" class="numbers" aria-label="Daily stats"></ul>
+    <ul id="numbers" class="numbers" aria-label="Career stats"></ul>
     <div class="career-tools">
       <h3>Puzzle history</h3>
       <select id="career-filter" aria-label="Filter puzzle history">
@@ -339,18 +333,6 @@
     </div>
     <ol id="career-list"></ol>
     <p id="career-empty" role="status" hidden>No puzzles match this filter.</p>
-  </dialog>
-
-  <dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-details reset-impact">
-    <h2 id="reset-title">Reset rank?</h2>
-    <p id="reset-details">You can use this reset once, at any time. It removes only games finished <strong>before December 25, 2026 (Eastern time)</strong> from your rank and +/− average.</p>
-    <p id="reset-impact"></p>
-    <p>Your puzzle history, streaks and later results stay intact. This can’t be undone.</p>
-    <p id="reset-error" role="alert" hidden></p>
-    <form method="dialog">
-      <button class="pill" autofocus>Cancel</button>
-      <button class="pill filled" id="reset-confirm" type="button">Reset rank</button>
-    </form>
   </dialog>
 
   <dialog id="reward" aria-labelledby="reward-verdict reward-name">
@@ -449,11 +431,11 @@
   <script src="puzzles.js"></script>
   <script src="intel.js?v=7"></script>
   <script src="popularity.js"></script>
-  <script src="rules.js?v=19"></script>
+  <script src="rules.js?v=21"></script>
   <script src="difficulty.js?v=3"></script>
   <script src="player.js?v=10"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=95"></script>
+  <script src="game.js?v=98"></script>
   <script src="bullethell.js?v=95"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>

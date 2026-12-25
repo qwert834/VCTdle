@@ -709,9 +709,7 @@
       const guesses = `${count} ${count === 1 ? "Guess" : "Guesses"}`;
       result.append(el("span", { textContent: status === "Defeat" ? guesses + " · FF" : guesses }));
     }
-    const badge = el("span", { className: "career-badge" }, icon);
-    if (completed) badge.dataset.puzzle = p.id;
-    link.append(face, badge, meta, result);
+    link.append(face, icon, meta, result);
     const map = window.INTEL?.maps?.[p.map];
     if (map) link.append(el("img", { className: "career-map", loading: "lazy", alt: "", src: art("maps", map, "splash") }));
     if (archive) link.append(el("small", { textContent: "Archive" }));
@@ -751,61 +749,24 @@
   });
   $("stats").addEventListener("close", () => { rankTip.hidden = true; });
 
-  const resetKey = "guess-the-pro:rank-reset-2026";
-  let resetUsed = load(resetKey, null) === load("guess-the-pro:player", "");
-  function rememberReset() {
-    resetUsed = true;
-    save(resetKey, playerId());
-  }
-  const resetDialog = $("reset-dialog"), resetConfirm = $("reset-confirm");
-  $("rank-reset").addEventListener("click", () => {
-    $("reset-error").hidden = true;
-    resetDialog.showModal();
-  });
-  resetConfirm.addEventListener("click", async () => {
-    resetConfirm.disabled = true;
-    $("reset-error").hidden = true;
-    try {
-      const response = await fetch("/api/career/reset", {
-        method: "POST", headers: { "X-VCTdle-Player": playerId() }
-      });
-      // A second tab may have already used the reset.
-      if ((!response.ok && response.status !== 409) || !(await response.json()).reset) {
-        throw new Error("Reset unavailable");
-      }
-      rememberReset();
-      resetDialog.close();
-      renderStats();
-    } catch {
-      say("Couldn’t confirm the reset. Check your connection and try again.", "reset-error");
-      $("reset-error").hidden = false;
-    } finally {
-      resetConfirm.disabled = false;
-    }
-  });
-
-  // Only today's public totals are free of later archive plays. Keep the last
-  // known daily means for scores if standings are unavailable.
   async function careerStandings(saves, signal) {
     let standings;
     try {
-      const response = await fetch("/api/career?placements=1", {
-        signal, headers: { "X-VCTdle-Player": playerId() }
-      });
+      const response = await fetch("/api/career", { signal });
       if (response.ok) standings = await response.json();
     } catch { /* The preview or an offline game may have no standings. */ }
     if (signal.aborted) return;
-    const key = "guess-the-pro:career-means";
+    const key = "guess-the-pro:career-means-v2";
     const cached = load(key, {});
     const means = { ...standings?.means };
     let provisional = !standings;
     for (const [p, saved] of saves) {
       // A solve takes at least one guess, so a loss in six turns or fewer always scores +5.
-      if (saved.dailyResult !== "won" && !(saved.dailyResult === "lost" && saved.guesses.length > 6)) continue;
+      if (rules.careerOutcome(saved) === "lost" && (saved.guesses?.length ?? 0) <= 6) continue;
       if (!Number.isFinite(means[p.id])) {
         provisional = true;
         means[p.id] = cached[p.id];
-        if (p.date === today && rules.dayKey() === today) {
+        if (p.id === puzzle.id) {
           try {
             const response = await fetch(`/api/difficulty/${p.id}`, { signal });
             if (response.ok) {
@@ -822,20 +783,23 @@
   }
 
   let careerRequest;
-  async function showCareerRank(saves, scoreTile) {
-    careerRequest?.abort();
-    $("rank-reset").hidden = true;
-    const played = [...saves.values()].filter(game => game.dailyResult).length;
-    const icon = $("career-emblem");
-    icon.src = placementIcon;
+  function showPlacements(played) {
     const remaining = rules.PLACEMENTS - played;
-    $("career-comparison").hidden = true;
     $("career-progress").hidden = remaining <= 0;
     if (remaining > 0) {
       say("Unranked", "career-tier");
-      say(`Play ${remaining} more daily ${remaining === 1 ? "game" : "games"} (not archive) to reveal your rank`, "career-progress");
+      say(`Play ${remaining} more ${remaining === 1 ? "game" : "games"} to reveal your rank`, "career-progress");
     } else say("Ranking…", "career-tier");
-    if (!played && ![...saves.values()].some(saved => rules.careerResult(saved).completed)) return;
+  }
+
+  async function showCareerRank(allSaves, scoreTile) {
+    careerRequest?.abort();
+    const icon = $("career-emblem");
+    icon.src = placementIcon;
+    $("career-comparison").hidden = true;
+    const saves = rules.rankedSaves(allSaves);
+    showPlacements(saves.size);
+    if (!saves.size) return;
     const request = new AbortController();
     careerRequest = request;
     try {
@@ -844,44 +808,14 @@
       const data = await careerStandings(saves, request.signal);
       if (request.signal.aborted) return;
       const { means, standings, provisional } = data;
-      if (standings?.resetUsed && !resetUsed) {
-        rememberReset();
-        return renderStats();
-      }
-      const archive = resetUsed ? {} : standings?.archive ?? {};
-      if (!resetUsed && standings?.resetUsed === false) {
-        const kept = rules.rankedSaves(saves, true).size;
-        const left = rules.PLACEMENTS - kept;
-        say(kept === played && !Object.keys(archive).length
-          ? "You have no earlier rank points to remove. Using your reset now won’t change your rank."
-          : left > 0
-            ? `You’ll need ${left} more daily ${left === 1 ? "game" : "games"} to earn a rank.`
-            : "You’ll keep a rank based on your daily games from December 25 onward.", "reset-impact");
-        $("rank-reset").hidden = false;
-      }
-      const credited = Object.keys(archive).length >= rules.PLACEMENTS;
-      if (credited) $("career-progress").hidden = true;
-      const rank = standings && rules.careerRank(saves, { ...standings, archive });
-      const summary = provisional ? rules.careerRank(saves, { means, groups: [], archive }) : rank;
-      const scores = new Map();
-      for (const [p, saved] of saves) {
-        scores.set(String(p.id), archive[p.id] ?? rules.careerScore(saved, means[p.id]));
-      }
-      for (const badge of $("career-list").querySelectorAll(".career-badge[data-puzzle]")) {
-        const score = scores.get(badge.dataset.puzzle);
-        if (!score || Math.abs(score) < 0.005) continue;
-        badge.append(el("span", {
-          className: score < 0 ? "career-under" : "career-over",
-          textContent: score.toLocaleString(undefined, { signDisplay: "always", maximumFractionDigits: 2 }),
-          title: "Score vs. average (lower is better)",
-        }));
-      }
+      const rank = standings && rules.careerRank(saves, standings);
+      const summary = provisional ? rules.careerRank(saves, { means, groups: [] }) : rank;
       if (summary) {
         scoreTile.textContent = summary.score.toLocaleString(undefined, {
           signDisplay: "exceptZero", minimumFractionDigits: 2, maximumFractionDigits: 2,
         });
       }
-      if (remaining > 0 && !credited) return;
+      if (saves.size < rules.PLACEMENTS) return;
       if (!rank?.level) {
         say(standings ? "Rank pending" : "Rank unavailable", "career-tier");
         return;
@@ -891,7 +825,7 @@
       say(rank.percent.toLocaleString(undefined, { maximumFractionDigits: 1 }) + "%", "career-percentile");
       $("career-comparison").hidden = false;
     } catch {
-      if (remaining <= 0 && !request.signal.aborted) say("Rank unavailable", "career-tier");
+      if (saves.size >= rules.PLACEMENTS && !request.signal.aborted) say("Rank unavailable", "career-tier");
     }
   }
 
@@ -901,7 +835,7 @@
     showNumbers("numbers", [["Played", s.played], ["+/- vs. Average", "—"], ["Streak", s.streak], ["Best streak", s.best]]);
     const scoreTile = $("numbers").children[1];
     scoreTile.title = "Your guesses minus the puzzle average. Giving up scores at least +5. Lower is better.";
-    showCareerRank(rules.rankedSaves(saves, resetUsed), scoreTile.querySelector("strong"));
+    showCareerRank(saves, scoreTile.querySelector("strong"));
     const byKey = new Map(players.map(p => [p.key, p]));
     $("career-list").replaceChildren(...released.map(p => careerRow(p, saves.get(p), byKey)));
     $("career-filter").value = "All";
