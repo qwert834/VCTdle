@@ -1119,6 +1119,15 @@ dialog#stats {
 }
 [data-theme="light"] dialog#stats { background: var(--bar); color: var(--text); }
 #stats[open] { display: flex; flex-direction: column; }
+/* Behind the stats: a net that waves like cloth, plus marks and two dashes, like in VALORANT's esports pictures. It fades out toward the history. */
+#stats::before {
+  content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 18.75em; pointer-events: none;
+  background: linear-gradient(currentColor 55%, transparent); opacity: 0.16;
+  --net: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 170' fill='none' stroke='%23000'%3E%3Cpath d='M11 60h10M16 55v10M11 106h10M16 101v10M11 152h10M16 147v10M145 60h10M150 55v10M145 106h10M150 101v10M145 152h10M150 147v10M279 60h10M284 55v10M279 106h10M284 101v10M279 152h10M284 147v10'/%3E%3C/svg%3E") left top / 21.8em 10.9em no-repeat,
+    url("icons/career-net.svg") right top / cover no-repeat;
+  mask: var(--net);
+}
+@media (max-height: 480px) { #stats::before { display: none; } }
 #stats #stats-title { margin: 0; padding: 0.65em 0; border: 0; background: none; }
 #stats form { position: absolute; top: 0.65em; right: 0.65em; margin: 0; align-items: center; gap: 0.5em; }
 #stats form button { font: 400 1.85em/1 var(--font-text); width: 1.45em; height: 1.45em; color: inherit; background: transparent; border: none; cursor: pointer; }
@@ -1188,6 +1197,10 @@ dialog#stats {
     column-gap: 2px;
   }
   #stats-title, .career-tools, #career-list, #career-empty { grid-column: 1 / -1; }
+  #stats::before {
+    grid-row: 1 / 3; inset: 0; height: auto;
+    mask: linear-gradient(#000 0 0) 7.5em 1.7em / 5em 2px no-repeat, linear-gradient(#000 0 0) 16em 1.7em / 3.9em 2px no-repeat, var(--net);
+  }
   #stats #stats-title { padding-block: 0.48em; }
   #stats form { top: 0.3em; }
   .career-rating { grid-area: 2 / 3; align-content: center; margin: 0; padding: 0; }
@@ -1195,6 +1208,9 @@ dialog#stats {
   #career-progress, #career-comparison { margin-top: 0.2em; font-size: 0.86em; }
   #numbers { display: contents; }
   #numbers li { grid-row: 2; justify-content: center; }
+  /* The numbers step down toward the rank from both sides. */
+  #numbers li > *, #numbers li::before, #numbers li::after { translate: 0 -0.4rem; }
+  #numbers li:is(:first-child, :last-child) > * { translate: 0 -0.8rem; }
   #numbers li:nth-child(2)::after {
     content: ""; position: absolute; inset: 18% -1px 18% auto; width: 1px; background: var(--line);
   }
