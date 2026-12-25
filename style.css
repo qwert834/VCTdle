@@ -733,18 +733,19 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 /* Wingman's bullet hell: a sheet of ruled paper, in both themes, as big as fits. The Close button is on the paper too,
    which goes on under the canvas with the same margin line. */
 #bullet-hell {
-  width: min(680px, 100% - 16px, (100svh - 72px) * 640 / 724);
+  width: min(744px, 100% - 16px, (100svh - 72px) * 700 / 724);
+  max-width: none;
   max-height: none;
   padding: 0;
   overflow: hidden;
   container-type: inline-size;
   border: 0;
   border-radius: 3px;
-  background: linear-gradient(#e79a9a, #e79a9a) 6.25% 0 / 1px 100% no-repeat #f7f3e8;
+  background: linear-gradient(#e79a9a, #e79a9a) 5.714% 0 / 1px 100% no-repeat #f7f3e8;
   box-shadow: 0 18px 40px rgb(0 0 0 / 0.5);
 }
-/* The ruled lines go on too: one every 24 of the canvas's 640 units, the next one 20 units below it. */
-#bullet-hell form { margin: 0; padding: 0 12px 8px; background: linear-gradient(#a9c4e2 1px, transparent 1px) 0 3.125cqw / 100% 3.75cqw; }
+/* The ruled lines go on too: one every 24 of the canvas's 700 units, the next one 20 units below it. */
+#bullet-hell form { margin: 0; padding: 0 12px 8px; background: linear-gradient(#a9c4e2 1px, transparent 1px) 0 2.857cqw / 100% 3.4286cqw; }
 .bh-close { position: relative; z-index: 1; min-height: 44px; padding: 8px 10px; border: 0; background: none; cursor: pointer; }
 .bh-close img { display: block; width: 76px; height: auto; transition: scale 0.15s; }
 .bh-close:hover img { scale: 1.08; }

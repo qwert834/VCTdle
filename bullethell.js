@@ -1,11 +1,17 @@
 // Wingman's bullet hell, which opens from the mascot in the corner.
 // create() and step() are the rules, without any drawing. The rest draws them on the canvas and handles the popup.
 (() => {
-  // The canvas in its own units. The arena is the box the player stays in. The space around it is where the
+  // The canvas in its own units. The arena is the box that the drawn line goes around. The space around it is where the
   // off-screen projectiles (Chamber's bullet and Omen's blind) show up before they fire.
-  const W = 640, H = 724;
-  const ARENA = { x: 45, y: 140, size: 550 };
+  const W = 700, H = 724;
+  const ARENA = { x: 75, y: 140, size: 550 };
   const LEFT = ARENA.x, RIGHT = ARENA.x + ARENA.size, TOP = ARENA.y, BOTTOM = ARENA.y + ARENA.size;
+  // The inside of the drawn line in icons/bullet-hell-arena.png, from the arena's top left corner. It was drawn
+  // for an arena of 400. The player and the knives go up to this line, not to the straight box.
+  const GROW = ARENA.size / 400;
+  const DRAWN = "M404 200L404 213L403 227L404 241L404 255L403 269L401 283L400 299L400 315L399 333L400 353L400 375L399 399L379 404L357 405L337 405L318 405L301 405L285 405L270 405L255 405L241 406L227 406L214 406L200 406L187 405L173 406L159 406L145 406L130 406L115 406L99 405L82 404L64 404L44 403L24 401L3 397L-1 376L-1 354L-4 336L-6 319L-8 303L-9 286L-10 271L-13 257L-14 243L-16 228L-16 214L-16 200L-15 186L-15 172L-16 157L-16 142L-14 127L-12 112L-10 96L-8 80L-5 63L-3 44L-2 23L1 1L24 0L49 3L69 5L86 3L102 2L117 0L132 1L147 1L160 1L174 1L187 1L200 1L213 2L226 1L240 1L253 1L268 1L283 0L299 -1L316 -1L335 -2L356 -3L377 -2L397 3L400 25L399 47L399 67L400 84L401 101L402 116L402 132L403 146L404 159L404 173L405 187Z";
+  const LINE = [...DRAWN.matchAll(/(-?\d+) (-?\d+)/g)].map(([, x, y]) => ({ x: LEFT + x * GROW, y: TOP + y * GROW }));
+  const ROOM = 15; // between the middle of the player and the line
   const EDGE = 36; // how far outside the arena the warnings sit
   const SPEED = 200, HIT = 6.9, FACE = 32; // the player's speed, a hit area smaller than the face, and the face's width
   const LAST = 0.85; // the hit area is 15% smaller on the last heart
@@ -18,12 +24,49 @@
   // Now and then Wingman comes down into the arena, spins and throws knives all around, while the other attacks wait.
   const VISIT = { arrive: 1.3, ready: 0.2, shoot: 6, leave: 1.1, reach: 30, turns: 5, tightest: 5 }; // every visit is tighter than the last, up to the fifth
   // A mini Wingman joins after half a minute. It goes from one simple pattern to another without a break, and never aims at the player.
-  const MINI = { from: 30, arrive: 1.2, pattern: 3.5, speed: 190, near: 40 };
+  const MINI = { from: 30, turn: 9, slide: 0.6, pattern: 3.5, speed: 190, near: 40 };
   const SIDES = ["left", "right", "top", "bottom"];
 
   const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
   const mix = (from, to, amount) => from + (to - from) * amount;
   const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  // Whether a point is inside the drawn line, and the nearest point on it
+  function toLine(p) {
+    let inside = false, near = null, best = Infinity;
+    LINE.forEach((a, i) => {
+      const b = LINE[(i + 1) % LINE.length], dx = b.x - a.x, dy = b.y - a.y;
+      if ((a.y > p.y) !== (b.y > p.y) && p.x < a.x + (p.y - a.y) / dy * dx) inside = !inside;
+      const part = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy), 0, 1);
+      const on = { x: a.x + dx * part, y: a.y + dy * part }, away = far(on, p);
+      if (away < best) { best = away; near = on; }
+    });
+    return { inside, near, away: best };
+  }
+  // Pushes the player back from the line, so that they slide along it
+  function keepInside(p) {
+    p.x = clamp(p.x, LEFT - 30, RIGHT + 30);
+    p.y = clamp(p.y, TOP - 30, BOTTOM + 30);
+    for (let i = 0; i < 6; i++) {
+      const { inside, near, away } = toLine(p);
+      if (inside && away >= ROOM - 0.01) return;
+      const push = (inside ? ROOM : -ROOM) / (away || 1);
+      p.x = near.x + (p.x - near.x) * push;
+      p.y = near.y + (p.y - near.y) * push;
+    }
+  }
+  // Where the line is on the left (-1) or right (1) side at this height
+  function sideLine(y, side) {
+    let x = W / 2;
+    LINE.forEach((a, i) => {
+      const b = LINE[(i + 1) % LINE.length];
+      if ((a.y > y) === (b.y > y)) return;
+      const at = a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x);
+      if ((at - x) * side > 0) x = at;
+    });
+    return x;
+  }
+  const inArena = p => (p.x > LEFT + 10 && p.x < RIGHT - 10 && p.y > TOP + 10 && p.y < BOTTOM - 10) || toLine(p).inside;
 
   function create(random = Math.random) {
     return {
@@ -59,15 +102,19 @@
     g.shot = g.time + mix(0.16, 0.1, hard);
   }
 
-  // It walks along the bottom line, and keeps going while Wingman is in the arena. It holds a knife that would start on top of the player.
+  // It walks up and down beside the arena, then slides off the paper and comes back on the other side. It keeps going while
+  // Wingman is in the arena, and holds a knife that would start on top of the player.
   function stepMini(g, dt) {
     if (g.time < MINI.from) return;
-    g.mini ??= { x: 0, y: 0, age: 0, shot: MINI.arrive, until: 0, kind: -1, way: 1, count: 0 };
+    g.mini ??= { x: 0, y: 0, side: g.random() < 0.5 ? -1 : 1, turn: 0, age: 0, shot: 0, until: 0, kind: -1, way: 1, count: 0 };
     const m = g.mini;
     m.age += dt;
-    m.x = W / 2 - Math.sin(g.time * 0.7) * 235;
-    m.y = mix(H + 40, BOTTOM + 4, 1 - (1 - Math.min(1, m.age / MINI.arrive)) ** 3);
-    if (m.age < m.shot) return;
+    m.turn += dt;
+    if (m.turn >= MINI.turn) { m.turn -= MINI.turn; m.side = -m.side; }
+    const off = Math.max(0, 1 - m.turn / MINI.slide, 1 - (MINI.turn - m.turn) / MINI.slide);
+    m.y = TOP + ARENA.size / 2 - Math.sin(m.turn / MINI.turn * Math.PI * 2) * 210;
+    m.x = sideLine(m.y, m.side) + m.side * (24 + 90 * off * off);
+    if (off || m.age < m.shot) return;
     if (m.age >= m.until) { // on to another pattern, never the same one twice in a row
       m.kind = m.kind < 0 ? Math.floor(g.random() * 4) : (m.kind + 1 + Math.floor(g.random() * 3)) % 4;
       m.way = g.random() < 0.5 ? -1 : 1;
@@ -75,24 +122,24 @@
       m.until = m.age + MINI.pattern;
     }
     const n = m.count++;
-    // Straight up is 0, and positive angles go right.
-    const up = angle => {
-      const from = { x: m.x, y: m.y - 18 };
+    // Straight into the arena is 0, and positive angles go down.
+    const throwIn = angle => {
+      const from = { x: m.x - m.side * 32, y: m.y };
       if (far(from, g.player) < MINI.near) return;
-      g.knives.push({ ...from, vx: Math.sin(angle) * MINI.speed, vy: -Math.cos(angle) * MINI.speed, small: true, inside: true });
+      g.knives.push({ ...from, vx: -m.side * Math.cos(angle) * MINI.speed, vy: Math.sin(angle) * MINI.speed, small: true, inside: true });
     };
     if (m.kind === 0) { // a slow sweep from side to side
-      up(m.way * Math.sin(n * 0.5) * 0.9);
+      throwIn(m.way * Math.sin(n * 0.5) * 0.9);
       m.shot = m.age + 0.32;
     } else if (m.kind === 1) { // small fans, leaning one way and then the other
-      for (const i of [-1, 0, 1]) up(m.way * (n % 2 ? 0.25 : -0.25) + i * 0.35);
+      for (const i of [-1, 0, 1]) throwIn(m.way * (n % 2 ? 0.25 : -0.25) + i * 0.35);
       m.shot = m.age + 0.95;
     } else if (m.kind === 2) { // pairs that open like a V
       const wide = 0.15 + (n % 5) * 0.2;
-      up(wide); up(-wide);
+      throwIn(wide); throwIn(-wide);
       m.shot = m.age + 0.65;
     } else { // one here, one there
-      up((g.random() - 0.5) * 1.9);
+      throwIn((g.random() - 0.5) * 1.9);
       m.shot = m.age + 0.36;
     }
   }
@@ -274,8 +321,7 @@
         p.y = g.tether.y + (p.y - g.tether.y) * SEIZE.radius / away;
       }
     }
-    p.x = clamp(p.x, LEFT + 15, RIGHT - 15);
-    p.y = clamp(p.y, TOP + 15, BOTTOM - 15);
+    keepInside(p);
 
     // Bumping into Wingman hurts as well
     if (g.visit && far(p, g.boss) < VISIT.reach + hitArea(g)) hurt(g);
@@ -308,7 +354,7 @@
         hurt(g);
         return false;
       }
-      return k.y < BOTTOM && k.y > (k.inside ? TOP : 0) && k.x > 0 && k.x < W && (k.y < TOP || (k.x > LEFT && k.x < RIGHT));
+      return !k.inside && k.y < TOP + 10 ? k.y > 0 && k.x > 0 && k.x < W : inArena(k);
     });
 
     // Tejo's molly: it hurts at the moment of each pulse
@@ -387,11 +433,9 @@
     n80: [852, 2305, 62, 71], n81: [835, 2122, 55, 84], n82: [512, 2122, 76, 88], n83: [222, 2218, 59, 83], n84: [155, 2305, 69, 76],
     n90: [780, 1899, 67, 101], n91: [450, 1899, 60, 104], n92: [88, 1899, 56, 113], n93: [629, 1899, 67, 103], n94: [851, 1899, 63, 101],
   };
-  // The inside of the drawn box in icons/bullet-hell-arena.png, from the arena's top left corner. It was drawn
-  // for an arena of 400, and the picture has 24 of those units around it.
-  const GROW = ARENA.size / 400, AROUND = 24 * GROW;
+  const AROUND = 24 * GROW; // the picture has 24 of its units around the arena
   const INSIDE = new Path2D();
-  INSIDE.addPath(new Path2D("M404 200L404 213L403 227L404 241L404 255L403 269L401 283L400 299L400 315L399 333L400 353L400 375L399 399L379 404L357 405L337 405L318 405L301 405L285 405L270 405L255 405L241 406L227 406L214 406L200 406L187 405L173 406L159 406L145 406L130 406L115 406L99 405L82 404L64 404L44 403L24 401L3 397L-1 376L-1 354L-4 336L-6 319L-8 303L-9 286L-10 271L-13 257L-14 243L-16 228L-16 214L-16 200L-15 186L-15 172L-16 157L-16 142L-14 127L-12 112L-10 96L-8 80L-5 63L-3 44L-2 23L1 1L24 0L49 3L69 5L86 3L102 2L117 0L132 1L147 1L160 1L174 1L187 1L200 1L213 2L226 1L240 1L253 1L268 1L283 0L299 -1L316 -1L335 -2L356 -3L377 -2L397 3L400 25L399 47L399 67L400 84L401 101L402 116L402 132L403 146L404 159L404 173L405 187Z"), new DOMMatrix([GROW, 0, 0, GROW, LEFT, TOP]));
+  INSIDE.addPath(new Path2D(DRAWN), new DOMMatrix([GROW, 0, 0, GROW, LEFT, TOP]));
   const COVER = new Path2D(); // the same but slightly bigger, to reach under the line and into the corners
   COVER.addPath(INSIDE, new DOMMatrix([1.015, 0, 0, 1.015, -0.015 * (LEFT + ARENA.size / 2), -0.015 * (TOP + ARENA.size / 2)]));
   const SHARP = 2;
