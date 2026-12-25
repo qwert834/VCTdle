@@ -28,13 +28,13 @@
   const ABILITIES = ["molly", "omen", "chamber", "seize"]; // in the order they join
   // wait and single are the times between waves and between single abilities at first, and quick and often are the shortest ones
   const WAVE = { wait: 9, quick: 6, apart: 0.25, after: 2.4, before: 1.1, single: 2.8, often: 1.4 };
-  const CROWD = { from: 3, before: 1.2, knives: 0.75 }; // while this many abilities are out, and just before a wave, only three quarters of the knives come
+  const CROWD = { from: 3, before: 1.2, knives: 0.75 }; // while this many abilities are out, and just before a wave, only three quarters of his volleys and of the mini's knives come
   // Only this many abilities can come within this distance of the player. The next ones land around that area, up to stray further away.
   const AREA = { most: 3, room: 70, stray: 45 };
   // Now and then Wingman comes down into the arena, spins and throws knives all around, while the other attacks wait.
   const VISIT = { arrive: 1.3, ready: 0.2, shoot: 6, leave: 1.1, reach: 30, turns: 5, tightest: 5 }; // every visit is tighter than the last, up to the fifth
   // A mini Wingman joins after half a minute. It goes from one simple pattern to another without a break, and never aims at the player.
-  const MINI = { from: 30, turn: 9, slide: 0.6, pattern: 3.5, speed: 190, near: 40 };
+  const MINI = { from: 30, turn: 9, slide: 0.6, pattern: 3.5, speed: 200, near: 40 };
   const SIDES = ["left", "right", "top", "bottom"];
 
   const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
@@ -142,10 +142,11 @@
   const crowded = g => g.coming.length > 0 || g.mollies.length + g.osps.length + g.seizes.length >= CROWD.from
     || (!g.visit && g.time < g.next.visit && g.next.wave - g.time < CROWD.before);
   function streamKnives(g, hard) {
-    const spinning = g.visit && g.visit.age >= VISIT.arrive && g.visit.age < VISIT.arrive + VISIT.ready + VISIT.shoot;
+    // The spiral and the sunflower are a stream of their own. The rings have pauses in between, so there he goes on.
+    const from = VISIT.arrive + VISIT.ready, spinning = g.visit && g.visit.kind !== 2 && g.visit.age >= from && g.visit.age < from + VISIT.shoot;
     if (spinning || g.time < g.shot) return;
-    knife(g, Math.sin(g.time * 1.7) * 0.95, mix(215, 300, hard));
-    g.shot = g.time + mix(0.224, 0.14, hard);
+    knife(g, Math.sin(g.time * 1.7) * 0.95, mix(226, 315, hard));
+    g.shot = Math.max(g.shot, g.time - 0.05) + mix(0.16, 0.103, hard); // counted from when it was due, so that every screen gets the same rate
   }
 
   // It walks up and down beside the arena, then slides off the paper and comes back on the other side. It keeps going while
@@ -176,30 +177,30 @@
     };
     if (m.kind === 0) { // a slow sweep from side to side
       throwIn(m.way * Math.sin(n * 0.5) * 0.9);
-      m.shot = m.age + 0.32;
+      m.shot = m.age + 0.305;
     } else if (m.kind === 1) { // small fans, leaning one way and then the other
       for (const i of [-1, 0, 1]) throwIn(m.way * (n % 2 ? 0.25 : -0.25) + i * 0.35);
-      m.shot = m.age + 0.95;
+      m.shot = m.age + 0.905;
     } else if (m.kind === 2) { // pairs that open like a V
       const wide = 0.15 + (n % 5) * 0.2;
       throwIn(wide); throwIn(-wide);
-      m.shot = m.age + 0.65;
+      m.shot = m.age + 0.62;
     } else { // one here, one there
       throwIn((g.random() - 0.5) * 1.9);
-      m.shot = m.age + 0.36;
+      m.shot = m.age + 0.343;
     }
   }
 
   // Fans, quick sweeps and walls, on top of the stream
   function throwKnives(g, hard) {
-    const speed = mix(215, 320, hard), kind = Math.floor(g.random() * 3);
+    const speed = mix(226, 336, hard), kind = Math.floor(g.random() * 3);
     const aim = Math.atan2(g.player.x - g.boss.x, g.player.y - g.boss.y - 20);
     if (kind === 0) { // a fan at the player
       const count = 5 + 2 * Math.round(hard * 2);
       for (let i = 0; i < count; i++) knife(g, aim + (i - (count - 1) / 2) * 0.195, speed);
     } else if (kind === 1) { // one after another, from side to side
       const count = Math.round(mix(11, 16, hard)), way = g.random() < 0.5 ? -1 : 1;
-      for (let i = 0; i < count; i++) g.queue.push({ at: g.time + i * 0.07, angle: way * mix(-0.95, 0.95, i / (count - 1)), speed });
+      for (let i = 0; i < count; i++) g.queue.push({ at: g.time + i * 0.067, angle: way * mix(-0.95, 0.95, i / (count - 1)), speed });
     } else { // a wide wall, shifted at random so that the gaps move
       const count = Math.round(mix(10, 13, hard)), gap = 2 / count, shift = g.random() * gap;
       for (let i = 0; i < count; i++) knife(g, -1 + shift + i * gap, speed * 0.85);
@@ -217,17 +218,17 @@
   function spinAttack(g, hard) {
     const v = g.visit, shooting = v.age - VISIT.arrive - VISIT.ready;
     const from = (angle, speed, bend = 0) => g.knives.push({ x: g.boss.x + Math.cos(angle) * 26, y: g.boss.y + Math.sin(angle) * 26, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, bend, small: true, inside: true });
-    const pace = [mix(0.138, 0.1, v.tight), mix(0.041, 0.023, v.tight), mix(0.8, 0.58, v.tight)][v.kind];
+    const pace = [mix(0.131, 0.095, v.tight), mix(0.039, 0.022, v.tight), mix(0.76, 0.55, v.tight)][v.kind];
     while (v.thrown * pace <= shooting && shooting < VISIT.shoot) {
       const n = v.thrown++;
       if (v.kind === 0) { // spiral arms that turn
         const arms = 4 + Math.round(v.tight * 2);
-        for (let i = 0; i < arms; i++) from(v.turn * n * pace * 0.96 + i * Math.PI * 2 / arms, mix(150, 175, hard));
+        for (let i = 0; i < arms; i++) from(v.turn * n * pace * 0.96 + i * Math.PI * 2 / arms, mix(158, 184, hard));
       } else if (v.kind === 1) { // a sunflower: every knife is a golden angle further round than the last
-        from(v.turn * n * Math.PI * (3 - Math.sqrt(5)), mix(125, 150, hard));
+        from(v.turn * n * Math.PI * (3 - Math.sqrt(5)), mix(131, 158, hard));
       } else { // rings, which curve one way and then the other
         const count = Math.round(mix(16, 24, v.tight)), bend = n % 2 ? 0.55 : -0.55;
-        for (let i = 0; i < count; i++) from((i + (n % 2) / 2) * Math.PI * 2 / count, mix(145, 170, hard), bend);
+        for (let i = 0; i < count; i++) from((i + (n % 2) / 2) * Math.PI * 2 / count, mix(152, 179, hard), bend);
       }
     }
   }
@@ -440,15 +441,14 @@
       if (!g.visit && !g.seizes.length && !g.coming.length && due(g, "visit", mix(27, 21, hard))) startVisit(g);
     }
     const heat = knifeHeat(g.time);
-    if (crowded(g)) { // the time until the next knives goes by more slowly, so that fewer of them come
+    if (crowded(g)) { // the time until the next volley goes by more slowly, but his stream never lets up
       const later = dt * (1 - CROWD.knives);
       g.next.knives += later;
-      g.shot += later;
       if (g.mini) g.mini.shot += later;
     }
     streamKnives(g, heat);
     stepMini(g, dt);
-    if (due(g, "knives", mix(1.82, 1.05, heat))) throwKnives(g, heat);
+    if (due(g, "knives", mix(4, 2.4, heat))) throwKnives(g, heat);
     sendAbilities(g, hard);
 
     // Jett's knives
