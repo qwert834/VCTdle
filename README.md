@@ -1,54 +1,93 @@
 # VCTdle
 
-[Play VCTdle](https://vctdle.org/) · [Contact the team](mailto:VCTdle2007@gmail.com)
+[Play VCTdle](https://vctdle.org/) · [Puzzle #1](https://vctdle.org/#1) · [Contact the team](mailto:VCTdle2007@gmail.com)
 
-VCTdle is a daily VALORANT Champions Tour guessing game. Watch a play and figure out which pro made it. You can play without an account on desktop or mobile.
+Guess which pro made a VALORANT Champions Tour play. Puzzles unlock at **midnight Eastern time** (`America/New_York`). On days without a new puzzle, the home page offers the latest release. Play on desktop or mobile without an account.
+
+[How to play](#how-to-play) · [Career](#career) · [Local preview](#local-preview) · [Publish a puzzle](#publish-a-puzzle) · [Development](#development) · [Deployment](#deployment) · [Analytics](#analytics)
 
 ## How to play
 
-An agent wheel introduces an unplayed puzzle. Tap or click to skip the animation. You start with the **agent, map and event**. Search by player or team, then submit a guess.
+Start with the agent, map and event. Tap the agent wheel to skip the animation. For regional leagues and stages, the event clue says **Regional**, shows all four league logos and hides the location. International events keep their own details.
 
-| After | What unlocks |
+Search by player name, alias, team name or VLR tag. For example, `kangkang` finds ZmjjKK and `EDG` finds current and former EDward Gaming players. Each suggestion shows the player's latest team in the roster.
+
+| Wrong guesses or skips | What unlocks |
 | --- | --- |
-| One wrong guess or skip | The first frame with identifying details covered |
-| Two wrong guesses or skips | The muted clip |
-| Six wrong guesses or skips | Optional sound and the **/ff?** surrender vote |
+| 1 | The first frame with identifying details covered |
+| 2 | The muted clip |
+| 6 | Optional sound and the **/ff?** surrender vote |
 
-Guesses are unlimited. Skips count toward your total. Confirming a surrender ends the game as a loss. Solving on the first try earns **One Tap**. After the game, the player card shows the answer, event stats, difficulty and a countdown to midnight. Close it to watch the play with names visible, or use **Share Result** to copy your guess grid.
+Guesses are unlimited. Skips count as turns. A first-try solve earns **One Tap**. Confirming a surrender ends the puzzle as a defeat.
 
-Each guess compares **team, country, region and career winnings**. Green means correct, yellow means a partial match and red means incorrect. For winnings, yellow means the difference is at most 25% of the larger amount. The arrow points toward the answer's earnings.
+Each guess compares team, country, region and career prize money. Green means a match, yellow means a partial match and red means no match. A partial region match means the players share at least one region but have different region histories. For winnings, gold means the difference is at most 25% of the larger amount. The arrow shows whether the answer earned more ↑ or less ↓.
 
-Players qualify through Tier 1 appearances or a place on a 2027 partner roster. Team comparisons include VCT international leagues, LOCK//IN, international Masters and Champions, including international events before 2023. Active players and substitutes count for their partner team and region immediately. Inactive players and staff keep only their qualifying history. Pacific and China require a Tier 1 team in that region or a partner roster spot there.
+After a finish, the player card shows the answer, event stats, difficulty and time until the next puzzle. The count next to the team shows how many finished games included the correct player as a guess. Up to two other popular guesses appear beside the answer. Close the card to watch the reveal or use **Share Result** to copy up to ten recent turns and a puzzle link.
 
-Search accepts names, aliases, full team names and VLR tags. A former team can bring up a player, and the dropdown always shows the latest team in the roster data. Run `python update_players.py` to rebuild event history and refresh the [32 partner teams](https://valorantesports.com/en-US/valorantesports/partner-teams) from VLR. The deployed site uses the resulting `players.js` snapshot.
+## Career
 
-Puzzles unlock at **midnight Eastern time** (`America/New_York`). Only games finished on their release date count toward Daily Stats and streaks. The calendar opens the archive. Puzzle links such as [#1](https://vctdle.org/#1) open a released play directly. If a date has no puzzle, the home page offers the latest release.
+Open the **medal** in the header or on the player card, or select **View Career** after a game. The **calendar** opens the date-based archive. Both let you revisit released puzzles. Progress and streaks are saved in the current browser.
 
-## Run locally
+**Puzzle History** lists the newest release first. Select a row to play, resume or review it. The filter includes Unplayed, In Progress, Victory and Defeat. Unfinished rows show the agent and a placement icon. Finished rows show the player and predicted puzzle difficulty. **FF** marks a surrender, and **Archive** marks a finish outside the release day.
 
-From the repository root, start the Python preview server.
+### Rank and scoring
+
+Finish **five daily puzzles on their release days** to earn a rank. Wins and defeats count toward placement. Your **+/− vs. Average** starts with your first scored result. Lower is better.
+
+| Result | Score | Example |
+| --- | --- | --- |
+| Victory | Your turns minus the average turns among release-day winners | 3 turns against a 5.5 average gives −2.5 |
+| Defeat | The same difference, with a minimum of +5 | 7 turns against a 1-turn average gives +6 |
+| Unfinished or missed | No score | No effect on the average |
+
+A win waits for a recorded winner average. A defeat counts as +5 while the average is unavailable. Puzzle rows show negative scores in green and positive scores in red. Zero has no label.
+
+Your Career score is the average of your qualifying scores. **Better than** is the percentage of ranked browsers with a strictly higher, worse score. Nine equal percentile bands run from Iron through Radiant. Tied scores share a rank. Standings refresh about every 15 minutes. The Worker uses the Eastern date when it receives a finish, so delayed submissions can differ from local history.
+
+**Played**, **Streak** and **Best Streak** track release-day results. Solve on consecutive Eastern dates to build a streak. An archive win cannot repair a missed day.
+
+### Archive credit and one-time reset
+
+New archive plays do not affect rank. Browsers with at least five archive finishes recorded by **December 24, 2026 at 6:32:54 p.m. Eastern** received credit for all archive finishes through that moment. For puzzles without recorded release-day winners, those scores use the archive winners' average at the cutoff.
+
+After one completed puzzle, **Reset Rank** is available once per browser ID. You can use it at any time. It removes only results finished **before December 25, 2026, Eastern time** from your rank, placement count and +/− average. It preserves later results, puzzle history, play counts and streaks. The confirmation shows how many daily placements you would still need. The reset is permanent.
+
+## Local preview
+
+From the repository root, run the Python 3 preview server.
 
 ```sh
 python play.py
 ```
 
-On Windows, `py play.py` also works. Add `--no-browser` to start the server without opening a tab. Visit [127.0.0.1:8765](http://127.0.0.1:8765/) and use a private window for a fresh game.
+On Windows, `py play.py` also works. Use `--no-browser` to skip opening a tab. Visit [127.0.0.1:8765](http://127.0.0.1:8765/) or open a private window for a fresh save.
 
-The preview serves the checkout and streams clips and difficulty totals from [vctdle.org](https://vctdle.org/). Playback requires internet access. You do not need Cloudflare credentials or local video files. The preview discards start and result submissions so testing leaves production counts unchanged.
+[play.py](play.py) serves the checkout, including the local schedule. Clips and public results come from [vctdle.org](https://vctdle.org/) and need internet access. No Cloudflare credentials or local MP4s are required.
 
-## Planning future puzzles
+The preview discards starts, finishes, shares and shared-link arrivals. Local shares omit the puzzle link. The Python server does not run the Worker or D1, so personalized ranks may be unavailable. Use the automated tests for rank resets and private analytics.
 
-The team uses a private spreadsheet to choose upcoming plays. The workbook contains answers, so keep it and its sharing link out of the repository. The game reads its release schedule from [puzzles.js](puzzles.js). Editing the spreadsheet alone does not publish a puzzle.
+## Publish a puzzle
 
-### Choose a clip
+### Plan in the private spreadsheet
 
-1. In the **Clips** worksheet, filter **Status** to **Ready**. **In puzzles.js** marks clips already in the schedule. Leave out rows marked **Skip**.
-2. Use **Watch** to review the blurred clip. Compare the player, team and opponent with recent puzzles when choosing the next play.
-3. Fill in the yellow **Our prediction** cell with a VALORANT rank from Iron (easiest) to Radiant (hardest). Once you add the play to `puzzles.js`, record the matching day in **Release date**.
+Keep the workbook and its sharing link outside the repository because they contain answers. The live schedule comes from [puzzles.js](puzzles.js).
 
-### Import difficulty predictions
+1. On **Clips**, filter **Status** to **Ready**. Check **In puzzles.js** for existing entries and leave out rows marked **Skip**.
+2. Use **Watch** to review the masked clip. Check for repeats by VLR match ID, map, round and player ID. Consider recent players, teams and opponents.
+3. Enter a rank from Iron to Radiant in **Our prediction**. Record the matching **Release date** when you schedule the play.
 
-Download a fresh copy of the team's current workbook outside the repository. Pass its path explicitly to the [prediction importer](tools/predictions.py). The importer matches **File** to `clip.file` without the leading `clips/`. Keep any batch folder in the filename.
+### Prepare the files and schedule
+
+1. Verify the match, map, round, agent, player POV, team and event stats against the broadcast and [VLR.gg](https://www.vlr.gg/). Check the player in [players.js](players.js).
+2. Check the HUD, kill feed and replays for visible names. Save a masked first frame in [stills/](stills/). Prepare a matching unblurred MP4 with identical timing.
+3. Upload both videos to the private `vctdle-clips` R2 bucket. Use unique keys such as `batch N/clip-NNN.mp4` and `batch N/clip-NNN-unblurred.mp4`.
+4. Copy an entry in [puzzles.js](puzzles.js). Assign a permanent unique `id` and an unused Eastern `date` in `YYYY-MM-DD` format. Archive numbers follow release order. Published IDs and dates are part of browser save keys, so keep them stable.
+5. Fill in the match details, player, summary, stats and still path. Prefix the R2 keys with `clips/` in `clip.file` and `clip.reveal`. Times are seconds from the start of the MP4. Set `censored: true` only if the file already masks every identifying detail. See the file header for mask and timing options.
+6. Check agent, map and event names against [intel.js](intel.js). Keep the specific league in the schedule so the game can generate the regional clue.
+
+### Import predictions and verify
+
+Download a current workbook copy outside the repository. [tools/predictions.py](tools/predictions.py) matches **File** to `clip.file` without the leading `clips/`. Keep the batch folder in the filename.
 
 ```sh
 python -m pip install openpyxl
@@ -56,71 +95,32 @@ python tools/predictions.py "path/to/current-workbook.xlsx"
 git diff -- puzzles.js
 ```
 
-The importer updates only `prediction`. Review the diff before committing because blank cells clear existing predictions. Invalid ranks stop the import. Rerun it after scheduling any unmatched clips.
-
-### Schedule and publish a play
-
-1. Verify the match, map, round, agent, player POV, team and event stats against the broadcast and [VLR.gg](https://www.vlr.gg/). Check that the player is eligible in [players.js](players.js). Check for repeats using the VLR match ID, map, round and player ID.
-2. Review the entire masked MP4 for visible names in the HUD, kill feed and replays. Save a masked first frame in [stills/](stills/). Prepare a matching unblurred version with the same timing for the reveal.
-3. Upload the videos to the private **vctdle-clips** R2 bucket. Choose new object keys following the pattern `batch N/clip-NNN.mp4` and `batch N/clip-NNN-unblurred.mp4`. The Worker adds the `clips/` URL prefix. Uploading footage and deploying the schedule are separate steps.
-4. Copy an entry in [puzzles.js](puzzles.js). Assign a permanent unique `id` and unused Eastern `date` in `YYYY-MM-DD` format. Archive numbers follow release order, independently of puzzle IDs and clip filenames. Keep published IDs and dates stable so existing saves still match.
-5. Fill in the match and player details, summary, stats and still path. Set `clip.file` and `clip.reveal` to the actual paths with the `clips/` prefix. Times are seconds from the start of the MP4. Use `censored: true` only when the video itself covers all identifying details. The comments in [puzzles.js](puzzles.js) document additional masks and timing fields.
-6. Check the agent, map and event keys in [intel.js](intel.js). Import predictions, review the diff and run the checks below. Push the schedule and stills to `main` ahead of release.
-
-## Results and difficulty
-
-Progress, streaks and theme preferences live in the browser. The Worker uses a random browser ID to count each puzzle once per browser. Different devices can count separately.
-
-| Endpoint | What it records or returns |
-| --- | --- |
-| `POST /api/start` | Records a start on the first guess or skip if the game is still in progress. A first-try solve counts through its result. |
-| `POST /api/result` | Records the first completed result, including the turn count, outcome and distinct pros guessed. |
-| `GET /api/difficulty/<puzzle-id>` | Returns aggregate results and the number of finished games that guessed each pro. |
-| `GET /api/career` | Returns release-day puzzle means and counts by career score. These aggregates are cached for 15 minutes. |
-| `GET /api/career?placements=1` | With the browser's existing random ID in `X-VCTdle-Player`, also returns that browser's one-time archive credits. Personalized responses are private and uncached. |
-| `POST /api/career/reset` | Records one permanent rank reset for a browser with a finished puzzle. Requires the same origin and the existing player ID header. |
-
-The group icon below a guessed player shows that pro's count for the puzzle. Unfinished games are excluded. Your own finished game can be included.
-
-**Our predicted difficulty** shows the team's prediction. Under it, the card says "BANG!!!" when the live rank matches and "lol" when it's two or more ranks off. After 20 finishes, the live rank uses solve rate and average turns on wins. The card refreshes every 10 seconds while visible and shows the number of finishes from 100 onward.
-
-## Cloudflare deployment
-
-Pushes to `main` trigger **Workers Builds: vctdle**. [Wrangler](wrangler.jsonc) runs [build.mjs](build.mjs), which copies public assets to `dist/` and generates `schedule.mjs` for [site.mjs](site.mjs). Keep the full schedule out of the static assets. [worker.js](worker.js) filters the schedule for `/puzzles.js` using Eastern time with a one-minute allowance for clock differences. The browser applies the release date again.
-
-- **Production** runs at [vctdle.org](https://vctdle.org/). [move.js](move.js) brings saved games over from `www.vctdle.org`. The old `workers.dev` address is disabled.
-- **R2** binds `vctdle-clips` as `CLIPS`. The Worker supports byte-range requests for seeking. Masked videos are accessible by URL. The Worker serves an unblurred video only once its scheduled release date arrives and the puzzle references it. Keep direct public bucket access disabled.
-- **D1** binds `vctdle-results` as `RESULTS`. [results.sql](results.sql) defines the `starts`, `results`, `picks`, `shares` and `arrivals` tables and includes a query for starts versus finishes. It also defines `totals`, the running totals the game reads. The free plan allows 5 million rows read a day, so don't add queries that scan a whole table for every player.
-- **Cloudflare Web Analytics** tracks visits separately from gameplay. Keep the privacy notice in [index.html](index.html) current when data collection changes.
-
-Career ranks unlock after five release-day finishes, including previous games. Lower scores are better. Each win scores the player's guesses, including skips, minus the puzzle's mean guesses among release-day winners. Giving up scores the same difference with a minimum of +5. If nobody has solved the puzzle yet, a defeat scores +5. The player's score is the mean of these points across all qualifying games. The nine tiers use the percentage of qualified browsers with a strictly higher score. Tied scores share a rank. The Worker uses the Eastern date when a result arrives, so delayed submissions can differ from browser history. The distribution uses row 2 of `saved_report`, separate from private analytics in row 1.
-
-One-time archive exception: browsers with at least five distinct post-release puzzle finishes recorded by 2026-12-24 23:32:54 UTC receive rank credit for all their archive finishes through that second. If a puzzle has no recorded release-day winners, these credits use its archive winners' mean through the cutoff. Later archive plays never qualify or affect those means. Archive credits do not change daily play counts or streaks.
-
-After one finish, a browser can reset its rank once at any time. This excludes its credited archive games and daily results finished before December 25, 2026 (Eastern time) from placements and ranking. History, streaks, and puzzle means stay intact. Before deploying this update to an existing D1 database, create the new table with `CREATE TABLE IF NOT EXISTS rank_resets (player TEXT PRIMARY KEY, used TEXT NOT NULL DEFAULT (datetime('now')));`. Fresh databases include it in `results.sql`.
-
-## Private player analytics
-
-The Worker renders `/analytics` from D1 on demand and reuses the numbers for a minute. It counts distinct browser IDs with recorded starts or finishes by Eastern calendar day. Retention measures the share of newly seen IDs active the following day and exactly seven days later. Weekly new players run Monday to Sunday. The **Shared** column counts browsers that pressed **Share Result** on a finished puzzle, once each, recorded since December 24, 2026. Links in shared results carry `?s`. **Shared links** counts the browsers that opened one, once each, and how many of those played for the first time afterwards. **Streaks** follow the rule in [rules.js](rules.js): puzzles solved on their release date, on consecutive days, up to today or yesterday. If the `shares` or `arrivals` table is missing, its numbers stay empty and the rest of the report still works. Below the report, **Upcoming puzzles** shows every scheduled puzzle after today as its player card, with the answer, rank, stats, first frame and archive number. The cards come from the schedule in the Worker's code, and headshots of scheduled players are copied there from [players.js](players.js) at build time. No dashboard data is included in the static build.
-
-In **Workers & Pages > vctdle > Settings > Variables and Secrets**, add a **Secret** named `ANALYTICS_PASSWORD`. Any nonblank password works within the 4 KiB encoded login form limit. We recommend using a password manager to generate at least 20 random characters. Share it privately with the other dashboard user. Never commit the value.
-
-Open `https://vctdle.org/analytics` after deployment. Anyone with the shared password can see the report. Sign out on shared devices. The Worker checks a signed, secure HTTP-only cookie before querying D1. Sessions expire after four hours. Rotating the password invalidates all sessions. The separate `LOGIN_LIMIT` binding limits attempts to five per minute per IP per Cloudflare location. Missing settings disable the dashboard. The Python preview serves only the game.
+**A blank prediction clears the existing prediction for a matched clip.** Invalid ranks stop the import. Rerun after scheduling any unmatched clips. Review the diff, run the [checks](#checks) and merge the schedule and stills into `main` before release. R2 uploads and schedule deployment are separate steps.
 
 ## Development
 
 | Area | Files |
 | --- | --- |
-| Home screen, board, dialogs and responsive layout | [index.html](index.html), [style.css](style.css), [theme.js](theme.js) |
-| Game flow, guesses, archive and daily stats | [game.js](game.js), [rules.js](rules.js) |
-| Agent wheel and Intel artwork | [wheel.js](wheel.js), [agent portraits](icons/agents.jpg), [intel.js](intel.js) |
-| Video controls, masking and name reveal | [player.js](player.js), [player.css](player.css), [reveals/](reveals/) |
-| Seasonal header and countdown | [holiday.css](holiday.css), [game.js](game.js), [holiday artwork](icons/holidays.png) |
-| Roster and Tier 1 eligibility | [roster_events.json](roster_events.json), [update_players.py](update_players.py), [players.js](players.js) |
+| Layout, dialogs and themes | [index.html](index.html), [style.css](style.css), [theme.js](theme.js) |
+| Game flow, search, archive and Career | [game.js](game.js), [rules.js](rules.js) |
+| Agent wheel and clues | [wheel.js](wheel.js), [agent portraits](icons/agents.jpg), [intel.js](intel.js) |
+| Playback, masks and reveals | [player.js](player.js), [player.css](player.css), [reveals/](reveals/) |
+| Puzzle difficulty | [difficulty.js](difficulty.js), [popularity.js](popularity.js) |
+| Results, standings and dashboard | [worker.js](worker.js), [analytics.mjs](analytics.mjs), [analytics-view.mjs](analytics-view.mjs), [results.sql](results.sql) |
 
-To refresh the roster, add the event to `roster_events.json` in chronological order, using the same event label as the schedule. Run `python update_players.py` with `curl` installed and review the generated changes. Keep the local `.vlr-cache` out of commits.
+### Roster
 
-### Verify changes
+The game uses a snapshot in [players.js](players.js). Search covers former teams. Team comparisons use qualifying Tier 1 history, including international leagues, LOCK//IN, Masters and Champions. International Masters and Champions before 2023 count too.
+
+The [32 partner teams](https://valorantesports.com/en-US/valorantesports/partner-teams) for 2027 are listed in [roster_events.json](roster_events.json). Active players and substitutes count for their partner team and region immediately. Inactive players and staff retain only their qualifying history. Pacific and China require a Tier 1 team or a partner roster spot in that region.
+
+To refresh, add events in chronological order using the schedule's event labels. Run `python update_players.py` with `curl` installed. Review the generated diff and keep `.vlr-cache` out of commits.
+
+### Puzzle difficulty
+
+The difficulty badge in Career uses the scheduled prediction or a popularity estimate when available. The player card switches to live difficulty after **20 finishes**, using solve rate and average turns on wins, including archive results. It refreshes every 10 seconds while visible and shows the number of finishes from 100 onward. These thresholds apply to puzzle difficulty only.
+
+### Checks
 
 Run the offline tests with Python 3 and Node.js 22.13 or newer.
 
@@ -129,10 +129,49 @@ python -B -m unittest discover -s tests
 node --test
 ```
 
-Check the home screen, clue progression, sound unlock, result card and archive on desktop and mobile. Verify that reloading restores progress and playing an archive puzzle leaves daily stats unchanged. Bump the relevant `?v=` in `index.html` when editing versioned assets. After deployment, check the live clip and its reveal on the release date.
+- Check clues, sound, surrender, the player card and the reveal on desktop and mobile.
+- Verify that reloads restore progress and that **Archive → Today** opens today's puzzle. Check both Career shortcuts and the history filters.
+- Confirm archive plays leave daily stats unchanged. Exercise the one-time reset with test data only.
+- Bump the relevant `?v=` in [index.html](index.html) when changing versioned assets.
+
+## Deployment
+
+Pushes to `main` trigger the `vctdle` Cloudflare Workers build. [wrangler.jsonc](wrangler.jsonc) runs [build.mjs](build.mjs), which copies public assets to `dist/` and generates `schedule.mjs` for [site.mjs](site.mjs). Keep the full schedule out of static assets.
+
+- **Schedule** — The Worker serves a filtered `/puzzles.js` with a one-minute allowance for clock differences. The browser checks the release date again.
+- **R2** — `CLIPS` binds the private `vctdle-clips` bucket. The Worker supports byte ranges for seeking. Masked clips are accessible by URL. Reveals require a released puzzle that references the unblurred file. Check both versions on release day.
+- **D1** — `RESULTS` binds `vctdle-results`. [results.sql](results.sql) defines the schema, including `rank_resets`. It also rebuilds `totals` from recorded results. The Worker caches the private dashboard in `saved_report` row 1 and Career standings in row 2.
+- **Web Analytics** — Cloudflare tracks site visits separately from gameplay. Update the privacy notice in [index.html](index.html) when data collection changes.
+
+### Gameplay API
+
+A random browser ID lets the Worker count each browser once per puzzle. A player using multiple browsers can appear more than once.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `POST /api/start` | Records the first guess or skip for an unfinished game. First-turn wins count through the result. |
+| `POST /api/result` | Records the first finish, turn count, outcome and distinct pros guessed. |
+| `GET /api/difficulty/<puzzle-id>` | Returns finish totals and counts of finished games that guessed each pro. |
+| `GET /api/career` | Returns release-day winner averages and counts of ranked browsers by score. |
+| `GET /api/career?placements=1` | With `X-VCTdle-Player`, also returns the browser's archive credits and reset status. The personalized response is private and uncached. |
+| `POST /api/career/reset` | Records the one-time reset. Requires a finished puzzle, the same origin and `X-VCTdle-Player`. |
+| `POST /api/share` | Counts a Share Result press once per browser per puzzle. |
+| `POST /api/arrival` | Counts a visit through a shared `?s` link once per browser. |
+
+## Analytics
+
+The [private dashboard](https://vctdle.org/analytics) uses a one-minute report cache. It measures activity by browser ID and Eastern calendar day.
+
+- **Activity and retention** count starts or finishes, first-time and returning players, and returns exactly one or seven days later. Weekly new-player totals run Monday through Sunday.
+- **Streaks** count consecutive release-day wins through today or yesterday.
+- **Shared links** tracks opens, first-time visitors and how many subsequently played. Share tracking began December 24, 2026.
+- **Puzzle performance** shows the three newest releases by default. Expand the table for all released puzzles. Totals include archive plays, and turns include skips.
+- **Upcoming puzzles** shows scheduled answers, difficulty predictions, stats, stills and puzzle numbers. Keep the dashboard private.
+
+The Worker requires the `ANALYTICS_PASSWORD` secret and `LOGIN_LIMIT` binding. The password must be nonblank and fit the 4 KiB encoded form limit. Never commit it. Signed sessions last four hours. Rotating the password invalidates existing sessions.
 
 ## Credits and contact
 
-VCTdle is a fan project by isotopichero and mylifeisamovie. Riot Games does not endorse or sponsor it. VALORANT artwork and game assets belong to Riot Games. Player data and event logos come from [VLR.gg](https://www.vlr.gg/). The game uses [Valorant-API](https://valorant-api.com/) for game artwork.
+VCTdle is a fan project by isotopichero and mylifeisamovie. Riot Games does not endorse or sponsor it. VALORANT artwork and game assets belong to Riot Games. Player data and event logos come from [VLR.gg](https://www.vlr.gg/). Game artwork uses [Valorant-API](https://valorant-api.com/).
 
-For bugs, business inquiries, clip credits or removal requests, email [VCTdle2007@gmail.com](mailto:VCTdle2007@gmail.com). For player card artwork, send a **920 × 1354 px** portrait with the subject **Artwork**, your preferred credit name and any social links.
+Email [VCTdle2007@gmail.com](mailto:VCTdle2007@gmail.com) for bugs, business inquiries, clip credits or removal requests. For player card artwork, send a **920 × 1354 px** portrait with the subject **Artwork**, your preferred credit name and any social links.
