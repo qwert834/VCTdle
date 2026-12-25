@@ -17,19 +17,21 @@
   const LAST = 0.85; // the hit area is 15% smaller on the last heart
   const HURT = { slow: 0.75, time: 0.8, show: 1.3 }; // a hit slows the player to 75% for a moment, but not their dash. show is how long the hearts stay next to them
   const DASH = { speed: 640, life: 0.15, wait: 2.4, lines: 0.36 };
-  // The first press places the teleport and the second takes the player to it. That uses it up. Only the player can remove it, by picking it up from anywhere, and then the next one takes half as long.
+  // The first press places the teleport and the second takes the player to it. That uses it up. Nothing else can remove it.
   const TELEPORT = { wait: 5, flash: 0.35, safe: 0.5 }; // safe is how long nothing but Chamber's bullet can hurt after it
   const HEARTS = 5; // a knife or a pulse costs one, and Chamber's bullet all of them
   const RAMP = 1.15; // the agents' abilities build up this many times slower than the numbers below say. The knives have their own pace.
   const MOLLY = { radius: 62, flight: 1, life: 1.5, pulse: 0.45, every: 15, most: 8 }; // long enough for three pulses
   const SEIZE = { radius: 78, windup: 0.35, flight: 1.2, open: 0.35, life: 5, miss: 0.3, slow: 0.55, every: 30, most: 4 };
   const CHAMBER = { warn: 1.4, speed: 2200, trail: 0.5, width: 20, every: 15, most: 10 };
-  const OMEN = { warn: 1.1, speed: 430, radius: 26, blind: 3, most: 3, stray: 90 }; // stray is how far off the player its aim can be
+  const OMEN = { warn: 1.1, speed: 380, radius: 26, blind: 3, most: 3, stray: 90 }; // stray is how far off the player its aim can be
   const ROAM = { from: 265, to: 480, high: 74, low: 88 }; // between the hearts and the time
   const ABILITIES = ["molly", "omen", "chamber", "seize"]; // in the order they join
   // wait and single are the times between waves and between single abilities at first, and quick and often are the shortest ones
   const WAVE = { wait: 9, quick: 6, apart: 0.25, after: 2.4, before: 1.1, single: 2.8, often: 1.4 };
   const CROWD = { from: 3, before: 1.2, knives: 0.75 }; // while this many abilities are out, and just before a wave, only three quarters of the knives come
+  // Only this many abilities can come within this distance of the player. The next ones land around that area, up to stray further away.
+  const AREA = { most: 3, room: 70, stray: 45 };
   // Now and then Wingman comes down into the arena, spins and throws knives all around, while the other attacks wait.
   const VISIT = { arrive: 1.3, ready: 0.2, shoot: 6, leave: 1.1, reach: 30, turns: 5, tightest: 5 }; // every visit is tighter than the last, up to the fifth
   // A mini Wingman joins after half a minute. It goes from one simple pattern to another without a break, and never aims at the player.
@@ -232,6 +234,23 @@
     }
   }
 
+  // How far the edge of an ability is from the middle of the player. Chamber's and Omen's go in a line, all the way across.
+  const circleAway = (g, spot, radius) => far(spot, g.player) - radius;
+  const bulletAway = (g, o) => Math.abs((g.player.x - o.x) * Math.sin(o.angle) - (g.player.y - o.y) * Math.cos(o.angle)) - CHAMBER.width / 2;
+  const across = side => side === "left" || side === "right";
+  const blindAway = (g, side, lane) => Math.abs(lane - (across(side) ? g.player.y : g.player.x)) - OMEN.radius;
+  function blindPassed(g, o) {
+    const now = spot(o, Math.max(0, o.age - OMEN.warn) * OMEN.speed), way = o.side === "left" || o.side === "top" ? 1 : -1;
+    return (across(o.side) ? now.x - g.player.x : now.y - g.player.y) * way > OMEN.radius + AREA.room;
+  }
+  // Whether there are already as many abilities around the player as there can be
+  function areaFull(g) {
+    return g.mollies.filter(m => circleAway(g, m, MOLLY.radius) < AREA.room).length
+      + g.seizes.filter(s => s.caught !== false && circleAway(g, s, SEIZE.radius) < AREA.room).length
+      + g.osps.filter(o => o.kind === "chamber" ? bulletAway(g, o) < AREA.room : !o.hit && !blindPassed(g, o) && blindAway(g, o.side, o.lane) < AREA.room).length >= AREA.most;
+  }
+  const justOutside = (g, size) => size + AREA.room + 1 + g.random() * AREA.stray;
+
   // Lands close to the player, so standing still is never safe.
   function landing(g, spread) {
     const near = (n, low, high) => clamp(n + (g.random() - 0.5) * spread, low + 30, high - 30);
@@ -240,31 +259,48 @@
 
   // Tejo's mollies and Fade's seizes: one at first, and one more with every so many seconds, up to the most on the board.
   // The first one is for the player, and the others land apart from it.
-  function throwAtArena(g, list, kind, spread, delay, alone) {
-    const count = Math.min(alone ? 1 : 1 + Math.floor(g.time / (kind.every * RAMP)), kind.most - list.length), room = kind.radius * 0.8;
-    for (let i = 0; i < count; i++) {
-      let to = landing(g, spread);
-      for (let tries = 0; i && tries < 30; tries++) {
-        to = { x: LEFT + room + g.random() * (ARENA.size - 2 * room), y: TOP + room + g.random() * (ARENA.size - 2 * room) };
-        if (list.every(m => far(m, to) > kind.radius * 2.1)) break;
+  function landingFor(g, list, kind, spread, first) {
+    const room = kind.radius * 0.8, full = areaFull(g);
+    if (first && !full) return landing(g, spread);
+    let spare = null;
+    for (let tries = 0; tries < 60; tries++) {
+      let to = { x: LEFT + room + g.random() * (ARENA.size - 2 * room), y: TOP + room + g.random() * (ARENA.size - 2 * room) };
+      if (first && tries < 30) { // around the player's area instead of on the player
+        const angle = g.random() * Math.PI * 2, away = justOutside(g, kind.radius);
+        to = { x: g.player.x + Math.cos(angle) * away, y: g.player.y + Math.sin(angle) * away };
+        if (to.x < LEFT + 30 || to.x > RIGHT - 30 || to.y < TOP + 30 || to.y > BOTTOM - 30) continue;
       }
-      list.push({ from: { ...g.boss }, ...to, age: -i * delay, pulses: 0 });
+      if (full && circleAway(g, to, kind.radius) < AREA.room) continue;
+      if (list.every(m => far(m, to) > kind.radius * 2.1)) return to;
+      spare = to;
+    }
+    return spare;
+  }
+  function throwAtArena(g, list, kind, spread, delay, alone) {
+    const count = Math.min(alone ? 1 : 1 + Math.floor(g.time / (kind.every * RAMP)), kind.most - list.length);
+    for (let i = 0; i < count; i++) {
+      const to = landingFor(g, list, kind, spread, !i);
+      if (to) list.push({ from: { ...g.boss }, ...to, age: -i * delay, pulses: 0 });
     }
   }
 
   function offScreen(g, kind, count) {
     const first = Math.floor(g.random() * 4);
     for (let i = 0; i < count; i++) {
-      const side = SIDES[(first + i) % 4], across = side === "left" || side === "right";
-      const middle = across ? g.player.y : g.player.x, start = across ? TOP : LEFT;
+      const side = SIDES[(first + i) % 4], full = areaFull(g);
+      const middle = across(side) ? g.player.y : g.player.x, start = across(side) ? TOP : LEFT;
       // The first one is somewhere around the player, and the others are anywhere.
-      const lane = i ? start + 20 + g.random() * (ARENA.size - 40) : clamp(middle + (g.random() - 0.5) * 2 * OMEN.stray, start + 14, start + ARENA.size - 14);
+      let lane = i ? start + 20 + g.random() * (ARENA.size - 40) : clamp(middle + (g.random() - 0.5) * 2 * OMEN.stray, start + 14, start + ARENA.size - 14);
+      if (full && blindAway(g, side, lane) < AREA.room) { // past the player's area, on the side with the most room if it doesn't fit on this one
+        const away = justOutside(g, OMEN.radius), way = lane < middle ? -1 : 1, fits = n => n > start + 14 && n < start + ARENA.size - 14;
+        lane = fits(middle + way * away) ? middle + way * away : middle - way * away;
+      }
       g.osps.push({ kind, side, lane, age: 0, hit: false });
     }
   }
 
   // Chamber's bullets fly along a line right across the arena, straight or diagonal. They start with one, and get one
-  // more with every so many seconds. The first goes through the player, and there is always a safe spot close by.
+  // more with every so many seconds. The first goes through the player, unless there's too much around them already, and there is always a safe spot close by.
   function throwBullets(g, alone) {
     const count = alone ? 1 : Math.min(1 + Math.floor(g.time / (CHAMBER.every * RAMP)), CHAMBER.most), p = g.player;
     // Spots the player can get to in time, even when slowed down or held by the tether
@@ -283,7 +319,10 @@
         // Every other one is diagonal, give or take a little.
         const turn = (first + i + 2 * Math.floor(g.random() * 4)) % 8, angle = turn * Math.PI / 4 + (turn % 2 ? (g.random() - 0.5) * 0.4 : 0);
         const dx = Math.cos(angle), dy = Math.sin(angle);
-        const through = i ? { x: LEFT + 20 + g.random() * (ARENA.size - 40), y: TOP + 20 + g.random() * (ARENA.size - 40) } : { x: p.x, y: p.y };
+        const full = areaFull(g), off = full && !i ? justOutside(g, CHAMBER.width / 2) * (g.random() < 0.5 ? -1 : 1) : 0;
+        const through = i ? { x: LEFT + 20 + g.random() * (ARENA.size - 40), y: TOP + 20 + g.random() * (ARENA.size - 40) } : { x: p.x - dy * off, y: p.y + dx * off };
+        if (full && bulletAway(g, { ...through, angle }) < AREA.room) continue;
+        if (through.x < LEFT || through.x > RIGHT || through.y < TOP || through.y > BOTTOM) continue;
         const left = safe.filter(spot => Math.abs((spot.x - through.x) * dy - (spot.y - through.y) * dx) > CHAMBER.width / 2 + HIT + 4);
         if (!left.length) continue;
         safe = left;
@@ -323,12 +362,6 @@
     g.recharge = TELEPORT.wait;
     g.safe = Math.max(g.safe, TELEPORT.safe);
     g.burnt = null; // or the next pulse of a molly that already hit would still count
-    return true;
-  }
-  function pickUp(g) {
-    if (g.over || !g.teleport) return false;
-    g.teleport = null;
-    g.recharge = TELEPORT.wait / 2;
     return true;
   }
   function dash(g) {
@@ -501,7 +534,7 @@
     });
   }
 
-  window.BULLET_HELL = { create, step, dash, teleport, pickUp, ARENA, SEIZE };
+  window.BULLET_HELL = { create, step, dash, teleport, ARENA, SEIZE };
 
   /* ---------- Drawing ---------- */
 
@@ -896,7 +929,7 @@
   const BEST = "guess-the-pro:wingman-best";
   const readBest = () => { try { return Number(localStorage.getItem(BEST)) || 0; } catch { return 0; } };
   const KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
-  const stick = document.getElementById("bh-stick"), knob = document.getElementById("bh-knob"), dashButton = document.getElementById("bh-dash"), portButton = document.getElementById("bh-teleport"), pickButton = document.getElementById("bh-pick");
+  const stick = document.getElementById("bh-stick"), knob = document.getElementById("bh-knob"), dashButton = document.getElementById("bh-dash"), portButton = document.getElementById("bh-teleport");
   const touch = matchMedia("(hover: none) and (pointer: coarse) and (min-height: 500px)"); // the same as in style.css
   const held = new Set(), drag = { x: 0, y: 0 }, push = { x: 0, y: 0, id: null };
   let game = create(), frame = 0, last = 0, pointer = null, lastTap = 0;
@@ -935,7 +968,6 @@
     letGo();
     dashButton.classList.remove("resting");
     portButton.classList.remove("resting", "placed");
-    pickButton.hidden = true;
   }
   function letGo() {
     push.x = push.y = 0;
@@ -952,7 +984,6 @@
     dashButton.classList.toggle("resting", game.rest > 0 && !game.over);
     portButton.classList.toggle("resting", game.recharge > 0 && !game.over);
     portButton.classList.toggle("placed", !!game.teleport && !game.over);
-    pickButton.hidden = !game.teleport || game.over;
     if (!game.over) { frame = requestAnimationFrame(tick); return; }
     stop();
     const best = readBest(), score = game.time.toFixed(1), record = Number(score) > best; // the best is saved rounded, so compare it like that
@@ -1016,7 +1047,7 @@
     draw(game);
     showMenu("Dodge everything", `${touch.matches
       ? "Move with the joystick and dash with the big button\n\nThe small button places a teleport, then takes you to it"
-      : "Move with WASD or arrow keys and dash with space\n\nE to TP and F to pickup"}\n\nArt made by me in procreate :)\n\nleaderboard + rank coming soon`, "Play");
+      : "Move with WASD or arrow keys and dash with space\n\nE to TP"}\n\nArt made by me in procreate :)\n\nleaderboard + rank coming soon`, "Play");
     play.focus();
   }).observe(dialog, { attributeFilter: ["open"] });
 
@@ -1031,11 +1062,6 @@
     if (e.code === "KeyE") {
       e.preventDefault();
       if (!e.repeat) teleportNow();
-      return;
-    }
-    if (e.code === "KeyF") {
-      e.preventDefault();
-      if (!e.repeat) pickUp(game);
       return;
     }
     if (!KEYS[e.code]) return;
@@ -1088,7 +1114,6 @@
   for (const type of ["pointerup", "pointercancel"]) stick.addEventListener(type, e => { if (push.id === e.pointerId) letGo(); });
   dashButton.addEventListener("pointerdown", () => { if (running()) dashNow(); });
   portButton.addEventListener("pointerdown", () => { if (running()) teleportNow(); });
-  pickButton.addEventListener("pointerdown", () => { if (running()) pickUp(game); });
 
   // game.js closes a popup on a click outside it, which is easy to do by accident in the middle of a game.
   dialog.addEventListener("click", e => { if (running() && e.target === dialog) e.stopImmediatePropagation(); }, true);

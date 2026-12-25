@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=158">
+  <link rel="stylesheet" href="style.css?v=159">
   <link rel="stylesheet" href="player.css?v=9">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -435,7 +435,6 @@
         <div id="bh-stick"><img src="icons/bullet-hell-stick.png" width="300" height="300" alt=""><img id="bh-knob" src="icons/bullet-hell-stick.png" width="300" height="300" alt=""></div>
         <div class="bh-buttons">
           <button type="button" id="bh-teleport" aria-label="Teleport"><img src="icons/bullet-hell-teleport-button.png" width="298" height="258" alt=""></button>
-          <button type="button" id="bh-pick" hidden>pick up</button>
           <button type="button" id="bh-dash" aria-label="Dash"><img src="icons/bullet-hell-dash.png" width="300" height="300" alt=""></button>
         </div>
       </div>
@@ -457,7 +456,7 @@
   <script src="player.js?v=10"></script>
   <script src="wheel.js?v=6"></script>
   <script src="game.js?v=95"></script>
-  <script src="bullethell.js?v=73"></script>
+  <script src="bullethell.js?v=79"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>
 </body>
