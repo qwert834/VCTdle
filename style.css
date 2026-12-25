@@ -754,6 +754,7 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 #bh-canvas { display: block; width: 100%; height: auto; outline: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
 #bh-menu { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; background: rgb(12 19 24 / 0.72); text-align: center; }
 #bh-menu p { max-width: 34ch; }
+#bh-text { white-space: pre-line; }
 #bh-title { font: 400 2rem/1.1 var(--font-display); text-transform: uppercase; }
 #bh-menu .pill { background: #f4f7f9; color: #0f1923; }
 dialog.page { max-height: min(640px, 100% - 24px); overflow-y: auto; }

@@ -703,8 +703,7 @@
     }
     game = create();
     draw(game);
-    const best = readBest();
-    showMenu("Dodge everything", `Move with WASD or the arrow keys, or drag anywhere on the game. Dash with Space or Shift, or a double tap. The gold bullet kills in one hit.${best ? ` Your best is ${best.toFixed(1)}s.` : ""}`, "Play");
+    showMenu("Dodge everything", "Move with WASD or arrow keys and dash with space\n\nart made by me in procreate\n\nleaderboard + rank coming soon", "Play");
     play.focus();
   }).observe(dialog, { attributeFilter: ["open"] });
 
