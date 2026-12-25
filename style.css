@@ -405,11 +405,12 @@ main {
 /* Too short to hold the panel: it scrolls with the page */
 @media (min-width: 640px) and (max-height: 600px) { .side { position: static; } }
 
-/* The mascot sits in the bottom right corner, in the empty space under the panel. On a phone it's at the end of the page. */
+/* The mascot sits in the bottom right corner, in the empty space under the panel. In a narrow window it's at the end of the page. */
 .mascot { order: 1; display: grid; align-self: flex-end; width: 72px; margin: 0 16px 16px; padding: 0; border: 0; background: none; cursor: pointer; }
 .mascot img { grid-area: 1 / 1; display: block; width: 100%; height: auto; }
 .mascot img:last-child, .mascot:is(:hover, :focus-visible) img:first-child { opacity: 0; }
 .mascot:is(:hover, :focus-visible) img:last-child { opacity: 1; }
+@media (pointer: coarse) { .mascot { display: none; } } /* no bullet hell on phones and tablets for now */
 @media (min-width: 640px) {
   .mascot { position: fixed; right: 20px; bottom: 20px; z-index: 0; width: min(9vw, 14svh, 120px); margin: 0; }
 }

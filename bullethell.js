@@ -1040,7 +1040,7 @@
     draw(game);
     showMenu("Dodge everything", `${touch.matches
       ? "Move with the joystick\n\nThe button places a teleport, then takes you to it"
-      : "Move with WASD or arrow keys\n\nE to TP"}\n\nArt made by me in procreate :)\n\nleaderboard + rank coming soon`, "Play");
+      : "Move with WASD or arrow keys\n\nE to TP"}\n\nArt made by me in procreate :)\n\nleaderboard + rank + sound coming soon`, "Play");
     play.focus();
   }).observe(dialog, { attributeFilter: ["open"] });
 
