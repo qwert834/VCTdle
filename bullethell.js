@@ -955,9 +955,9 @@
     pickButton.hidden = !game.teleport || game.over;
     if (!game.over) { frame = requestAnimationFrame(tick); return; }
     stop();
-    const best = readBest(), record = game.time > best;
-    if (record) try { localStorage.setItem(BEST, game.time.toFixed(1)); } catch { /* storage is off */ }
-    showMenu(`You lasted ${game.time.toFixed(1)}s`, record ? "New best!" : `Your best is ${best.toFixed(1)}s`, "Try again");
+    const best = readBest(), score = game.time.toFixed(1), record = Number(score) > best; // the best is saved rounded, so compare it like that
+    if (record) try { localStorage.setItem(BEST, score); } catch { /* storage is off */ }
+    showMenu(`You lasted ${score}s`, record ? "New best!" : `Your best is ${best.toFixed(1)}s`, "Try again");
     // Not straight away, or pressing Space to dash at that moment would start the next game.
     setTimeout(() => { if (dialog.open && !running()) play.focus(); }, 600);
   }
@@ -1021,6 +1021,7 @@
   }).observe(dialog, { attributeFilter: ["open"] });
 
   dialog.addEventListener("keydown", e => {
+    if (e.key === "Meta") held.clear(); // a Mac doesn't say when a key is let go while Cmd is down
     if (!running() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (["Space", "ShiftLeft", "ShiftRight"].includes(e.code) && !e.target.closest("button")) {
       e.preventDefault();
