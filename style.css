@@ -730,6 +730,12 @@ dialog h2 { margin: 1px -20px 16px; padding: 12px 20px; border-left: 3px solid v
 dialog h3 { margin-top: 20px; color: var(--label); }
 dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 #click-spike { align-self: flex-end; margin-right: auto; color: var(--muted); font-size: 0.8125rem; }
+#bh-lock-form { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; margin: 0; }
+#bh-lock-form :is(label, input, p) { grid-column: 1 / -1; margin: 0; }
+#bh-lock-form .pill:first-of-type { grid-column: 2; }
+#bh-password { width: 100%; height: 48px; padding: 0 14px; border: 1px solid var(--muted); border-radius: 0; background: var(--row); color: inherit; font: inherit; font-size: 1rem; }
+#bh-password:focus { border-color: var(--text); outline: 1px solid var(--text); }
+#bh-lock-error { min-height: 1.4em; color: var(--red, #ff4655); }
 /* Wingman's bullet hell: a sheet of ruled paper, in both themes, as big as fits. The Close button is on the paper too,
    which goes on under the canvas with the same margin line. */
 #bullet-hell {
@@ -757,15 +763,20 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
    room under the arena, so there it's dragging and double taps only. */
 .bh-controls { display: none; }
 @media (hover: none) and (pointer: coarse) and (min-height: 500px) {
-  #bullet-hell { width: min(744px, 100% - 16px, (100svh - 172px) * 700 / 724); }
-  #bullet-hell form { justify-content: center; align-items: flex-end; height: 152px; }
+  #bullet-hell { width: min(744px, 100% - 16px, (100svh - 212px) * 700 / 724); }
+  #bullet-hell form { justify-content: center; align-items: flex-end; height: 192px; }
   #bullet-hell .bh-close { margin-left: 19px; } /* the joystick is wider than the dash button, and a thumb on it mustn't close the game */
-  .bh-controls { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; align-items: center; height: 152px; padding: 0 14px; pointer-events: none; }
-  #bh-stick, #bh-dash { position: relative; padding: 0; border: 0; background: none; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  .bh-controls { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; align-items: center; height: 192px; padding: 0 14px; pointer-events: none; }
+  .bh-buttons { position: relative; display: grid; justify-items: center; gap: 6px; }
+  #bh-stick, #bh-dash, #bh-teleport, #bh-pick { position: relative; padding: 0; border: 0; background: none; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   #bh-stick { width: 124px; height: 124px; }
-  #bh-dash { width: 104px; height: 104px; transition: opacity 0.15s, scale 0.1s; }
-  #bh-dash:active { scale: 0.93; }
-  #bh-dash.resting { opacity: 0.35; }
+  #bh-dash, #bh-teleport { width: 104px; height: 104px; transition: opacity 0.15s, scale 0.1s; }
+  .bh-buttons #bh-teleport { width: 88px; height: 76px; border-radius: 50%; }
+  .bh-buttons #bh-teleport.placed { background-color: rgb(66 150 200 / 0.28); } /* the next press teleports */
+  .bh-buttons #bh-pick { position: absolute; top: 8px; right: calc(100% + 2px); width: 60px; height: 60px; background: url("icons/bullet-hell-stick.png") center / 100%; color: #5b36a8; font-size: 12px; font-weight: 700; line-height: 1.05; }
+  .bh-buttons #bh-pick[hidden] { display: none; }
+  #bh-dash:active, #bh-teleport:active, #bh-pick:active { scale: 0.93; }
+  #bh-dash.resting, #bh-teleport.resting { opacity: 0.35; }
   .bh-controls img { display: block; width: 100%; height: 100%; pointer-events: none; }
   #bh-knob { position: absolute; inset: 0; margin: auto; border-radius: 50%; background: radial-gradient(rgb(110 66 200 / 0.3) 62%, transparent 64%); }
   .bh-controls #bh-knob { width: 54px; height: 54px; }

@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=152">
+  <link rel="stylesheet" href="style.css?v=158">
   <link rel="stylesheet" href="player.css?v=9">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -65,7 +65,7 @@
     </div>
   </section>
   <!-- The mascot in the corner, which turns into a devil on hover and opens its bullet hell. It comes before the game so that the game covers it. -->
-  <button type="button" class="mascot" data-opens="bullet-hell" aria-label="Play Wingman's bullet hell"><img src="icons/mascot.png?v=2" width="328" height="416" alt=""><img src="icons/mascot-hover.png?v=2" width="328" height="416" alt=""></button>
+  <button type="button" class="mascot" data-opens="bh-lock" aria-label="Play Wingman's bullet hell"><img src="icons/mascot.png?v=2" width="328" height="416" alt=""><img src="icons/mascot-hover.png?v=2" width="328" height="416" alt=""></button>
   <header class="top">
     <div class="brand">
       <a class="site-name" href="index.html">VCTdle</a>
@@ -414,6 +414,18 @@
     </form>
   </dialog>
 
+  <!-- Wingman asks for the beta password first. bullethell.js checks it and then opens the game. -->
+  <dialog id="bh-lock" aria-labelledby="bh-lock-title">
+    <h2 id="bh-lock-title">Bullet hell beta</h2>
+    <form id="bh-lock-form">
+      <label for="bh-password">Password</label>
+      <input id="bh-password" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus>
+      <p id="bh-lock-error" role="alert"></p>
+      <button type="button" class="pill" id="bh-lock-cancel">Cancel</button>
+      <button class="pill filled">Enter</button>
+    </form>
+  </dialog>
+
   <!-- bullethell.js draws the game and fills in the menu on top of it. -->
   <dialog id="bullet-hell" aria-label="Wingman's bullet hell">
     <div class="bh-stage">
@@ -421,7 +433,11 @@
       <!-- Only on touch screens, on the paper under the arena -->
       <div class="bh-controls">
         <div id="bh-stick"><img src="icons/bullet-hell-stick.png" width="300" height="300" alt=""><img id="bh-knob" src="icons/bullet-hell-stick.png" width="300" height="300" alt=""></div>
-        <button type="button" id="bh-dash" aria-label="Dash"><img src="icons/bullet-hell-dash.png" width="300" height="300" alt=""></button>
+        <div class="bh-buttons">
+          <button type="button" id="bh-teleport" aria-label="Teleport"><img src="icons/bullet-hell-teleport-button.png" width="298" height="258" alt=""></button>
+          <button type="button" id="bh-pick" hidden>pick up</button>
+          <button type="button" id="bh-dash" aria-label="Dash"><img src="icons/bullet-hell-dash.png" width="300" height="300" alt=""></button>
+        </div>
       </div>
       <div id="bh-menu">
         <p id="bh-title"></p>
@@ -441,7 +457,7 @@
   <script src="player.js?v=10"></script>
   <script src="wheel.js?v=6"></script>
   <script src="game.js?v=95"></script>
-  <script src="bullethell.js?v=49"></script>
+  <script src="bullethell.js?v=72"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>
 </body>

@@ -13,15 +13,23 @@
   const LINE = [...DRAWN.matchAll(/(-?\d+) (-?\d+)/g)].map(([, x, y]) => ({ x: LEFT + x * GROW, y: TOP + y * GROW }));
   const ROOM = 15; // between the middle of the player and the line
   const EDGE = 36; // how far outside the arena the warnings sit
-  const SPEED = 200, HIT = 6.9, FACE = 32; // the player's speed, a hit area smaller than the face, and the face's width
+  const SPEED = 240, HIT = 6.9, FACE = 32; // the player's speed, a hit area smaller than the face, and the face's width
   const LAST = 0.85; // the hit area is 15% smaller on the last heart
-  const HURT = { slow: 0.75, time: 0.8 }; // a hit slows the player to 75% for a moment, but not their dash
+  const HURT = { slow: 0.75, time: 0.8, show: 1.3 }; // a hit slows the player to 75% for a moment, but not their dash. show is how long the hearts stay next to them
   const DASH = { speed: 640, life: 0.15, wait: 2.4, lines: 0.36 };
+  // The first press places the teleport and the second takes the player to it. That uses it up. Only the player can remove it, by picking it up from anywhere, and then the next one takes half as long.
+  const TELEPORT = { wait: 5, flash: 0.35, safe: 0.5 }; // safe is how long nothing but Chamber's bullet can hurt after it
   const HEARTS = 5; // a knife or a pulse costs one, and Chamber's bullet all of them
+  const RAMP = 1.15; // the agents' abilities build up this many times slower than the numbers below say. The knives have their own pace.
   const MOLLY = { radius: 62, flight: 1, life: 1.5, pulse: 0.45, every: 15, most: 8 }; // long enough for three pulses
   const SEIZE = { radius: 78, windup: 0.35, flight: 1.2, open: 0.35, life: 5, miss: 0.3, slow: 0.55, every: 30, most: 4 };
   const CHAMBER = { warn: 1.4, speed: 2200, trail: 0.5, width: 20, every: 15, most: 10 };
-  const OMEN = { warn: 1.1, speed: 430, radius: 26, blind: 3, most: 3 };
+  const OMEN = { warn: 1.1, speed: 430, radius: 26, blind: 3, most: 3, stray: 90 }; // stray is how far off the player its aim can be
+  const ROAM = { from: 265, to: 480, high: 74, low: 88 }; // between the hearts and the time
+  const ABILITIES = ["molly", "omen", "chamber", "seize"]; // in the order they join
+  // wait and single are the times between waves and between single abilities at first, and quick and often are the shortest ones
+  const WAVE = { wait: 9, quick: 6, apart: 0.25, after: 2.4, before: 1.1, single: 2.8, often: 1.4 };
+  const CROWD = { from: 3, before: 1.2, knives: 0.75 }; // while this many abilities are out, and just before a wave, only three quarters of the knives come
   // Now and then Wingman comes down into the arena, spins and throws knives all around, while the other attacks wait.
   const VISIT = { arrive: 1.3, ready: 0.2, shoot: 6, leave: 1.1, reach: 30, turns: 5, tightest: 5 }; // every visit is tighter than the last, up to the fifth
   // A mini Wingman joins after half a minute. It goes from one simple pattern to another without a break, and never aims at the player.
@@ -71,12 +79,13 @@
 
   function create(random = Math.random) {
     return {
-      random, time: 0, hearts: HEARTS, safe: 0, slowed: 0, burnt: null, blind: 0, tether: null, over: false,
+      random, time: 0, hearts: HEARTS, safe: 0, slowed: 0, burnt: null, ouch: null, blind: 0, tether: null, over: false,
       dash: 0, rest: 0, way: { x: 0, y: -1 }, dashed: { x: 0, y: -1 }, // time left of a dash and until the next one, and which way the player last moved and dashed
-      player: { x: W / 2, y: TOP + ARENA.size * 0.65 }, boss: { x: W / 2, y: 78 }, visit: null, visits: 0, mini: null,
+      teleport: null, recharge: 0, left: null, // where the teleport stands, the time until the next one, and where the player last teleported from
+      player: { x: W / 2, y: TOP + ARENA.size * 0.65 }, boss: { x: W / 2, y: 78 }, roam: { x: W / 2, y: 78, vx: 0, vy: 0, to: W / 2, toY: 78, pull: 40, wait: 0.4, darts: 0 }, visit: null, visits: 0, mini: null,
       knives: [], queue: [], shot: 0.6, mollies: [], seizes: [], osps: [],
-      // When each attack comes next. They join one at a time.
-      next: { knives: 1, molly: 5, omen: 9, visit: 12, chamber: 13, seize: 18 },
+      known: 0, single: null, coming: [], // how many abilities have joined, the last single one, and what's left of a wave
+      next: { knives: 1, single: 5, visit: 12, wave: 17 }, // when each attack comes next
     };
   }
 
@@ -87,16 +96,51 @@
     const safe = g.safe > 0 && !(molly && molly === g.burnt);
     if ((safe || g.dash > 0) && damage < HEARTS) return; // a dash goes through everything but Chamber's bullet
     g.burnt = molly;
+    g.ouch = { age: 0, had: g.hearts };
     g.hearts = Math.max(0, g.hearts - damage);
     g.safe = 0.8;
     g.slowed = HURT.time;
     if (!g.hearts) g.over = true;
   }
 
+  // Above the arena Wingman hovers, then darts back and forth over the player, and never in a rhythm.
+  function roam(g, dt) {
+    const r = g.roam;
+    if ((r.wait -= dt) <= 0) {
+      const { from, to } = ROAM;
+      if (r.darts > 0) { // a few quick ones in a row, each past the player to the other side
+        r.darts--;
+        const side = r.x > g.player.x ? -1 : 1, past = clamp(g.player.x + side * mix(50, 130, g.random()), from, to);
+        const other = r.x > (from + to) / 2 ? -1 : 1;
+        r.to = Math.abs(past - r.x) > 80 ? past : clamp(r.x + other * mix(100, 190, g.random()), from, to);
+        r.pull = 75;
+        r.wait = mix(0.32, 0.5, g.random());
+      } else { // then he hovers and gets ready for the next ones
+        r.darts = 2 + Math.floor(g.random() * 3);
+        r.to = clamp(r.x + mix(-35, 35, g.random()), from, to);
+        r.pull = mix(14, 30, g.random());
+        r.wait = mix(0.6, 1.3, g.random());
+      }
+      r.toY = mix(ROAM.high, ROAM.low, g.random());
+    }
+    // A spring that isn't quite stiff enough, so that he overshoots a little
+    const drag = Math.sqrt(r.pull) * 1.25;
+    r.vx += ((r.to - r.x) * r.pull - r.vx * drag) * dt;
+    r.vy += ((r.toY - r.y) * r.pull - r.vy * drag) * dt;
+    r.x = clamp(r.x + r.vx * dt, ROAM.from - 15, ROAM.to + 15);
+    r.y = clamp(r.y + r.vy * dt, ROAM.high, ROAM.low);
+    return { x: r.x, y: r.y };
+  }
+
   // Straight down is 0, and positive angles go right.
   const knife = (g, angle, speed) => g.knives.push({ x: g.boss.x, y: g.boss.y + 20, vx: Math.sin(angle) * speed, vy: Math.cos(angle) * speed });
 
   // He never stops throwing: one knife after another, sweeping from side to side
+  // From 0 to 1 in the first 50 seconds, and then more slowly to 1.5 at two minutes: faster knives, more of them and less time in between
+  const knifeHeat = time => Math.min(1, time / 50) + 0.5 * clamp((time - 50) / 70, 0, 1);
+  // Whether many abilities are out, or a wave of them is about to come
+  const crowded = g => g.coming.length > 0 || g.mollies.length + g.osps.length + g.seizes.length >= CROWD.from
+    || (!g.visit && g.time < g.next.visit && g.next.wave - g.time < CROWD.before);
   function streamKnives(g, hard) {
     const spinning = g.visit && g.visit.age >= VISIT.arrive && g.visit.age < VISIT.arrive + VISIT.ready + VISIT.shoot;
     if (spinning || g.time < g.shot) return;
@@ -196,8 +240,8 @@
 
   // Tejo's mollies and Fade's seizes: one at first, and one more with every so many seconds, up to the most on the board.
   // The first one is for the player, and the others land apart from it.
-  function throwAtArena(g, list, kind, spread, delay) {
-    const count = Math.min(1 + Math.floor(g.time / kind.every), kind.most - list.length), room = kind.radius * 0.8;
+  function throwAtArena(g, list, kind, spread, delay, alone) {
+    const count = Math.min(alone ? 1 : 1 + Math.floor(g.time / (kind.every * RAMP)), kind.most - list.length), room = kind.radius * 0.8;
     for (let i = 0; i < count; i++) {
       let to = landing(g, spread);
       for (let tries = 0; i && tries < 30; tries++) {
@@ -213,16 +257,16 @@
     for (let i = 0; i < count; i++) {
       const side = SIDES[(first + i) % 4], across = side === "left" || side === "right";
       const middle = across ? g.player.y : g.player.x, start = across ? TOP : LEFT;
-      // The first one is on the player, and the others are anywhere.
-      const lane = i ? start + 20 + g.random() * (ARENA.size - 40) : clamp(middle + (g.random() - 0.5) * 30, start + 14, start + ARENA.size - 14);
+      // The first one is somewhere around the player, and the others are anywhere.
+      const lane = i ? start + 20 + g.random() * (ARENA.size - 40) : clamp(middle + (g.random() - 0.5) * 2 * OMEN.stray, start + 14, start + ARENA.size - 14);
       g.osps.push({ kind, side, lane, age: 0, hit: false });
     }
   }
 
   // Chamber's bullets fly along a line right across the arena, straight or diagonal. They start with one, and get one
   // more with every so many seconds. The first goes through the player, and there is always a safe spot close by.
-  function throwBullets(g) {
-    const count = Math.min(1 + Math.floor(g.time / CHAMBER.every), CHAMBER.most), p = g.player;
+  function throwBullets(g, alone) {
+    const count = alone ? 1 : Math.min(1 + Math.floor(g.time / (CHAMBER.every * RAMP)), CHAMBER.most), p = g.player;
     // Spots the player can get to in time, even when slowed down or held by the tether
     let safe = [];
     const middle = g.tether ?? p, reach = g.tether ? SEIZE.radius - 6 : 130;
@@ -230,6 +274,9 @@
       const spot = { x: middle.x + x, y: middle.y + y };
       if (Math.hypot(x, y) <= reach && spot.x > LEFT + 15 && spot.x < RIGHT - 15 && spot.y > TOP + 15 && spot.y < BOTTOM - 15) safe.push(spot);
     }
+    // Not in one of Tejo's circles either, if that can be helped
+    const clear = safe.filter(spot => g.mollies.every(m => far(m, spot) > MOLLY.radius + HIT));
+    if (clear.length) safe = clear;
     const first = Math.floor(g.random() * 8);
     for (let i = 0; i < count; i++) {
       for (let tries = 0; tries < 20; tries++) {
@@ -266,6 +313,24 @@
   }
 
   // Dashes the way the player last moved, unless it's still recharging.
+  function teleport(g) {
+    if (g.over || g.recharge > 0) return false;
+    if (!g.teleport) { g.teleport = { ...g.player }; return true; }
+    g.left = { ...g.player };
+    Object.assign(g.player, g.teleport);
+    g.teleport = g.tether = null; // it gets the player out of Fade's circle too
+    g.dash = 0;
+    g.recharge = TELEPORT.wait;
+    g.safe = Math.max(g.safe, TELEPORT.safe);
+    g.burnt = null; // or the next pulse of a molly that already hit would still count
+    return true;
+  }
+  function pickUp(g) {
+    if (g.over || !g.teleport) return false;
+    g.teleport = null;
+    g.recharge = TELEPORT.wait / 2;
+    return true;
+  }
   function dash(g) {
     if (g.over || g.rest > 0) return false;
     g.dash = DASH.life;
@@ -274,15 +339,40 @@
     return true;
   }
 
-  // move is { x, y } from the keys, each from -1 to 1. drag is how far a finger or the mouse still wants to move the player.
+  function send(g, name, hard, alone) {
+    if (name === "molly") throwAtArena(g, g.mollies, MOLLY, 90, 0.1, alone);
+    if (name === "seize") throwAtArena(g, g.seizes, SEIZE, 70, 0, alone);
+    if (name === "omen") offScreen(g, "omen", alone ? 1 : 1 + Math.floor(hard * (OMEN.most - 1)));
+    if (name === "chamber") throwBullets(g, alone);
+  }
+  // The agents' abilities come in waves, many at once, with single ones here and there in between.
+  function sendAbilities(g, hard) {
+    g.coming = g.coming.filter(a => a.at > g.time || (send(g, a.name, hard, false), false));
+    if (due(g, "wave", mix(WAVE.wait, WAVE.quick, hard))) {
+      // Chamber is last, so that his bullets leave a way out of what's already there. Fade isn't in all of them.
+      const names = ABILITIES.slice(0, g.known).filter(name => name !== "seize" || g.random() < 0.6);
+      names.sort((a, b) => (a === "chamber") - (b === "chamber"));
+      names.forEach((name, i) => g.coming.push({ name, at: g.time + i * WAVE.apart }));
+      g.next.single = Math.max(g.next.single, g.time + WAVE.after);
+    }
+    // Not right before a wave
+    if (g.next.wave - g.time > WAVE.before && due(g, "single", mix(WAVE.single, WAVE.often, hard))) {
+      // The first ones introduce the abilities one by one. After that it's any but the last one.
+      const others = ABILITIES.filter(name => name !== g.single);
+      g.single = g.known < ABILITIES.length ? ABILITIES[g.known++] : others[Math.floor(g.random() * others.length)];
+      send(g, g.single, hard, true);
+    }
+  }
+
+  // move is { x, y } from the keys, each from -1 to 1. drag is how far a finger still wants to move the player.
   function step(g, dt, move = { x: 0, y: 0 }, drag = { x: 0, y: 0 }) {
     if (g.over) return;
     g.time += dt;
     g.safe = Math.max(0, g.safe - dt);
     g.blind = Math.max(0, g.blind - dt);
     g.slowed = Math.max(0, g.slowed - dt);
-    const hard = Math.min(1, g.time / 80), p = g.player;
-    const home = { x: W / 2 + Math.sin(g.time * 0.9) * 90, y: 78 };
+    const hard = Math.min(1, g.time / (80 * RAMP)), p = g.player;
+    const home = roam(g, dt);
     if (g.visit) {
       g.visit.age += dt;
       const leaving = g.visit.age - VISIT.arrive - VISIT.ready - VISIT.shoot;
@@ -299,6 +389,8 @@
     // The player
     const slow = g.tether ? SEIZE.slow : 1, reach = SPEED * slow * (g.slowed > 0 ? HURT.slow : 1) * dt, length = Math.hypot(move.x, move.y);
     g.rest = Math.max(0, g.rest - dt);
+    g.recharge = Math.max(0, g.recharge - dt);
+    if (g.ouch && (g.ouch.age += dt) > HURT.show) g.ouch = null;
     if (g.dash > 0) {
       const part = Math.min(dt, g.dash);
       p.x += g.way.x * DASH.speed * slow * part;
@@ -332,15 +424,19 @@
     // New attacks. They wait while Wingman is in the arena, or is about to come down.
     if (g.visit || g.time >= g.next.visit) {
       for (const name in g.next) if (name !== "visit") g.next[name] += dt;
-      if (!g.visit && !g.seizes.length && due(g, "visit", mix(27, 21, hard))) startVisit(g);
+      if (!g.visit && !g.seizes.length && !g.coming.length && due(g, "visit", mix(27, 21, hard))) startVisit(g);
     }
-    streamKnives(g, hard);
+    const heat = knifeHeat(g.time);
+    if (crowded(g)) { // the time until the next knives goes by more slowly, so that fewer of them come
+      const later = dt * (1 - CROWD.knives);
+      g.next.knives += later;
+      g.shot += later;
+      if (g.mini) g.mini.shot += later;
+    }
+    streamKnives(g, heat);
     stepMini(g, dt);
-    if (due(g, "knives", mix(1.3, 0.75, hard))) throwKnives(g, hard);
-    if (due(g, "molly", mix(6, 3.4, hard))) throwAtArena(g, g.mollies, MOLLY, 90, 0.1);
-    if (due(g, "seize", mix(13, 9, hard))) throwAtArena(g, g.seizes, SEIZE, 70, 0);
-    if (due(g, "omen", mix(7.5, 3, hard))) offScreen(g, "omen", 1 + Math.floor(hard * (OMEN.most - 1)));
-    if (due(g, "chamber", mix(8, 4.2, hard))) throwBullets(g);
+    if (due(g, "knives", mix(1.3, 0.75, heat))) throwKnives(g, heat);
+    sendAbilities(g, hard);
 
     // Jett's knives
     g.queue = g.queue.filter(k => k.at > g.time || (knife(g, k.angle, k.speed), false));
@@ -405,7 +501,7 @@
     });
   }
 
-  window.BULLET_HELL = { create, step, dash, ARENA, SEIZE };
+  window.BULLET_HELL = { create, step, dash, teleport, pickUp, ARENA, SEIZE };
 
   /* ---------- Drawing ---------- */
 
@@ -414,7 +510,7 @@
   const canvas = document.getElementById("bh-canvas"), menu = document.getElementById("bh-menu");
   const title = document.getElementById("bh-title"), text = document.getElementById("bh-text"), play = document.getElementById("bh-play");
   const c = canvas.getContext("2d");
-  const wingman = new Image(), art = new Image(), box = new Image(), blind = new Image(), face = new Image(), alerts = new Image();
+  const wingman = new Image(), art = new Image(), box = new Image(), blind = new Image(), face = new Image(), alerts = new Image(), dart = new Image(), dashes = new Image(), port = new Image();
   // The team's drawings, all in icons/bullet-hell.png: x, y, width and height of each. Those that fly point right.
   const ART = {
     fadeTarget: [0, 0, 526, 454], tejoTarget: [0, 458, 482, 442], fadeRing: [486, 458, 351, 353], tejo: [0, 904, 297, 277],
@@ -464,12 +560,49 @@
   // A little back from the point that hits, which is in the blade
   const drawKnife = k => at(k.x, k.y, Math.atan2(k.vy, k.vx), () => sprite("knife", k.small ? -5 : -7, 0, k.small ? 36 : 46));
 
+  // Tejo's missile flies in one to three loops, all of them different, and still lands at the same time and place.
+  // This is only for show, so the loops aren't part of the rules.
+  function planLoops(m) {
+    const count = 1 + Math.floor(Math.random() * 3), room = 0.86 / count, long = far(m.from, m);
+    return Array.from({ length: count }, (_, i) => {
+      const span = Math.min(0.42, room * mix(0.7, 0.95, Math.random()));
+      // Anything wider than long * span / 6.3 closes into a loop.
+      const wide = Math.max(16, long * span / (Math.PI * 2) * mix(1.5, 2.6, Math.random()));
+      return { start: 0.06 + room * i + (room - span) * Math.random(), span, wide, side: Math.random() < 0.5 ? -1 : 1 };
+    });
+  }
+  function looping(m, part) {
+    const x = m.x - m.from.x, y = m.y - m.from.y, long = Math.hypot(x, y) || 1;
+    let on = long * part, off = 0;
+    for (const loop of m.loops) {
+      const turn = clamp((part - loop.start) / loop.span, 0, 1) * Math.PI * 2;
+      on += Math.sin(turn) * loop.wide;
+      off += (1 - Math.cos(turn)) * loop.wide * loop.side;
+    }
+    return { x: m.from.x + (x * on - y * off) / long, y: m.from.y + (y * on + x * off) / long };
+  }
+  // The trail is made of the drawn dashes in icons/bullet-hell-dashes.png: 12 of them, 44 x 24 each.
+  function drawDart(m, part) {
+    m.loops ??= planLoops(m);
+    const apart = 23, most = 16, trail = [], b = looping(m, part), ahead = looping(m, part + 0.004);
+    let last = looping(m, 0), long = 0, next = apart / 2;
+    for (let i = 0.004; i < part; i += 0.004) {
+      const p = looping(m, i);
+      long += far(p, last);
+      if (long >= next) { trail.push({ ...p, angle: Math.atan2(p.y - last.y, p.x - last.x), n: trail.length }); next += apart; }
+      last = p;
+    }
+    if (dashes.complete && dashes.naturalWidth) for (const d of trail.slice(-most)) {
+      if (far(d, b) > 24) at(d.x, d.y, d.angle, () => c.drawImage(dashes, d.n * 5 % 12 * 44, 0, 44, 24, -14, -7.6, 28, 15.3));
+    }
+    if (dart.complete && dart.naturalWidth) at(b.x, b.y, Math.atan2(ahead.y - b.y, ahead.x - b.x), () => c.drawImage(dart, -20, -20 * dart.naturalHeight / dart.naturalWidth, 40, 40 * dart.naturalHeight / dart.naturalWidth));
+  }
+
   function drawMolly(m) {
     const part = Math.max(0, m.age / MOLLY.flight); // some are thrown a moment later
     if (part < 1) {
       sprite("tejoTarget", m.x, m.y, MOLLY.radius * 2, MOLLY.radius * 2);
-      const b = thrown(m, part);
-      at(b.x, b.y, Math.atan2(m.y - m.from.y, m.x - m.from.x), () => sprite("tejoBall", 0, 0, 34));
+      if (m.age > 0) drawDart(m, part);
       return;
     }
     // Each ring winds up slowly and snaps to the edge at the moment it hurts. The circle then flashes and kicks outward.
@@ -572,6 +705,50 @@
     });
   }
 
+  function drawTeleport(p, tall = 58) {
+    if (!port.complete || !port.naturalWidth) return;
+    const wide = tall * port.naturalWidth / port.naturalHeight;
+    c.drawImage(port, p.x - wide / 2, p.y - tall / 2, wide, tall);
+  }
+  // Next to the hearts: faint while it's placed, and filling up from the bottom until the next one
+  function drawRecharge(g, spot = { x: 188, y: 26 }, tall = 38, shown = 1) {
+    const part = g.teleport ? 0 : 1 - g.recharge / TELEPORT.wait;
+    c.globalAlpha = 0.22 * shown;
+    drawTeleport(spot, tall);
+    c.globalAlpha = shown;
+    c.save();
+    c.beginPath(); c.rect(spot.x - tall, spot.y + tall / 2 - tall * part, tall * 2, tall * part); c.clip();
+    drawTeleport(spot, tall);
+    c.restore();
+    c.globalAlpha = 1;
+  }
+
+  // After a hit the hearts pop up above the player's head, and the ones just lost drop and fade.
+  function drawOuch(g) {
+    if (!g.ouch) return;
+    const { age, had } = g.ouch, apart = 17, wide = apart * (HEARTS - 1);
+    const pop = g.over ? 1 : age < 0.12 ? mix(0.5, 1.25, age / 0.12) : mix(1.25, 1, clamp((age - 0.12) / 0.12, 0, 1));
+    const out = clamp((HURT.show - age) / 0.3, 0, 1), lost = g.over ? 0.4 : clamp((age - 0.15) / 0.5, 0, 1);
+    const left = g.player.x - wide / 2, y = g.player.y - 42;
+    for (let i = 0; i < HEARTS; i++) {
+      const name = "full" + i % 4, [, , w, h] = ART[name], gone = i >= g.hearts, now = gone && i < had, tall = 21 * pop;
+      c.globalAlpha = out * (now ? mix(1, 0.18, lost) : gone ? 0.18 : 1);
+      sprite(name, left + i * apart, y + (now ? lost * 6 : 0), tall * w / h, tall);
+    }
+    c.globalAlpha = 1;
+  }
+
+  // Pressing dash or teleport too early shows how far it has recharged: the ring round the player jumps, and the teleport pops up beside them.
+  const NAG = 0.9;
+  const early = { dash: -9, teleport: -9 }; // when that last happened
+  const bounce = age => age < 0.1 ? mix(0.6, 1.3, age / 0.1) : mix(1.3, 1, clamp((age - 0.1) / 0.15, 0, 1));
+  function drawEarly(g) {
+    const age = g.time - early.teleport;
+    if (g.over || age > NAG || g.recharge <= 0) return;
+    const tall = 40 * bounce(age), side = g.player.x + 60 > RIGHT ? -1 : 1;
+    drawRecharge(g, { x: g.player.x + side * 44, y: g.player.y }, tall, clamp((NAG - age) / 0.25, 0, 1));
+  }
+
   function drawPlayer(g) {
     c.globalAlpha = g.safe > 0 && !g.over && Math.floor(g.safe / 0.1) % 2 ? 0.35 : 1;
     const { x, y } = g.player;
@@ -591,7 +768,8 @@
     if (g.rest > 0 && since >= DASH.lines && !g.over) { // once the dash is over, the ring is drawn round until the next one
       c.save();
       c.beginPath(); c.moveTo(x, y); c.arc(x, y, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - g.rest / (DASH.wait - DASH.lines))); c.clip();
-      sprite("recharge", x, y, 50, 50);
+      const size = 50 * (g.time - early.dash < 0.25 ? bounce(g.time - early.dash) : 1);
+      sprite("recharge", x, y, size, size);
       c.restore();
     }
   }
@@ -655,6 +833,14 @@
     for (const s of g.seizes) if (s.age >= SEIZE.flight) drawSeize(g, s);
     c.restore();
     for (const o of g.osps) if (o.kind === "chamber" && o.age >= CHAMBER.warn) drawChamber(o);
+    if (g.teleport) drawTeleport(g.teleport);
+    const flash = 1 - (TELEPORT.wait - g.recharge) / TELEPORT.flash;
+    if (g.left && flash > 0) { // both ends fade out, to show where the player went
+      c.globalAlpha = flash;
+      drawTeleport(g.left);
+      drawTeleport(g.player, 58 + (1 - flash) * 24);
+      c.globalAlpha = 1;
+    }
     drawPlayer(g);
     g.knives.forEach(drawKnife);
     for (const o of g.osps) if (o.kind === "omen" && o.age >= OMEN.warn) drawOmen(o);
@@ -672,12 +858,22 @@
       const height = 108, width = height * wingman.naturalWidth / wingman.naturalHeight;
       // The tail takes up the right of the picture, so the body is left of its middle.
       const spun = g.visit ? clamp((g.visit.age - VISIT.arrive - VISIT.ready) / VISIT.shoot, 0, 1) * VISIT.turns * g.visit.turn : 0;
-      at(g.boss.x, g.boss.y - 16 + Math.sin(g.time * 3) * 3, spun * Math.PI * 2, () => c.drawImage(wingman, -width * 0.37, -height / 2, width, height));
+      const lean = g.visit ? 0 : clamp(g.roam.vx / 1500, -0.3, 0.3), bob = Math.sin(g.time * 3) * 3;
+      const him = x => at(x, g.boss.y - 16 + bob, spun * Math.PI * 2 + lean, () => c.drawImage(wingman, -width * 0.37, -height / 2, width, height));
+      if (!g.visit && Math.abs(g.roam.vx) > 260) for (const back of [3, 2, 1]) { // a fast dart leaves faint copies behind
+        c.globalAlpha = 0.28 / back;
+        him(g.boss.x - g.roam.vx * 0.028 * back);
+      }
+      c.globalAlpha = 1;
+      him(g.boss.x);
     }
     if (g.mini && wingman.complete && wingman.naturalWidth) {
       const height = 58, width = height * wingman.naturalWidth / wingman.naturalHeight;
       c.drawImage(wingman, g.mini.x - width * 0.37, g.mini.y - height / 2 + Math.sin(g.time * 5) * 2, width, height);
     }
+    if (g.blind > 0 && g.teleport && far(g.teleport, g.player) > 45) drawTeleport(g.teleport); // it can be seen in the dark
+    drawEarly(g);
+    drawOuch(g);
     // Warnings, and balls on their way, are in front of Wingman and stay visible even when nearsighted.
     for (const o of g.osps) if (o.kind === "omen" && o.age < OMEN.warn) drawOmen(o);
     for (const o of g.osps) if (o.kind === "chamber" && o.age < CHAMBER.warn) drawChamber(o);
@@ -691,6 +887,7 @@
       sprite(name, 25 + i * 30, 25, 34 * w / h, 34);
     }
     c.globalAlpha = 1;
+    drawRecharge(g);
     drawTime(g.time);
   }
 
@@ -699,7 +896,7 @@
   const BEST = "guess-the-pro:wingman-best";
   const readBest = () => { try { return Number(localStorage.getItem(BEST)) || 0; } catch { return 0; } };
   const KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
-  const stick = document.getElementById("bh-stick"), knob = document.getElementById("bh-knob"), dashButton = document.getElementById("bh-dash");
+  const stick = document.getElementById("bh-stick"), knob = document.getElementById("bh-knob"), dashButton = document.getElementById("bh-dash"), portButton = document.getElementById("bh-teleport"), pickButton = document.getElementById("bh-pick");
   const touch = matchMedia("(hover: none) and (pointer: coarse) and (min-height: 500px)"); // the same as in style.css
   const held = new Set(), drag = { x: 0, y: 0 }, push = { x: 0, y: 0, id: null };
   let game = create(), frame = 0, last = 0, pointer = null, lastTap = 0;
@@ -715,7 +912,12 @@
     // The way they point now counts, even if the player hasn't moved that way yet.
     const { x, y } = heading();
     if (game.dash <= 0 && (x || y)) game.way = { x: x / Math.hypot(x, y), y: y / Math.hypot(x, y) };
-    dash(game);
+    if (!dash(game) && game.dash <= 0) early.dash = game.time;
+  }
+
+  function teleportNow() {
+    if (teleport(game)) drag.x = drag.y = 0;
+    else early.teleport = game.time;
   }
 
   function showMenu(heading, words, button) {
@@ -732,6 +934,8 @@
     pointer = null;
     letGo();
     dashButton.classList.remove("resting");
+    portButton.classList.remove("resting", "placed");
+    pickButton.hidden = true;
   }
   function letGo() {
     push.x = push.y = 0;
@@ -746,6 +950,9 @@
     step(game, dt, heading(), drag);
     draw(game);
     dashButton.classList.toggle("resting", game.rest > 0 && !game.over);
+    portButton.classList.toggle("resting", game.recharge > 0 && !game.over);
+    portButton.classList.toggle("placed", !!game.teleport && !game.over);
+    pickButton.hidden = !game.teleport || game.over;
     if (!game.over) { frame = requestAnimationFrame(tick); return; }
     stop();
     const best = readBest(), record = game.time > best;
@@ -758,6 +965,7 @@
   function start() {
     stop();
     game = create();
+    early.dash = early.teleport = -9;
     drag.x = drag.y = 0;
     menu.hidden = true;
     canvas.focus();
@@ -766,21 +974,49 @@
   }
   play.addEventListener("click", start);
 
+  // The beta password, asked once per visit to the page. It only keeps people from stumbling on the game: all of this
+  // code is public, so it can't keep a secret. This is the password's SHA-256.
+  const PASSWORD = "f44e64e75f3948e9f73f8dfa94721c4ce8cbb4f265c4790c702b2d41cfbf2753";
+  const lock = document.getElementById("bh-lock"), password = document.getElementById("bh-password"), wrong = document.getElementById("bh-lock-error");
+  document.getElementById("bh-lock-cancel").addEventListener("click", () => lock.close());
+  lock.addEventListener("close", () => { password.value = wrong.textContent = ""; });
+  password.addEventListener("input", () => { wrong.textContent = ""; });
+  document.getElementById("bh-lock-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const typed = new TextEncoder().encode(password.value.trim().toLowerCase());
+    const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", typed))].map(n => n.toString(16).padStart(2, "0")).join("");
+    if (!lock.open) return;
+    if (hash !== PASSWORD) {
+      wrong.textContent = "Wrong password";
+      password.select();
+      return;
+    }
+    lock.close();
+    const mascot = document.querySelector(".mascot");
+    mascot.dataset.opens = "bullet-hell"; // from now on it opens the game straight away
+    mascot.click();
+  });
+
   // game.js opens the popup, like all the others.
   new MutationObserver(() => {
     if (!dialog.open) return stop();
-    wingman.onload = art.onload = box.onload = face.onload = () => { if (!running()) draw(game); };
+    wingman.onload = art.onload = box.onload = face.onload = port.onload = () => { if (!running()) draw(game); };
     if (!wingman.src) {
       wingman.src = "icons/mascot-boss.png";
       art.src = "icons/bullet-hell.png?v=13";
       alerts.src = "icons/bullet-hell-alerts.png?v=2";
+      port.src = "icons/bullet-hell-teleport.png";
+      dashes.src = "icons/bullet-hell-dashes.png";
+      dart.src = "icons/bullet-hell-dart.png";
       face.src = "icons/bullet-hell-player.png";
       blind.src = "icons/bullet-hell-blind.png?v=2";
       box.src = "icons/bullet-hell-arena.png?v=3";
     }
     game = create();
     draw(game);
-    showMenu("Dodge everything", `${touch.matches ? "Move with the joystick and dash with the button" : "Move with WASD or arrow keys and dash with space"}\n\nart made by me in procreate\n\nleaderboard + rank coming soon`, "Play");
+    showMenu("Dodge everything", `${touch.matches
+      ? "Move with the joystick and dash with the big button\n\nThe small button places a teleport, then takes you to it"
+      : "Move with WASD or arrow keys and dash with space\n\nE to TP and F to pickup"}\n\nArt made by me in procreate :)\n\nleaderboard + rank coming soon`, "Play");
     play.focus();
   }).observe(dialog, { attributeFilter: ["open"] });
 
@@ -789,6 +1025,16 @@
     if (["Space", "ShiftLeft", "ShiftRight"].includes(e.code) && !e.target.closest("button")) {
       e.preventDefault();
       if (!e.repeat) dashNow();
+      return;
+    }
+    if (e.code === "KeyE") {
+      e.preventDefault();
+      if (!e.repeat) teleportNow();
+      return;
+    }
+    if (e.code === "KeyF") {
+      e.preventDefault();
+      if (!e.repeat) pickUp(game);
       return;
     }
     if (!KEYS[e.code]) return;
@@ -800,7 +1046,7 @@
 
   // Dragging moves the player by as much as the finger moves, so that the finger doesn't cover them.
   canvas.addEventListener("pointerdown", e => {
-    if (!running()) return;
+    if (!running() || e.pointerType === "mouse") return; // on a computer it's only the keys
     // A double tap dashes, and so does a tap with a second finger while the first one is moving the player.
     if (pointer) return dashNow();
     if (e.timeStamp - lastTap < 320) { dashNow(); lastTap = 0; } else lastTap = e.timeStamp;
@@ -840,6 +1086,8 @@
   stick.addEventListener("pointermove", e => { if (push.id === e.pointerId) pushTo(e); });
   for (const type of ["pointerup", "pointercancel"]) stick.addEventListener(type, e => { if (push.id === e.pointerId) letGo(); });
   dashButton.addEventListener("pointerdown", () => { if (running()) dashNow(); });
+  portButton.addEventListener("pointerdown", () => { if (running()) teleportNow(); });
+  pickButton.addEventListener("pointerdown", () => { if (running()) pickUp(game); });
 
   // game.js closes a popup on a click outside it, which is easy to do by accident in the middle of a game.
   dialog.addEventListener("click", e => { if (running() && e.target === dialog) e.stopImmediatePropagation(); }, true);
