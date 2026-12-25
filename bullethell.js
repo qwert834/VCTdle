@@ -995,10 +995,13 @@
   }
   play.addEventListener("click", start);
 
-  // The beta password, asked once per visit to the page. It only keeps people from stumbling on the game: all of this
+  // The beta password, asked once per visit to the page and only on phones and tablets. It only keeps people from stumbling on the game: all of this
   // code is public, so it can't keep a secret. This is the password's SHA-256.
   const PASSWORD = "f44e64e75f3948e9f73f8dfa94721c4ce8cbb4f265c4790c702b2d41cfbf2753";
   const lock = document.getElementById("bh-lock"), password = document.getElementById("bh-password"), wrong = document.getElementById("bh-lock-error");
+  const mascot = document.querySelector(".mascot");
+  const unlock = () => { mascot.dataset.opens = "bullet-hell"; }; // from then on it opens the game straight away
+  if (!matchMedia("(pointer: coarse)").matches) unlock();
   document.getElementById("bh-lock-cancel").addEventListener("click", () => lock.close());
   lock.addEventListener("close", () => { password.value = wrong.textContent = ""; });
   password.addEventListener("input", () => { wrong.textContent = ""; });
@@ -1013,8 +1016,7 @@
       return;
     }
     lock.close();
-    const mascot = document.querySelector(".mascot");
-    mascot.dataset.opens = "bullet-hell"; // from now on it opens the game straight away
+    unlock();
     mascot.click();
   });
 
