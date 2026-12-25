@@ -48,6 +48,23 @@ test("career requires five finishes and averages daily wins and archive defeats"
   assert.deepEqual(rules.careerRank(saves,{means,groups}),{score:-0.6,level:8,percent:80});
 });
 
+test("more finishes improve rank and Radiant placement without changing displayed +/-", () => {
+  const saves = new Map();
+  const means = {};
+  const standings = { means, bonusPerGame:0.75/10, groups:[
+    {score:-1.75,players:1}, {score:-1.5,players:1}, {score:-1.375,players:1}, {score:0,players:97}
+  ] };
+  for (let id=1; id<=10; id++) {
+    saves.set({id}, {finished:"Solved", guesses:[{}]});
+    means[id] = 2;
+    const rank = rules.careerRank(saves, standings);
+    assert.equal(rank.score,-1);
+    if (id < 5) assert.equal(rank.level,undefined);
+    if (id === 5) assert.deepEqual(rank,{score:-1,level:9,percent:97,placement:3});
+    if (id === 10) assert.deepEqual(rank,{score:-1,level:9,percent:99,placement:1});
+  }
+});
+
 test("Radiant placement counts only strictly better scores after five finishes", () => {
   const saves = new Map();
   const means = {};

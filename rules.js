@@ -66,7 +66,7 @@ globalThis.VCTRules = (() => {
   }
 
   // Match the server's scoring and precision so floating point noise cannot break ties.
-  function careerRank(saves, { means, groups }) {
+  function careerRank(saves, { means, groups, bonusPerGame = 0 }) {
     let sum = 0, games = 0;
     for (const [puzzle, game] of saves) {
       const contribution = careerScore(game, means[puzzle.id]);
@@ -77,11 +77,13 @@ globalThis.VCTRules = (() => {
     if (!games) return null;
     const score = Number((sum / games).toFixed(8));
     if (games < PLACEMENTS || !groups.length) return { score };
+    // Keep the displayed +/- raw. Apply the standings snapshot's bonus only for comparisons.
+    const rankScore = Number((sum / games - bonusPerGame * games).toFixed(8));
     let beaten = 0, ahead = 0, total = 0;
     for (const group of groups) {
       total += group.players;
-      if (group.score > score) beaten += group.players;
-      if (group.score < score) ahead += group.players;
+      if (group.score > rankScore) beaten += group.players;
+      if (group.score < rankScore) ahead += group.players;
     }
     if (!total) return { score };
     const level = Math.min(9, 1 + Math.floor(9 * beaten / total));

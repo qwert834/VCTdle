@@ -47,7 +47,8 @@ test("career combines daily and archive results and caches qualified scores inde
   assert.equal(first.headers.get("Cache-Control"),"public, max-age=900");
   const snapshot = await first.json();
   assert.deepEqual(snapshot.means,{10:4,11:4,12:4,13:4,14:4});
-  assert.deepEqual(snapshot.groups,[{score:-2,players:2},{score:1.6,players:1},{score:2,players:1},{score:6,players:1}]);
+  assert.equal(snapshot.bonusPerGame,0.75/6);
+  assert.deepEqual(snapshot.groups,[{score:-2.625,players:2},{score:0.975,players:1},{score:1.375,players:1},{score:5.375,players:1}]);
   add.run(14,"late",10,1,"2026-12-25 12:00:00");
   add.run(15,"fast",7,0,"2026-12-26 22:00:01");
   const cached = await ranks(now+899000);
@@ -55,10 +56,13 @@ test("career combines daily and archive results and caches qualified scores inde
   assert.deepEqual(await cached.json(),snapshot);
   const next = await (await ranks(now+900000)).json();
   assert.equal(next.means[14],5);
-  assert.deepEqual(next.groups,[{score:-2.2,players:1},{score:-1,players:1},{score:1.4,players:1},{score:1.8,players:1},{score:5.8,players:1}]);
+  assert.deepEqual(next.groups,[{score:-2.825,players:1},{score:-1.75,players:1},{score:0.775,players:1},{score:1.175,players:1},{score:5.175,players:1}]);
   const midnight = Date.parse("2026-12-27T05:00:00Z");
   assert.equal((await ranks(midnight-1000)).headers.get("Cache-Control"),"public, max-age=0");
-  assert.deepEqual(await (await ranks(midnight)).json(),next);
+  const tomorrow = await (await ranks(midnight)).json();
+  assert.deepEqual(tomorrow.means,next.means);
+  assert.equal(tomorrow.bonusPerGame,0.75/7);
+  assert.deepEqual(tomorrow.groups.slice(0,2),[{score:-2.73571429,players:1},{score:-1.64285714,players:1}]);
   assert.equal(sql.prepare("SELECT report FROM saved_report WHERE id=1").get().report,"private");
   assert.equal((await careerRanks(post({}),db,dates,now)).status,405);
   sql.close();
@@ -76,7 +80,7 @@ test("five archive games or mixed finishes earn a rank using the same averages a
   }
   const data = await (await careerRanks(get(),db,puzzles,now)).json();
   assert.deepEqual(data, {means:{1:4,2:4,3:4,4:4,5:4},
-    groups:[{score:-2,players:1},{score:2,players:1},{score:6,players:1}]});
+    bonusPerGame:0.15,groups:[{score:-2.75,players:1},{score:1.25,players:1},{score:5.25,players:1}]});
   sql.close();
 });
 
@@ -103,7 +107,7 @@ test("retired reset endpoint rejects requests and previous resets no longer excl
   sql.prepare("INSERT INTO rank_resets (player) VALUES (?)").run(player);
   const after = await read();
   // Ten wins at the mean and two defeats (+6 and +5), across all twelve games.
-  assert.deepEqual(after.groups,[{score:0.91666667,players:1}]);
+  assert.deepEqual(after.groups,[{score:0.16666667,players:1}]);
   assert.deepEqual(after,await (await careerRanks(get(),db,puzzles,now)).json());
   assert.equal(after.means[6],1);
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM results").get().n,13);
