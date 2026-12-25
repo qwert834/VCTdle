@@ -760,22 +760,21 @@ dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 #bullet-hell:has(#bh-menu:not([hidden])) .bh-close img { filter: invert(1); }
 .bh-stage { color: #f4f7f9; }
 #bh-canvas { display: block; width: 100%; height: auto; outline: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
-/* A joystick on the left and a dash button on the right, with the Close button between them. A phone on its side has no
-   room under the arena, so there it's dragging and double taps only. */
+/* A joystick on the left and the teleport button on the right, with the Close button between them. A phone on its side has no
+   room under the arena, so there it's only dragging. */
 .bh-controls { display: none; }
 @media (hover: none) and (pointer: coarse) and (min-height: 500px) {
   #bullet-hell { width: min(744px, 100% - 16px, (100svh - 212px) * 700 / 724); }
   #bullet-hell form { justify-content: center; align-items: flex-end; height: 192px; }
-  #bullet-hell .bh-close { margin-left: 19px; } /* the joystick is wider than the dash button, and a thumb on it mustn't close the game */
+  #bullet-hell .bh-close { margin-left: 19px; } /* the joystick is wider than the teleport button, and a thumb on it mustn't close the game */
   .bh-controls { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; align-items: center; height: 192px; padding: 0 14px; pointer-events: none; }
   .bh-buttons { position: relative; display: grid; justify-items: center; gap: 6px; }
-  #bh-stick, #bh-dash, #bh-teleport { position: relative; padding: 0; border: 0; background: none; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  #bh-stick, #bh-teleport { position: relative; padding: 0; border: 0; background: none; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   #bh-stick { width: 124px; height: 124px; }
-  #bh-dash, #bh-teleport { width: 104px; height: 104px; transition: opacity 0.15s, scale 0.1s; }
-  .bh-buttons #bh-teleport { width: 88px; height: 76px; border-radius: 50%; }
+  .bh-buttons #bh-teleport { width: 118px; height: 102px; border-radius: 50%; transition: opacity 0.15s, scale 0.1s; }
   .bh-buttons #bh-teleport.placed { background-color: rgb(66 150 200 / 0.28); } /* the next press teleports */
-  #bh-dash:active, #bh-teleport:active { scale: 0.93; }
-  #bh-dash.resting, #bh-teleport.resting { opacity: 0.35; }
+  #bh-teleport:active { scale: 0.93; }
+  #bh-teleport.resting { opacity: 0.35; }
   .bh-controls img { display: block; width: 100%; height: 100%; pointer-events: none; }
   #bh-knob { position: absolute; inset: 0; margin: auto; border-radius: 50%; background: radial-gradient(rgb(110 66 200 / 0.3) 62%, transparent 64%); }
   .bh-controls #bh-knob { width: 54px; height: 54px; }

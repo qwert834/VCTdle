@@ -15,14 +15,13 @@
   const EDGE = 36; // how far outside the arena the warnings sit
   const SPEED = 240, HIT = 6.9, FACE = 32; // the player's speed, a hit area smaller than the face, and the face's width
   const LAST = 0.85; // the hit area is 15% smaller on the last heart
-  const HURT = { slow: 0.75, time: 0.8, show: 1.3 }; // a hit slows the player to 75% for a moment, but not their dash. show is how long the hearts stay next to them
-  const DASH = { speed: 640, life: 0.15, wait: 2.4, lines: 0.36 };
+  const HURT = { slow: 0.75, time: 0.8, show: 1.3 }; // a hit slows the player to 75% for a moment. show is how long the hearts stay next to them
   // The first press places the teleport and the second takes the player to it. That uses it up. Nothing else can remove it.
   const TELEPORT = { wait: 5, flash: 0.35, safe: 0.5 }; // safe is how long nothing but Chamber's bullet can hurt after it
   const HEARTS = 5; // a knife or a pulse costs one, and Chamber's bullet all of them
   const RAMP = 1.15; // the agents' abilities build up this many times slower than the numbers below say. The knives have their own pace.
   const MOLLY = { radius: 62, flight: 1, life: 1.5, pulse: 0.45, every: 15, most: 8 }; // long enough for three pulses
-  const SEIZE = { radius: 78, windup: 0.35, flight: 1.2, open: 0.35, life: 5, miss: 0.3, slow: 0.55, every: 30, most: 4 };
+  const SEIZE = { radius: 78, windup: 0.35, flight: 1.2, open: 0.35, life: 5, miss: 0.3, slow: 0.8, every: 30, most: 4 };
   const CHAMBER = { warn: 1.4, speed: 2200, trail: 0.5, width: 20, every: 15, most: 10 };
   const OMEN = { warn: 1.1, speed: 380, radius: 26, blind: 3, most: 3, stray: 90 }; // stray is how far off the player its aim can be
   const ROAM = { from: 265, to: 480, high: 74, low: 88 }; // between the hearts and the time
@@ -82,7 +81,6 @@
   function create(random = Math.random) {
     return {
       random, time: 0, hearts: HEARTS, safe: 0, slowed: 0, burnt: null, ouch: null, blind: 0, tether: null, over: false,
-      dash: 0, rest: 0, way: { x: 0, y: -1 }, dashed: { x: 0, y: -1 }, // time left of a dash and until the next one, and which way the player last moved and dashed
       teleport: null, recharge: 0, left: null, // where the teleport stands, the time until the next one, and where the player last teleported from
       player: { x: W / 2, y: TOP + ARENA.size * 0.65 }, boss: { x: W / 2, y: 78 }, roam: { x: W / 2, y: 78, vx: 0, vy: 0, to: W / 2, toY: 78, pull: 40, wait: 0.4, darts: 0 }, visit: null, visits: 0, mini: null,
       knives: [], queue: [], shot: 0.6, mollies: [], seizes: [], osps: [],
@@ -96,7 +94,7 @@
   // The short safe time after a hit doesn't cover the next pulses of the molly that did it.
   function hurt(g, damage = 1, molly = null) {
     const safe = g.safe > 0 && !(molly && molly === g.burnt);
-    if ((safe || g.dash > 0) && damage < HEARTS) return; // a dash goes through everything but Chamber's bullet
+    if (safe && damage < HEARTS) return; // nothing is safe from Chamber's bullet
     g.burnt = molly;
     g.ouch = { age: 0, had: g.hearts };
     g.hearts = Math.max(0, g.hearts - damage);
@@ -138,8 +136,8 @@
   const knife = (g, angle, speed) => g.knives.push({ x: g.boss.x, y: g.boss.y + 20, vx: Math.sin(angle) * speed, vy: Math.cos(angle) * speed });
 
   // He never stops throwing: one knife after another, sweeping from side to side
-  // From 0 to 1 in the first 50 seconds, and then more slowly to 1.5 at two minutes: faster knives, more of them and less time in between
-  const knifeHeat = time => Math.min(1, time / 50) + 0.5 * clamp((time - 50) / 70, 0, 1);
+  // From 0 to 1 in the first 70 seconds, and then more slowly to 1.5 at 168: faster knives, more of them and less time in between
+  const knifeHeat = time => Math.min(1, time / 70) + 0.5 * clamp((time - 70) / 98, 0, 1);
   // Whether many abilities are out, or a wave of them is about to come
   const crowded = g => g.coming.length > 0 || g.mollies.length + g.osps.length + g.seizes.length >= CROWD.from
     || (!g.visit && g.time < g.next.visit && g.next.wave - g.time < CROWD.before);
@@ -147,7 +145,7 @@
     const spinning = g.visit && g.visit.age >= VISIT.arrive && g.visit.age < VISIT.arrive + VISIT.ready + VISIT.shoot;
     if (spinning || g.time < g.shot) return;
     knife(g, Math.sin(g.time * 1.7) * 0.95, mix(215, 300, hard));
-    g.shot = g.time + mix(0.16, 0.1, hard);
+    g.shot = g.time + mix(0.224, 0.14, hard);
   }
 
   // It walks up and down beside the arena, then slides off the paper and comes back on the other side. It keeps going while
@@ -351,27 +349,17 @@
     return true;
   }
 
-  // Dashes the way the player last moved, unless it's still recharging.
   function teleport(g) {
     if (g.over || g.recharge > 0) return false;
     if (!g.teleport) { g.teleport = { ...g.player }; return true; }
     g.left = { ...g.player };
     Object.assign(g.player, g.teleport);
     g.teleport = g.tether = null; // it gets the player out of Fade's circle too
-    g.dash = 0;
     g.recharge = TELEPORT.wait;
     g.safe = Math.max(g.safe, TELEPORT.safe);
     g.burnt = null; // or the next pulse of a molly that already hit would still count
     return true;
   }
-  function dash(g) {
-    if (g.over || g.rest > 0) return false;
-    g.dash = DASH.life;
-    g.dashed = { ...g.way };
-    g.rest = DASH.wait;
-    return true;
-  }
-
   function send(g, name, hard, alone) {
     if (name === "molly") throwAtArena(g, g.mollies, MOLLY, 90, 0.1, alone);
     if (name === "seize") throwAtArena(g, g.seizes, SEIZE, 70, 0, alone);
@@ -421,22 +409,14 @@
 
     // The player
     const slow = g.tether ? SEIZE.slow : 1, reach = SPEED * slow * (g.slowed > 0 ? HURT.slow : 1) * dt, length = Math.hypot(move.x, move.y);
-    g.rest = Math.max(0, g.rest - dt);
     g.recharge = Math.max(0, g.recharge - dt);
     if (g.ouch && (g.ouch.age += dt) > HURT.show) g.ouch = null;
-    if (g.dash > 0) {
-      const part = Math.min(dt, g.dash);
-      p.x += g.way.x * DASH.speed * slow * part;
-      p.y += g.way.y * DASH.speed * slow * part;
-      g.dash = Math.max(0, g.dash - dt);
-    } else if (length) {
-      g.way = { x: move.x / length, y: move.y / length };
+    if (length) {
       p.x += move.x / Math.max(1, length) * reach;
       p.y += move.y / Math.max(1, length) * reach;
     } else {
       const wanted = Math.hypot(drag.x, drag.y);
       if (wanted) {
-        g.way = { x: drag.x / wanted, y: drag.y / wanted };
         // A finger can move faster than the keys, but it is slowed down just the same.
         const part = Math.min(1, reach * 2.2 / wanted), dx = drag.x * part, dy = drag.y * part;
         p.x += dx; p.y += dy; drag.x -= dx; drag.y -= dy;
@@ -468,7 +448,7 @@
     }
     streamKnives(g, heat);
     stepMini(g, dt);
-    if (due(g, "knives", mix(1.3, 0.75, heat))) throwKnives(g, heat);
+    if (due(g, "knives", mix(1.82, 1.05, heat))) throwKnives(g, heat);
     sendAbilities(g, hard);
 
     // Jett's knives
@@ -482,7 +462,7 @@
       k.x += k.vx * dt;
       k.y += k.vy * dt;
       if (far(k, p) < hitArea(g) + 6) {
-        if (g.safe > 0 || g.dash > 0) return true;
+        if (g.safe > 0) return true;
         hurt(g);
         return false;
       }
@@ -534,7 +514,7 @@
     });
   }
 
-  window.BULLET_HELL = { create, step, dash, teleport, ARENA, SEIZE };
+  window.BULLET_HELL = { create, step, teleport, ARENA, SEIZE };
 
   /* ---------- Drawing ---------- */
 
@@ -543,7 +523,7 @@
   const canvas = document.getElementById("bh-canvas"), menu = document.getElementById("bh-menu");
   const title = document.getElementById("bh-title"), text = document.getElementById("bh-text"), play = document.getElementById("bh-play");
   const c = canvas.getContext("2d");
-  const wingman = new Image(), art = new Image(), box = new Image(), blind = new Image(), face = new Image(), alerts = new Image(), dart = new Image(), dashes = new Image(), port = new Image();
+  const wingman = new Image(), art = new Image(), box = new Image(), blind = new Image(), face = new Image(), alerts = new Image(), dart = new Image(), dashes = new Image(), port = new Image(), bits = new Image();
   // The team's drawings, all in icons/bullet-hell.png: x, y, width and height of each. Those that fly point right.
   const ART = {
     fadeTarget: [0, 0, 526, 454], tejoTarget: [0, 458, 482, 442], fadeRing: [486, 458, 351, 353], tejo: [0, 904, 297, 277],
@@ -743,6 +723,39 @@
     const wide = tall * port.naturalWidth / port.naturalHeight;
     c.drawImage(port, p.x - wide / 2, p.y - tall / 2, wide, tall);
   }
+  // The team's little gold drawings, in icons/bullet-hell-particles.png: x, y, width and height of each
+  const BITS = {
+    small: [[40, 192, 93, 55], [135, 192, 60, 43], [197, 192, 27, 39], [226, 192, 34, 38], [262, 192, 34, 33], [298, 192, 35, 30], [335, 192, 63, 30], [0, 271, 33, 28], [35, 271, 18, 26], [55, 271, 26, 25]],
+    long: [[0, 0, 53, 190], [55, 0, 59, 182], [116, 0, 99, 134], [217, 0, 88, 113], [307, 0, 18, 113], [327, 0, 73, 87], [0, 192, 38, 77]],
+  };
+  // Four burst out of each end of a teleport: three small ones fly outward and spin, and a long one rises like smoke.
+  // This is only for show, so it isn't part of the rules.
+  const BURST = 0.9;
+  function planBits(spot) {
+    const left = [...BITS.small], turn = Math.random() * 7;
+    return [
+      { art: BITS.long[Math.floor(Math.random() * BITS.long.length)], x: spot.x + mix(-14, 14, Math.random()), y: spot.y - 10, dx: mix(-14, 14, Math.random()), dy: mix(-66, -48, Math.random()),
+        angle: mix(-0.25, 0.25, Math.random()), spin: mix(-0.3, 0.3, Math.random()), size: mix(0.4, 0.5, Math.random()), late: 0 },
+      ...[0, 1, 2].map(i => {
+        const angle = turn + (i + Math.random() * 0.4) * Math.PI * 2 / 3, away = mix(48, 78, Math.random());
+        return { art: left.splice(Math.floor(Math.random() * left.length), 1)[0], x: spot.x + Math.cos(angle) * 12, y: spot.y + Math.sin(angle) * 12, dx: Math.cos(angle) * away, dy: Math.sin(angle) * away,
+          angle: mix(-0.6, 0.6, Math.random()), spin: mix(-2.6, 2.6, Math.random()), size: mix(0.65, 0.85, Math.random()), late: Math.random() * 0.1 };
+      }),
+    ];
+  }
+  function drawBits(g) {
+    const age = TELEPORT.wait - g.recharge;
+    if (!g.left || age > BURST || !bits.complete || !bits.naturalWidth) return;
+    g.left.bits ??= [...planBits(g.left), ...planBits(g.player)];
+    for (const b of g.left.bits) {
+      const part = clamp((age - b.late) / (BURST - b.late), 0, 1), out = 1 - (1 - part) ** 3; // quick at first
+      if (!part) continue;
+      const [x, y, w, h] = b.art, size = b.size * mix(0.4, 1, Math.min(1, part / 0.2));
+      c.globalAlpha = Math.min(1, (1 - part) / 0.55);
+      at(b.x + b.dx * out, b.y + b.dy * out, b.angle + b.spin * out, () => c.drawImage(bits, x, y, w, h, -w * size / 2, -h * size / 2, w * size, h * size));
+    }
+    c.globalAlpha = 1;
+  }
   // Next to the hearts: faint while it's placed, and filling up from the bottom until the next one
   function drawRecharge(g, spot = { x: 188, y: 26 }, tall = 38, shown = 1) {
     const part = g.teleport ? 0 : 1 - g.recharge / TELEPORT.wait;
@@ -771,12 +784,12 @@
     c.globalAlpha = 1;
   }
 
-  // Pressing dash or teleport too early shows how far it has recharged: the ring round the player jumps, and the teleport pops up beside them.
+  // Pressing teleport too early shows how far it has recharged: it pops up beside the player.
   const NAG = 0.9;
-  const early = { dash: -9, teleport: -9 }; // when that last happened
+  let early = -9; // when that last happened
   const bounce = age => age < 0.1 ? mix(0.6, 1.3, age / 0.1) : mix(1.3, 1, clamp((age - 0.1) / 0.15, 0, 1));
   function drawEarly(g) {
-    const age = g.time - early.teleport;
+    const age = g.time - early;
     if (g.over || age > NAG || g.recharge <= 0) return;
     const tall = 40 * bounce(age), side = g.player.x + 60 > RIGHT ? -1 : 1;
     drawRecharge(g, { x: g.player.x + side * 44, y: g.player.y }, tall, clamp((NAG - age) / 0.25, 0, 1));
@@ -785,26 +798,11 @@
   function drawPlayer(g) {
     c.globalAlpha = g.safe > 0 && !g.over && Math.floor(g.safe / 0.1) % 2 ? 0.35 : 1;
     const { x, y } = g.player;
-    const since = DASH.wait - g.rest; // the speed lines go on for a moment after the dash
-    if (g.rest > 0 && since < DASH.lines) {
-      const frame = Math.min(5, Math.floor(since / 0.06)), [left, top, width, height] = ART.dash;
-      // Six pictures side by side, of a player moving up whose face is at (57, 9) of 115 x 138
-      at(x, y, Math.atan2(g.dashed.y, g.dashed.x) + Math.PI / 2, () => {
-        if (art.complete && art.naturalWidth) c.drawImage(art, left + frame * width / 6, top, width / 6, height, -57, -9, 115, 138);
-      });
-    }
     if (face.complete && face.naturalWidth) {
       const tall = FACE * face.naturalHeight / face.naturalWidth;
       c.drawImage(face, x - FACE / 2, y - tall / 2, FACE, tall);
     } else sprite("player", x, y, FACE); // the smiley, until the photo is there
     c.globalAlpha = 1;
-    if (g.rest > 0 && since >= DASH.lines && !g.over) { // once the dash is over, the ring is drawn round until the next one
-      c.save();
-      c.beginPath(); c.moveTo(x, y); c.arc(x, y, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - g.rest / (DASH.wait - DASH.lines))); c.clip();
-      const size = 50 * (g.time - early.dash < 0.25 ? bounce(g.time - early.dash) : 1);
-      sprite("recharge", x, y, size, size);
-      c.restore();
-    }
   }
 
   // Ruled notebook paper, with its margin line on the left
@@ -874,6 +872,7 @@
       drawTeleport(g.player, 58 + (1 - flash) * 24);
       c.globalAlpha = 1;
     }
+    drawBits(g);
     drawPlayer(g);
     g.knives.forEach(drawKnife);
     for (const o of g.osps) if (o.kind === "omen" && o.age >= OMEN.warn) drawOmen(o);
@@ -929,10 +928,10 @@
   const BEST = "guess-the-pro:wingman-best";
   const readBest = () => { try { return Number(localStorage.getItem(BEST)) || 0; } catch { return 0; } };
   const KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
-  const stick = document.getElementById("bh-stick"), knob = document.getElementById("bh-knob"), dashButton = document.getElementById("bh-dash"), portButton = document.getElementById("bh-teleport");
+  const stick = document.getElementById("bh-stick"), knob = document.getElementById("bh-knob"), portButton = document.getElementById("bh-teleport");
   const touch = matchMedia("(hover: none) and (pointer: coarse) and (min-height: 500px)"); // the same as in style.css
   const held = new Set(), drag = { x: 0, y: 0 }, push = { x: 0, y: 0, id: null };
-  let game = create(), frame = 0, last = 0, pointer = null, lastTap = 0;
+  let game = create(), frame = 0, last = 0, pointer = null;
   const running = () => frame !== 0;
 
   // Which way the keys and the joystick point, each from -1 to 1
@@ -941,16 +940,9 @@
     for (const key of held) { way.x += KEYS[key][0]; way.y += KEYS[key][1]; }
     return { x: clamp(way.x, -1, 1), y: clamp(way.y, -1, 1) };
   }
-  function dashNow() {
-    // The way they point now counts, even if the player hasn't moved that way yet.
-    const { x, y } = heading();
-    if (game.dash <= 0 && (x || y)) game.way = { x: x / Math.hypot(x, y), y: y / Math.hypot(x, y) };
-    if (!dash(game) && game.dash <= 0) early.dash = game.time;
-  }
-
   function teleportNow() {
     if (teleport(game)) drag.x = drag.y = 0;
-    else early.teleport = game.time;
+    else early = game.time;
   }
 
   function showMenu(heading, words, button) {
@@ -966,7 +958,6 @@
     held.clear();
     pointer = null;
     letGo();
-    dashButton.classList.remove("resting");
     portButton.classList.remove("resting", "placed");
   }
   function letGo() {
@@ -981,7 +972,6 @@
     last = now;
     step(game, dt, heading(), drag);
     draw(game);
-    dashButton.classList.toggle("resting", game.rest > 0 && !game.over);
     portButton.classList.toggle("resting", game.recharge > 0 && !game.over);
     portButton.classList.toggle("placed", !!game.teleport && !game.over);
     if (!game.over) { frame = requestAnimationFrame(tick); return; }
@@ -989,14 +979,14 @@
     const best = readBest(), score = game.time.toFixed(1), record = Number(score) > best; // the best is saved rounded, so compare it like that
     if (record) try { localStorage.setItem(BEST, score); } catch { /* storage is off */ }
     showMenu(`You lasted ${score}s`, record ? "New best!" : `Your best is ${best.toFixed(1)}s`, "Try again");
-    // Not straight away, or pressing Space to dash at that moment would start the next game.
+    // Not straight away, or a key pressed at that moment could start the next game.
     setTimeout(() => { if (dialog.open && !running()) play.focus(); }, 600);
   }
 
   function start() {
     stop();
     game = create();
-    early.dash = early.teleport = -9;
+    early = -9;
     drag.x = drag.y = 0;
     menu.hidden = true;
     canvas.focus();
@@ -1037,6 +1027,7 @@
       art.src = "icons/bullet-hell.png?v=13";
       alerts.src = "icons/bullet-hell-alerts.png?v=2";
       port.src = "icons/bullet-hell-teleport.png";
+      bits.src = "icons/bullet-hell-particles.png";
       dashes.src = "icons/bullet-hell-dashes.png";
       dart.src = "icons/bullet-hell-dart.png";
       face.src = "icons/bullet-hell-player.png";
@@ -1046,19 +1037,15 @@
     game = create();
     draw(game);
     showMenu("Dodge everything", `${touch.matches
-      ? "Move with the joystick and dash with the big button\n\nThe small button places a teleport, then takes you to it"
-      : "Move with WASD or arrow keys and dash with space\n\nE to TP"}\n\nArt made by me in procreate :)\n\nleaderboard + rank coming soon`, "Play");
+      ? "Move with the joystick\n\nThe button places a teleport, then takes you to it"
+      : "Move with WASD or arrow keys\n\nE to TP"}\n\nArt made by me in procreate :)\n\nleaderboard + rank coming soon`, "Play");
     play.focus();
   }).observe(dialog, { attributeFilter: ["open"] });
 
   dialog.addEventListener("keydown", e => {
     if (e.key === "Meta") held.clear(); // a Mac doesn't say when a key is let go while Cmd is down
     if (!running() || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (["Space", "ShiftLeft", "ShiftRight"].includes(e.code) && !e.target.closest("button")) {
-      e.preventDefault();
-      if (!e.repeat) dashNow();
-      return;
-    }
+    if (e.code === "Space" && !e.target.closest("button")) return e.preventDefault(); // or it could scroll
     if (e.code === "KeyE") {
       e.preventDefault();
       if (!e.repeat) teleportNow();
@@ -1073,10 +1060,7 @@
 
   // Dragging moves the player by as much as the finger moves, so that the finger doesn't cover them.
   canvas.addEventListener("pointerdown", e => {
-    if (!running() || e.pointerType === "mouse") return; // on a computer it's only the keys
-    // A double tap dashes, and so does a tap with a second finger while the first one is moving the player.
-    if (pointer) return dashNow();
-    if (e.timeStamp - lastTap < 320) { dashNow(); lastTap = 0; } else lastTap = e.timeStamp;
+    if (!running() || pointer || e.pointerType === "mouse") return; // on a computer it's only the keys
     pointer = { id: e.pointerId, x: e.clientX, y: e.clientY };
     canvas.setPointerCapture(e.pointerId);
   });
@@ -1112,7 +1096,6 @@
   });
   stick.addEventListener("pointermove", e => { if (push.id === e.pointerId) pushTo(e); });
   for (const type of ["pointerup", "pointercancel"]) stick.addEventListener(type, e => { if (push.id === e.pointerId) letGo(); });
-  dashButton.addEventListener("pointerdown", () => { if (running()) dashNow(); });
   portButton.addEventListener("pointerdown", () => { if (running()) teleportNow(); });
 
   // game.js closes a popup on a click outside it, which is easy to do by accident in the middle of a game.
