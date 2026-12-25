@@ -361,6 +361,23 @@ test("KangKang and VLR team tags find current and former players", () => {
   const { PLAYERS, TEAM_TAGS } = window;
   const { guessable } = rules.roster(PLAYERS, PLAYERS[0]);
   const search = (q, used) => rules.searchPlayers(guessable, q, TEAM_TAGS, used);
+  for (const player of guessable) {
+    for (const team of player.values.team) {
+      assert.ok(player.searchTeams.includes(team), `${player.name} is missing ${team} in search`);
+    }
+  }
+  const rainy = search("ra1ny").find(p => p.key === "vlr:63107");
+  assert.equal(rainy.name, "ra1ny");
+  assert.deepEqual([...rainy.values.region], ["China"]);
+  const xlele = search("FPX").find(p => p.name === "Xlele");
+  assert.ok(search("TE").includes(xlele));
+  assert.deepEqual([...xlele.values.team], ["FunPlus Phoenix", "Trace Esports"]);
+  const kovaq = search("FPX").find(p => p.name === "KovaQ");
+  assert.equal(kovaq.team, "FunPlus Phoenix");
+  assert.deepEqual([...kovaq.values.team], ["FunPlus Phoenix", "Team Vitality"]);
+  assert.deepEqual([...kovaq.values.region], ["EMEA", "China"]);
+  assert.equal(search("WOL").find(p => p.name === "glacier").team, "JD Gaming");
+  assert.equal(search("EDG").find(p => p.name === "cb").team, "Nova Esports");
   const kk = search(" KangKang ")[0];
   assert.equal(kk.name, "ZmjjKK");
   assert.ok(rules.names(kk).includes("kangkang"));
