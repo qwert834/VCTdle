@@ -15,6 +15,7 @@
   const EDGE = 36; // how far outside the arena the warnings sit
   const SPEED = 200, HIT = 6.9, FACE = 32; // the player's speed, a hit area smaller than the face, and the face's width
   const LAST = 0.85; // the hit area is 15% smaller on the last heart
+  const HURT = { slow: 0.75, time: 0.8 }; // a hit slows the player to 75% for a moment, but not their dash
   const DASH = { speed: 640, life: 0.15, wait: 2.4, lines: 0.36 };
   const HEARTS = 5; // a knife or a pulse costs one, and Chamber's bullet all of them
   const MOLLY = { radius: 62, flight: 1, life: 1.5, pulse: 0.45, every: 15, most: 8 }; // long enough for three pulses
@@ -70,7 +71,7 @@
 
   function create(random = Math.random) {
     return {
-      random, time: 0, hearts: HEARTS, safe: 0, burnt: null, blind: 0, tether: null, over: false,
+      random, time: 0, hearts: HEARTS, safe: 0, slowed: 0, burnt: null, blind: 0, tether: null, over: false,
       dash: 0, rest: 0, way: { x: 0, y: -1 }, dashed: { x: 0, y: -1 }, // time left of a dash and until the next one, and which way the player last moved and dashed
       player: { x: W / 2, y: TOP + ARENA.size * 0.65 }, boss: { x: W / 2, y: 78 }, visit: null, visits: 0, mini: null,
       knives: [], queue: [], shot: 0.6, mollies: [], seizes: [], osps: [],
@@ -88,6 +89,7 @@
     g.burnt = molly;
     g.hearts = Math.max(0, g.hearts - damage);
     g.safe = 0.8;
+    g.slowed = HURT.time;
     if (!g.hearts) g.over = true;
   }
 
@@ -278,6 +280,7 @@
     g.time += dt;
     g.safe = Math.max(0, g.safe - dt);
     g.blind = Math.max(0, g.blind - dt);
+    g.slowed = Math.max(0, g.slowed - dt);
     const hard = Math.min(1, g.time / 80), p = g.player;
     const home = { x: W / 2 + Math.sin(g.time * 0.9) * 90, y: 78 };
     if (g.visit) {
@@ -294,7 +297,7 @@
     }
 
     // The player
-    const slow = g.tether ? SEIZE.slow : 1, reach = SPEED * slow * dt, length = Math.hypot(move.x, move.y);
+    const slow = g.tether ? SEIZE.slow : 1, reach = SPEED * slow * (g.slowed > 0 ? HURT.slow : 1) * dt, length = Math.hypot(move.x, move.y);
     g.rest = Math.max(0, g.rest - dt);
     if (g.dash > 0) {
       const part = Math.min(dt, g.dash);
@@ -411,7 +414,7 @@
   const canvas = document.getElementById("bh-canvas"), menu = document.getElementById("bh-menu");
   const title = document.getElementById("bh-title"), text = document.getElementById("bh-text"), play = document.getElementById("bh-play");
   const c = canvas.getContext("2d");
-  const wingman = new Image(), art = new Image(), box = new Image(), blind = new Image(), face = new Image();
+  const wingman = new Image(), art = new Image(), box = new Image(), blind = new Image(), face = new Image(), alerts = new Image();
   // The team's drawings, all in icons/bullet-hell.png: x, y, width and height of each. Those that fly point right.
   const ART = {
     fadeTarget: [0, 0, 526, 454], tejoTarget: [0, 458, 482, 442], fadeRing: [486, 458, 351, 353], tejo: [0, 904, 297, 277],
@@ -543,6 +546,23 @@
     });
   }
 
+  // A flashing exclamation mark just inside the line, where Chamber's bullet (yellow) or Omen's blind (blue) comes in
+  function drawAlert(o) {
+    if (o.age < 0 || Math.floor(o.age / 0.18) % 2 || !alerts.complete || !alerts.naturalWidth) return;
+    if (!o.alert) {
+      const from = o.kind === "omen" ? spot(o) : o, angle = o.kind === "omen" ? angles[o.side] : o.angle;
+      const way = { x: Math.cos(angle), y: Math.sin(angle) }, p = { x: from.x, y: from.y };
+      for (let i = 0; i < 60 && !toLine(p).inside; i++) { p.x += way.x * 4; p.y += way.y * 4; }
+      // From where it comes in, far enough for the whole mark to be inside, also in the corners
+      const deep = Math.abs(way.x) * 28 + Math.abs(way.y) * 50;
+      const y = clamp(p.y + way.y * deep, TOP + 54, BOTTOM - 52);
+      o.alert = { x: clamp(p.x + way.x * deep, sideLine(y, -1) + 30, sideLine(y, 1) - 30), y };
+    }
+    c.globalAlpha = 0.65; // so that the knives behind it still show
+    c.drawImage(alerts, o.kind === "omen" ? 112 : 0, 0, 112, 212, o.alert.x - 25, o.alert.y - 47, 50, 94);
+    c.globalAlpha = 1;
+  }
+
   function drawOmen(o) {
     const fired = o.age - OMEN.warn, { x, y } = spot(o, Math.max(0, fired) * OMEN.speed);
     at(x, y, angles[o.side], () => {
@@ -661,6 +681,7 @@
     // Warnings, and balls on their way, are in front of Wingman and stay visible even when nearsighted.
     for (const o of g.osps) if (o.kind === "omen" && o.age < OMEN.warn) drawOmen(o);
     for (const o of g.osps) if (o.kind === "chamber" && o.age < CHAMBER.warn) drawChamber(o);
+    for (const o of g.osps) if (o.age < (o.kind === "omen" ? OMEN : CHAMBER).warn) drawAlert(o);
     for (const m of g.mollies) if (m.age < MOLLY.flight) drawMolly(m);
     for (const s of g.seizes) if (s.age < SEIZE.flight) drawSeize(g, s);
 
@@ -678,14 +699,21 @@
   const BEST = "guess-the-pro:wingman-best";
   const readBest = () => { try { return Number(localStorage.getItem(BEST)) || 0; } catch { return 0; } };
   const KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
-  const held = new Set(), drag = { x: 0, y: 0 };
+  const stick = document.getElementById("bh-stick"), knob = document.getElementById("bh-knob"), dashButton = document.getElementById("bh-dash");
+  const touch = matchMedia("(hover: none) and (pointer: coarse) and (min-height: 500px)"); // the same as in style.css
+  const held = new Set(), drag = { x: 0, y: 0 }, push = { x: 0, y: 0, id: null };
   let game = create(), frame = 0, last = 0, pointer = null, lastTap = 0;
   const running = () => frame !== 0;
 
+  // Which way the keys and the joystick point, each from -1 to 1
+  function heading() {
+    const way = { x: push.x, y: push.y };
+    for (const key of held) { way.x += KEYS[key][0]; way.y += KEYS[key][1]; }
+    return { x: clamp(way.x, -1, 1), y: clamp(way.y, -1, 1) };
+  }
   function dashNow() {
-    // The keys held down now count, even if the player hasn't moved that way yet.
-    const x = held.size ? clamp([...held].reduce((sum, key) => sum + KEYS[key][0], 0), -1, 1) : 0;
-    const y = held.size ? clamp([...held].reduce((sum, key) => sum + KEYS[key][1], 0), -1, 1) : 0;
+    // The way they point now counts, even if the player hasn't moved that way yet.
+    const { x, y } = heading();
     if (game.dash <= 0 && (x || y)) game.way = { x: x / Math.hypot(x, y), y: y / Math.hypot(x, y) };
     dash(game);
   }
@@ -702,18 +730,22 @@
     frame = 0;
     held.clear();
     pointer = null;
+    letGo();
+    dashButton.classList.remove("resting");
+  }
+  function letGo() {
+    push.x = push.y = 0;
+    push.id = null;
+    knob.style.translate = "";
   }
 
   function tick(now) {
     // A long pause, such as another tab, counts as one short step. The first frame can be from just before the start.
     const dt = clamp((now - last) / 1000, 0, 0.034);
     last = now;
-    const move = { x: 0, y: 0 };
-    for (const key of held) { move.x += KEYS[key][0]; move.y += KEYS[key][1]; }
-    move.x = clamp(move.x, -1, 1);
-    move.y = clamp(move.y, -1, 1);
-    step(game, dt, move, drag);
+    step(game, dt, heading(), drag);
     draw(game);
+    dashButton.classList.toggle("resting", game.rest > 0 && !game.over);
     if (!game.over) { frame = requestAnimationFrame(tick); return; }
     stop();
     const best = readBest(), record = game.time > best;
@@ -741,13 +773,14 @@
     if (!wingman.src) {
       wingman.src = "icons/mascot-boss.png";
       art.src = "icons/bullet-hell.png?v=13";
+      alerts.src = "icons/bullet-hell-alerts.png?v=2";
       face.src = "icons/bullet-hell-player.png";
       blind.src = "icons/bullet-hell-blind.png?v=2";
       box.src = "icons/bullet-hell-arena.png?v=3";
     }
     game = create();
     draw(game);
-    showMenu("Dodge everything", "Move with WASD or arrow keys and dash with space\n\nart made by me in procreate\n\nleaderboard + rank coming soon", "Play");
+    showMenu("Dodge everything", `${touch.matches ? "Move with the joystick and dash with the button" : "Move with WASD or arrow keys and dash with space"}\n\nart made by me in procreate\n\nleaderboard + rank coming soon`, "Play");
     play.focus();
   }).observe(dialog, { attributeFilter: ["open"] });
 
@@ -787,6 +820,27 @@
     pointer = null;
     drag.x = drag.y = 0;
   });
+  // The joystick: full speed from a bit past halfway to its edge, and slower closer to the middle
+  function pushTo(e) {
+    const box = stick.getBoundingClientRect(), most = box.width * 0.36;
+    let x = (e.clientX - box.left - box.width / 2) / most, y = (e.clientY - box.top - box.height / 2) / most;
+    const long = Math.max(1, Math.hypot(x, y));
+    x /= long; y /= long;
+    knob.style.translate = `${x * most}px ${y * most}px`;
+    const much = Math.hypot(x, y), speed = much < 0.15 ? 0 : Math.min(1, much / 0.6) / much;
+    push.x = x * speed;
+    push.y = y * speed;
+  }
+  stick.addEventListener("pointerdown", e => {
+    if (!running() || push.id !== null) return;
+    push.id = e.pointerId;
+    stick.setPointerCapture(e.pointerId);
+    pushTo(e);
+  });
+  stick.addEventListener("pointermove", e => { if (push.id === e.pointerId) pushTo(e); });
+  for (const type of ["pointerup", "pointercancel"]) stick.addEventListener(type, e => { if (push.id === e.pointerId) letGo(); });
+  dashButton.addEventListener("pointerdown", () => { if (running()) dashNow(); });
+
   // game.js closes a popup on a click outside it, which is easy to do by accident in the middle of a game.
   dialog.addEventListener("click", e => { if (running() && e.target === dialog) e.stopImmediatePropagation(); }, true);
 })();
