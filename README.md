@@ -161,11 +161,14 @@ The [private dashboard](https://vctdle.org/analytics) uses a one-minute report c
 
 - **Activity and retention** count starts or finishes, first-time and returning players, and returns exactly one or seven days later. Weekly new-player totals run Monday through Sunday.
 - **Streaks** count consecutive release-day wins through today or yesterday.
+- **Where visits come from** lists the sites, apps and countries behind the last 7 days of visits, read from Cloudflare Web Analytics.
 - **Shared links** tracks opens, first-time visitors and how many subsequently played. Share tracking began December 24, 2026.
 - **Puzzle performance** shows the three newest releases by default. Expand the table for all released puzzles. Totals include archive plays, and turns include skips.
 - **Upcoming puzzles** shows scheduled answers, difficulty predictions, stats, stills and puzzle numbers. Keep the dashboard private.
 
 The Worker requires the `ANALYTICS_PASSWORD` secret and `LOGIN_LIMIT` binding. The password must be nonblank and fit the 4 KiB encoded form limit. Never commit it. Signed sessions last four hours. Rotating the password invalidates existing sessions.
+
+Visit sources also need the `CLOUDFLARE_ANALYTICS_TOKEN` secret, a Cloudflare API token with only the **Account Analytics: Read** permission. Without it, that section says so and the rest of the dashboard works.
 
 ## Credits and contact
 

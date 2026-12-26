@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { dashboard, report, savedReport, careerRanks } from "../analytics.mjs";
+import { dashboard, report, savedReport, careerRanks, visitSources } from "../analytics.mjs";
 import { render } from "../analytics-view.mjs";
 import worker from "../worker.js";
 
@@ -363,5 +363,47 @@ test("signed-in dashboard shows upcoming puzzles as player cards, numbered after
   assert.doesNotMatch(cards.join(""),/released/);
   assert.match(await (await dashboard(get(),{...env,RESULTS:db},schedule)).text(),/Dashboard password/);
   assert.doesNotMatch(await (await dashboard(get(),{...env,RESULTS:db},schedule)).text(),/Haodong/);
+  sql.close();
+});
+
+test("visit sources come from Cloudflare, are grouped by name and cached with the report", async t => {
+  const {db,sql} = fixture();
+  const now = Date.parse("2026-12-26T17:00:00Z");
+  const settings = {CLOUDFLARE_ACCOUNT_ID:"account",CLOUDFLARE_ANALYTICS_TOKEN:"token"};
+  const groups = list => list.map(([name,visits]) => ({sum:{visits},dimensions:{name}}));
+  const fetched = t.mock.method(globalThis,"fetch",async () => Response.json({errors:null,data:{viewer:{accounts:[{
+    sites:groups([["",50],["www.reddit.com",20],["com.reddit.frontpage",10],["t.co",9],["www.google.com.hk",5],["notreddit.com",3],["<b>.example",3],["vctdle.org",0]]),
+    countries:groups([["US",75],["IN",20],["",5]])}]}}}));
+  const data = await savedReport(db,now,[],settings);
+  const [url,{headers,body}] = fetched.mock.calls[0].arguments;
+  assert.equal(url,"https://api.cloudflare.com/client/v4/graphql");
+  assert.equal(headers.Authorization,"Bearer token");
+  assert.deepEqual(JSON.parse(body).variables,{account:"account",host:"vctdle.org",since:"2026-12-20T05:00:00Z"});
+  const html = render(await savedReport(db,now+59000,[],settings),[]);
+  assert.equal(fetched.mock.callCount(),1);
+  assert.equal(html,render(data,[]));
+  assert.match(html,/Last 7 days <b>100<\/b> visits/);
+  for (const row of ["Direct or unknown</span><b>50 · 50.0%","Reddit</span><b>30 · 30.0%","X (Twitter)</span><b>9 ·","Google</span><b>5 ·",
+    "notreddit.com</span><b>3 ·","&lt;b&gt;.example</span><b>3 ·","United States</span><b>75 · 75.0%","India</span><b>20 ·","Unknown</span><b>5 ·"])
+    assert.ok(html.includes("<li><span>"+row),row);
+  assert.doesNotMatch(html,/<span>vctdle\.org|<b>\.example/);
+  sql.close();
+});
+
+test("the dashboard works when visit sources can't be read", async t => {
+  t.mock.method(console,"error",() => {});
+  const settings = {CLOUDFLARE_ACCOUNT_ID:"account",CLOUDFLARE_ANALYTICS_TOKEN:"token"};
+  const fetched = t.mock.method(globalThis,"fetch",async () => { throw new Error("offline"); });
+  assert.equal(await visitSources({}),null);
+  assert.equal(fetched.mock.callCount(),0);
+  assert.equal(await visitSources(settings),null);
+  fetched.mock.mockImplementation(async () => Response.json({data:null,errors:[{message:"not authorized"}]}));
+  assert.equal(await visitSources(settings),null);
+  fetched.mock.mockImplementation(async () => new Response("<html>",{status:502}));
+  assert.equal(await visitSources(settings),null);
+  const {db,sql} = fixture();
+  const data = await savedReport(db,Date.parse("2026-12-26T17:00:00Z"),[],settings);
+  assert.match(render(data,[]),/Web Analytics couldn't be read/);
+  assert.match(render({...data,sources:undefined},[]),/Web Analytics couldn't be read/); // a copy saved before sources existed
   sql.close();
 });

@@ -185,15 +185,45 @@ export async function report(db, now = Date.now(), puzzles = []) {
   return { today, firstDay, totals, rows, weeks, games: games.results, shares, streaks, arrivals };
 }
 
+// Where visits came from in the last 7 days, from the Cloudflare Web Analytics that index.html already loads.
+// A visit is a page view that came from another site or was opened directly. Null when Cloudflare can't be asked.
+const VISITS = `query ($account: String!, $host: String!, $since: Time!) { viewer { accounts(filter: {accountTag: $account}) {
+  sites: rumPageloadEventsAdaptiveGroups(limit: 1000, filter: {requestHost: $host, datetime_geq: $since}, orderBy: [sum_visits_DESC]) {
+    sum { visits } dimensions { name: refererHost } }
+  countries: rumPageloadEventsAdaptiveGroups(limit: 300, filter: {requestHost: $host, datetime_geq: $since}, orderBy: [sum_visits_DESC]) {
+    sum { visits } dimensions { name: countryName } }
+} } }`;
+export async function visitSources({ CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_ANALYTICS_TOKEN: token }, now = Date.now()) {
+  if (!account || !token) return null;
+  try {
+    const week = stamp(Date.parse(eastern.format(now)) - 6 * 86400000).slice(0, 10);
+    const since = boundary(week).replace(" ", "T") + "Z";
+    const response = await fetch("https://api.cloudflare.com/client/v4/graphql", {
+      method: "POST", signal: AbortSignal.timeout(5000),
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ query: VISITS, variables: { account, host: "vctdle.org", since } })
+    });
+    const { data, errors } = await response.json();
+    if (!response.ok || errors?.length) throw new Error(errors?.[0]?.message ?? "HTTP " + response.status);
+    const { sites, countries } = data.viewer.accounts[0];
+    const list = groups => groups.map(g => ({ name: g.dimensions.name, visits: g.sum.visits })).filter(g => g.visits);
+    return { sites: list(sites), countries: list(countries) };
+  } catch (error) {
+    console.error("Visit sources: " + error.message);
+    return null; // the rest of the dashboard still works
+  }
+}
+
 // The report counts everyone again, so for a minute refreshing shows the saved copy.
 const KEEP = 60_000;
-export async function savedReport(db, now = Date.now(), puzzles = []) {
+export async function savedReport(db, now = Date.now(), puzzles = [], env = {}) {
   const saved = await db.prepare("SELECT made, report FROM saved_report WHERE id = 1").first();
   if (saved && now >= saved.made && now - saved.made < KEEP) {
     const data = JSON.parse(saved.report);
     if (data.today === eastern.format(now)) return data;
   }
-  const data = await report(db, now, puzzles);
+  const [data, sources] = await Promise.all([report(db, now, puzzles), visitSources(env, now)]);
+  data.sources = sources;
   await db.prepare("INSERT OR REPLACE INTO saved_report (id, made, report) VALUES (1, ?, ?)").bind(now, JSON.stringify(data)).run();
   return data;
 }
@@ -218,7 +248,7 @@ export async function dashboard(request, env, schedule) {
     headers["Content-Type"] = "text/html; charset=utf-8";
     if (request.method === "POST") return await submit(request, env, key, now, headers);
     if (!(await validSession(request, key, now))) return new Response(login(), { headers });
-    const data = await savedReport(env.RESULTS, Date.now(), schedule.puzzles);
+    const data = await savedReport(env.RESULTS, Date.now(), schedule.puzzles, env);
     const all = [...schedule.puzzles].sort((a,b) => a.date.localeCompare(b.date));
     const puzzles = all.filter(p => p.date <= data.today);
     // Upcoming puzzles keep the archive numbers they will have, after the released ones.

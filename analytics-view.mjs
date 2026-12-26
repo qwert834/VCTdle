@@ -96,7 +96,28 @@ function graph(rows, series, text, unit = "") {
   return `<div class="chart">${ticks}<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${columns}</div>`;
 }
 
-export function render({ today, firstDay, totals, rows, weeks = [], games, shares, streaks, arrivals }, puzzles, upcoming = [], photos = {}) {
+// Sites by the name people know them by. Android apps send their package name (com.reddit.frontpage) as the site.
+const SITES = [
+  ["Reddit", /(^|\.)reddit(\.|$)/], ["Google", /(^|\.)google\./], ["X (Twitter)", /^t\.co$|(^|\.)(twitter|x)\.com$|^com\.twitter\./],
+  ["VLR.gg", /(^|\.)vlr\.gg$/], ["Instagram", /(^|\.)instagram\./], ["Facebook", /(^|\.)facebook\./], ["Discord", /(^|\.)discord(app)?\./],
+  ["YouTube", /(^|\.)youtube\.|^youtu\.be$/], ["Bing", /(^|\.)bing\.com$/], ["VCTdle's other addresses", /(^|\.)vctdle\./],
+];
+const siteName = host => host ? SITES.find(([,pattern]) => pattern.test(host))?.[0] ?? host.replace(/^www\./,"") : "Direct or unknown";
+const regions = new Intl.DisplayNames("en", {type:"region"});
+const countryName = code => { try { return regions.of(code); } catch { return "Unknown"; } };
+
+// The biggest sources as bars, each with its visits and share of all visits. The rest are added up below them.
+function bars(title, list, nameOf, most = 8) {
+  const groups = new Map();
+  for (const { name, visits } of list) groups.set(nameOf(name), (groups.get(nameOf(name)) ?? 0) + visits);
+  const sorted = [...groups].sort((a,b) => b[1] - a[1]);
+  const all = sorted.reduce((n,[,visits]) => n + visits,0), rest = sorted.slice(most);
+  const row = (name,visits,width) => `<li><span>${escape(name)}</span><b>${number(visits)} · ${rate(visits,all)}</b>${width ? `<i style="width:${width.toFixed(1)}%"></i>` : ""}</li>`;
+  return `<div><h3>${title}</h3><ul>${sorted.slice(0,most).map(([name,visits]) => row(name,visits,100*visits/sorted[0][1])).join("")}${
+    rest.length ? row(`${rest.length} more`,rest.reduce((n,[,visits]) => n + visits,0)) : ""}</ul></div>`;
+}
+
+export function render({ today, firstDay, totals, rows, weeks = [], games, shares, streaks, arrivals, sources }, puzzles, upcoming = [], photos = {}) {
   const current = rows.at(-1) ?? { active: 0, fresh: 0 };
   const complete = rows.slice(0,-2);
   const sum = key => complete.reduce((n,r) => n + r[key],0);
@@ -180,6 +201,10 @@ header button:hover{background:#425260}
 .who small{display:block}.play{color:#f4f7fa}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
 .stats div{background:#0b1218;padding:6px 8px}.stats b{display:block;color:white;font-weight:normal;font-size:18px}
 section>.stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}section>.stats div{padding:12px 14px}section>.stats b{font-size:26px}
+.sources{display:grid;grid-template-columns:1fr 1fr;gap:20px 40px;margin-top:18px}h3{font:inherit;color:#abbac6;margin:0}
+.sources ul{list-style:none;margin:0;padding:0}.sources li{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-top:12px}
+.sources span{overflow-wrap:anywhere;min-width:0}.sources li b{color:white;font-weight:normal}.sources i{grid-column:1/-1;height:8px;border-radius:0 4px 4px 0;background:#52e2ca}
+@media(max-width:660px){.sources{grid-template-columns:1fr}}
 .card nav{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}
 </style>
 <main><header><a href="/">VCTdle</a><span>PRIVATE ANALYTICS</span>
@@ -204,6 +229,10 @@ ${weekly || "<p>The first week shows up here once it is over.</p>"}
 <section><h2>Streaks</h2>
 ${boxes([["3+ days",streak(3)],["7+ days",streak(7)],["30+ days",streak(30)],["Longest now",streaks ? number(longest) + (longest === 1 ? " day" : " days") : "—"]])}
 <p>Players on a streak right now. A streak is solving each day's puzzle on the day it comes out. Longer streaks count in the shorter ones too.</p></section>
+<section><div class="line"><h2>Where visits come from</h2>${sources ? `<div class="key"><span>Last 7 days <b>${number(sources.sites.reduce((n,s) => n + s.visits,0))}</b> visits</span></div>` : ""}</div>
+${!sources ? "<p>Cloudflare Web Analytics couldn't be read. Try again in a minute. If this stays, check the CLOUDFLARE_ANALYTICS_TOKEN secret.</p>"
+  : sources.sites.length ? `<div class="sources">${bars("Site or app",sources.sites,siteName)}${bars("Country",sources.countries,countryName)}</div>` : "<p>No visits yet.</p>"}
+<p>From Cloudflare Web Analytics. These are visits, not players: one person can visit many times, and ad blockers hide some. "Direct or unknown" is a typed address, a bookmark, or an app that doesn't say where the link was.</p></section>
 <section><h2>Shared links</h2>
 ${boxes([["Opened a shared link",arrivals ? number(arrivals.opened) : "—"],["Hadn't played before",arrivals ? number(arrivals.fresh) + share(arrivals.fresh,arrivals.opened) : "—"],["Then played",arrivals ? number(arrivals.played) + share(arrivals.played,arrivals.fresh) : "—"]])}
 <p>Each browser counts once, since ${date(SHARES_SINCE)}. "Then played" is how many new players sharing has brought in.</p></section>
