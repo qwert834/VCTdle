@@ -155,6 +155,7 @@ A random browser ID lets the Worker count each browser once per puzzle. A player
 | `POST /api/share` | Counts a Share Result press once per browser per puzzle. |
 | `POST /api/arrival` | Counts a visit through a shared `?s` link once per browser. |
 | `POST /api/bullet-hell` | Counts a browser that plays Wingman's bullet hell once per Eastern day. |
+| `POST /api/career-visit` | Records a browser's first Career visit through each of the three buttons. |
 
 ## Analytics
 
@@ -165,6 +166,7 @@ The [private dashboard](https://vctdle.org/analytics) uses a one-minute report c
 - **Where visits come from** lists the sites, apps and countries behind the last 7 days of visits, read from Cloudflare Web Analytics.
 - **Shared links** tracks opens, first-time visitors and how many subsequently played. Share tracking began December 24, 2026.
 - **Bullet hell players** counts browsers that pressed Play today, in the last 7 days and overall.
+- **Career visits** shows the percentage of unique players who opened Career among those who started or finished a puzzle since tracking began. The per-button counts can overlap.
 - **Puzzle performance** shows the three newest releases by default. Expand the table for all released puzzles. Totals include archive plays, and turns include skips.
 - **Upcoming puzzles** shows scheduled answers, difficulty predictions, stats, stills and puzzle numbers. Keep the dashboard private.
 

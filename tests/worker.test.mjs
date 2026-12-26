@@ -273,6 +273,20 @@ test("a game played in the minute before midnight counts, on the puzzle's own da
   sql.close();
 });
 
+test("Career visits only store the first open per player and valid source", async () => {
+  const sql = new DatabaseSync(":memory:");
+  sql.exec(await readFile(new URL("../results.sql", import.meta.url), "utf8"));
+  const site = { RESULTS: { prepare: query => ({ bind: (...values) => ({ run: async () => sql.prepare(query).run(...values) }) }) } };
+  const send = async (source, player = "a".repeat(16)) => (await worker.fetch(new Request("https://example.test/api/career-visit", {
+    method:"POST", body:JSON.stringify({player,source}),
+  }), site)).status;
+  assert.equal(await send("invalid"),400);
+  assert.equal(await send("card","short"),400);
+  for (const source of ["card","card","header","result"]) assert.equal(await send(source),200);
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM career_visits").get().n,3);
+  sql.close();
+});
+
 test("bullet hell counts each browser once per Eastern day, with its own limit", async t => {
   const sql = new DatabaseSync(":memory:"), keys = [];
   sql.exec(await readFile(new URL("../results.sql", import.meta.url), "utf8"));

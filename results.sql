@@ -53,6 +53,18 @@ CREATE TABLE IF NOT EXISTS bullet_hell (
   PRIMARY KEY (day, player)
 );
 
+-- Start the denominator when tracking is enabled, even before the first Career visit.
+CREATE TABLE IF NOT EXISTS analytics_since (
+  metric TEXT PRIMARY KEY,
+  since TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS career_visits (
+  player TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('header', 'card', 'result')),
+  PRIMARY KEY (player, source)
+) WITHOUT ROWID;
+INSERT OR IGNORE INTO analytics_since (metric) VALUES ('career');
+
 -- Running totals per puzzle, which the game reads instead of adding up every result: finished games, solved
 -- games, the guesses those took, and how many games guessed each pro. The Worker adds each result as it saves it.
 CREATE TABLE IF NOT EXISTS totals (

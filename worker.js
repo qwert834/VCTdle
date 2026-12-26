@@ -77,17 +77,22 @@ const EVENTS = {
   "/api/share": { kind: "share", save: "INSERT OR IGNORE INTO shares (puzzle, player, shared) VALUES (?, ?, ?)" },
   "/api/arrival": { kind: "arrival", save: "INSERT OR IGNORE INTO arrivals (puzzle, player, arrived) VALUES (?, ?, ?)" },
 };
-// Someone played Wingman's bullet hell. Each browser counts once per day, and it has nothing to do with a puzzle.
-async function bulletHell(request, env) {
+// Non-puzzle events share validation but have independent rate limits.
+async function browserEvent(request, env, kind) {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
   let body;
   try { body = await request.json(); } catch { return json({ error: "Not JSON" }, 400); }
-  const { player } = body ?? {};
+  const { player, source } = body ?? {};
   if (typeof player !== "string" || !PLAYER.test(player)) return json({ error: "Bad player" }, 400);
-  if (env.RESULT_LIMIT && !(await env.RESULT_LIMIT.limit({ key: "bullet-hell " + connection(request) })).success) {
+  if (kind === "career" && !["header", "card", "result"].includes(source)) return json({ error: "Bad source" }, 400);
+  if (env.RESULT_LIMIT && !(await env.RESULT_LIMIT.limit({ key: kind + " " + connection(request) })).success) {
     return json({ error: "Too many games" }, 429);
   }
-  await env.RESULTS.prepare("INSERT OR IGNORE INTO bullet_hell (day, player) VALUES (?, ?)").bind(dayInNewYork(Date.now()), player).run();
+  if (kind === "career") {
+    await env.RESULTS.prepare("INSERT OR IGNORE INTO career_visits (player, source) VALUES (?, ?)").bind(player, source).run();
+  } else {
+    await env.RESULTS.prepare("INSERT OR IGNORE INTO bullet_hell (day, player) VALUES (?, ?)").bind(dayInNewYork(Date.now()), player).run();
+  }
   return json({ saved: true });
 }
 
@@ -127,7 +132,8 @@ const SAVE = [
 async function results(request, env, path) {
   if (!env.RESULTS) return json({ error: "No results here" }, 404);
   if (Object.hasOwn(EVENTS, path)) return event(request, env, EVENTS[path]);
-  if (path === "/api/bullet-hell") return bulletHell(request, env);
+  if (path === "/api/bullet-hell") return browserEvent(request, env, "bullet-hell");
+  if (path === "/api/career-visit") return browserEvent(request, env, "career");
   if (path === "/api/result") {
     if (request.method !== "POST") return json({ error: "Use POST" }, 405);
     let body;

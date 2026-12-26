@@ -449,6 +449,15 @@
     }).then(response => { if (response.ok) save(sent, day); }).catch(() => { /* offline: the next game tries again */ });
   }
   $("bullet-hell").addEventListener("bh-start", sendBulletHell);
+
+  function sendCareerVisit(source) {
+    const sent = "guess-the-pro:career-visit:" + source;
+    if (load(sent, false)) return;
+    fetch("/api/career-visit", {
+      method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+      body: JSON.stringify({ player: playerId(), source }),
+    }).then(response => { if (response.ok) save(sent, true); }).catch(() => { /* retry on next open */ });
+  }
   let sending = Promise.resolve();
   function sendResult() {
     const sent = `guess-the-pro:sent:${puzzle.id}`;
@@ -1221,6 +1230,7 @@
         $("click-spike").hidden = button.matches(".spike-art") || $("spike").hidden || $("spike").matches(".gone");
       }
       $(button.dataset.opens).showModal();
+      if (button.dataset.careerSource) sendCareerVisit(button.dataset.careerSource);
     });
   }
   for (const dialog of document.querySelectorAll("dialog")) {
