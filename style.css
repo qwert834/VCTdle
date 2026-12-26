@@ -141,11 +141,11 @@ h1, h2 { text-transform: uppercase; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Small capitals: buttons, column labels and the strips on top of panels */
-.pill, .columns, .form-head, #verdict, .legend, dialog h3, .numbers span, #reward-details {
+.pill, .columns, #verdict, .legend, dialog h3, .numbers span, #reward-details {
   font: 700 0.8125rem/1.3 var(--font-text);
   text-transform: uppercase;
 }
-.columns, .form-head, #verdict {
+.columns, #verdict {
   display: flex;
   align-items: center;
   min-height: 28px;

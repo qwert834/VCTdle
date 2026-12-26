@@ -9,7 +9,7 @@ const output = join(root, "dist");
 // puzzles that aren't out yet: never add puzzles.js here, because it has their answers.
 const assets = [
   "index.html", "favicon.ico", "style.css", "player.css", "holiday.css", "move.js", "theme.js", "game.js", "bullethell.js", "wheel.js", "player.js",
-  "players.js", "intel.js", "popularity.js", "facts.js", "rules.js",
+  "players.js", "intel.js", "popularity.js", "rules.js",
   "difficulty.js", "arena.jpg", "crowd.jpg", "bind.jpg", "fonts", "icons", "stills", "reveals",
 ];
 

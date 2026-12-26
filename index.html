@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=173">
+  <link rel="stylesheet" href="style.css?v=174">
   <link rel="stylesheet" href="player.css?v=9">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -76,7 +76,7 @@
       </button>
       <button type="button" class="pill" data-opens="archive" aria-label="Archive" title="Archive">
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <g id="calendar-icon">
+          <g>
             <rect x="3" y="4.5" width="18" height="17" rx="1.5"/>
             <path d="M7 1v4m10-4v4"/>
             <path fill="currentColor" stroke="none" d="M3 5h18v4H3zM6.5 12h5v5h-5z"/>
