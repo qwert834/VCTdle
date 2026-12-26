@@ -137,7 +137,7 @@ node --test
 
 Pushes to `main` trigger the `vctdle` Cloudflare Workers build. [wrangler.jsonc](wrangler.jsonc) runs [build.mjs](build.mjs), which copies public assets to `dist/` and generates `schedule.mjs` for [site.mjs](site.mjs). Keep the full schedule out of static assets.
 
-- **Schedule** — The Worker serves a filtered `/puzzles.js` with a one-minute allowance for clock differences. The browser checks the release date again.
+- **Schedule** — The Worker serves a filtered `/puzzles.js` with a one-minute allowance for clock differences. Results and reveals follow the same allowance. The browser checks the release date again.
 - **R2** — `CLIPS` binds the private `vctdle-clips` bucket. The Worker supports byte ranges for seeking. Masked clips are accessible by URL. Reveals require a released puzzle that references the unblurred file. Check both versions on release day.
 - **D1** — `RESULTS` binds `vctdle-results`. [results.sql](results.sql) defines the schema. It also rebuilds `totals` from recorded results. The Worker caches the private dashboard in `saved_report` row 1 and Career standings in row 2.
 - **Web Analytics** — Cloudflare tracks site visits separately from gameplay. Update the privacy notice in [index.html](index.html) when data collection changes.

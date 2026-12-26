@@ -158,7 +158,7 @@ test("a started game is saved once it's valid", async () => {
   assert.equal(await send({ puzzle: 12, player }), 429);
   assert.equal(saved.length, 2);
   assert.match(saved[0][0], /INSERT OR IGNORE INTO starts/);
-  assert.deepEqual(saved[0].slice(1), [12, player]);
+  assert.deepEqual(saved[0].slice(1, 3), [12, player]);
   assert.equal(keys[0], "start 192.0.2.1"); // doesn't use up the limit for results
 });
 
@@ -180,7 +180,7 @@ test("a shared result is saved like a start, with its own limit", async () => {
   assert.equal(await send({ puzzle: 12, player }), 429);
   assert.equal(saved.length, 1);
   assert.match(saved[0][0], /INSERT OR IGNORE INTO shares/);
-  assert.deepEqual(saved[0].slice(1), [12, player]);
+  assert.deepEqual(saved[0].slice(1, 3), [12, player]);
   assert.equal(keys[0], "share 192.0.2.1");
   keys.length = 0;
   assert.equal(await send({ puzzle: 12, player }, "/api/arrival"), 200);
@@ -236,4 +236,39 @@ test("finished games are saved once and added up per puzzle", async () => {
   assert.deepEqual(await totals(12), more);
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM picks WHERE player = ?").get("c".repeat(20)).n, 0);
   assert.equal((await worker.fetch(new Request("https://example.test/api/difficulty/12", { method: "DELETE" }), site)).status, 405);
+});
+
+test("a game played in the minute before midnight counts, on the puzzle's own day", async t => {
+  const sql = new DatabaseSync(":memory:");
+  sql.exec(await readFile(new URL("../results.sql", import.meta.url), "utf8"));
+  const RESULTS = {
+    prepare: query => ({ bind: (...values) => ({ run: () => sql.prepare(query).run(...values) }) }),
+    batch: async statements => statements.forEach(statement => statement.run()),
+  };
+  const puzzles = [["2026-12-22", 1], ["2026-12-23", 2], ["2026-07-02", 3]]
+    .map(([date, id]) => ({ id, date, clip: { reveal: `clips/clip-00${id}-unblurred.mp4` } }));
+  const site = { SCHEDULE: { firstDay: "2026-07-02", puzzles }, RESULTS, CLIPS: { get: async () => ({ ...details, body: bytes }) } };
+  const send = async (path, puzzle, player) => (await worker.fetch(new Request("https://example.test/api/" + path, {
+    method: "POST", body: JSON.stringify({ puzzle, player: player.repeat(16), guesses: 2, solved: true }),
+  }), site)).status;
+  const clip = async id => (await worker.fetch(new Request(`https://example.test/clips/clip-00${id}-unblurred.mp4`), site)).status;
+  const saved = (table, column, player) => sql.prepare(`SELECT ${column} AS at FROM ${table} WHERE player = ?`).get(player.repeat(16))?.at;
+  t.mock.timers.enable({ apis: ["Date"] });
+
+  t.mock.timers.setTime(Date.parse("2026-12-23T04:58:59Z")); // over a minute before midnight in New York
+  for (const path of ["start", "result", "share", "arrival"]) assert.equal(await send(path, 2, "a"), 404);
+  assert.equal(await clip(2), 404);
+
+  t.mock.timers.setTime(Date.parse("2026-12-23T04:59:10Z"));
+  for (const path of ["start", "result", "share", "arrival"]) assert.equal(await send(path, 2, "b"), 200);
+  assert.equal(await clip(2), 200);
+  for (const [table, column] of [["starts", "started"], ["results", "finished"], ["shares", "shared"], ["arrivals", "arrived"]])
+    assert.equal(saved(table, column, "b"), "2026-12-23 05:00:10");
+  assert.equal(await send("result", 1, "c"), 200); // the day's own puzzle keeps its real time, and so its streak
+  assert.equal(saved("results", "finished", "c"), "2026-12-23 04:59:10");
+
+  t.mock.timers.setTime(Date.parse("2026-07-02T03:59:30Z")); // summer time
+  assert.equal(await send("result", 3, "d"), 200);
+  assert.equal(saved("results", "finished", "d"), "2026-07-02 04:00:30");
+  sql.close();
 });

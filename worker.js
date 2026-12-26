@@ -12,17 +12,18 @@ function clipName(url) {
 }
 
 const dayInNewYork = time => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(time);
-const todayInNewYork = () => dayInNewYork(Date.now());
 
 // The full schedule has the answers of puzzles that aren't out yet, so it is never published as a file.
 // site.mjs hands it over as env.SCHEDULE, and the game only gets the puzzles up to today (Eastern Time).
 // Open pages reload at midnight by their own clock, which may be a little fast: hence the minute early.
+// Results and unblurred clips go by the same day, or a game finished in that minute would be refused.
 const EARLY = 60_000;
+const releaseDay = () => dayInNewYork(Date.now() + EARLY);
 function releasedPuzzles(request, { SCHEDULE: { firstDay, puzzles } }) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
   }
-  const today = dayInNewYork(Date.now() + EARLY);
+  const today = releaseDay();
   const released = puzzles.filter(({ date }) => date <= today);
   const script = `window.FIRST_DAY = ${JSON.stringify(firstDay)};\nwindow.PUZZLES = ${JSON.stringify(released)};\n`;
   // Browsers must ask again every time, or they would miss the next puzzle.
@@ -33,7 +34,7 @@ function releasedPuzzles(request, { SCHEDULE: { firstDay, puzzles } }) {
 
 // An unblurred clip gives the answer away, so it is only served once its puzzle is out (Eastern Time).
 function isReleased(name, { SCHEDULE }) {
-  const today = todayInNewYork();
+  const today = releaseDay();
   return SCHEDULE.puzzles.some(({ date, clip }) => clip.reveal === `clips/${name}` && date <= today);
 }
 
@@ -47,9 +48,13 @@ const json = (body, status = 200, cache = "no-store") =>
 // A guessed pro, as the game names them: "vlr:" and their VLR id, or their name in lower case
 const PICK = /^(vlr:\d{1,9}|[\p{L}\p{N} ._'-]{1,40})$/u;
 
-function isOut(puzzle, { SCHEDULE }) {
-  const today = todayInNewYork();
-  return SCHEDULE.puzzles.some(({ id, date }) => id === puzzle && date <= today);
+// When to save that a puzzle was played, in UTC like D1's datetime('now'), or null if it isn't out yet.
+// In the minute before its day starts, the time is moved into that day, because Career and streaks go by the date.
+function playedAt(puzzle, { SCHEDULE }) {
+  const date = SCHEDULE.puzzles.find(({ id }) => id === puzzle)?.date;
+  if (!date || date > releaseDay()) return null;
+  const now = Date.now();
+  return new Date(date > dayInNewYork(now) ? now + EARLY : now).toISOString().slice(0, 19).replace("T", " ");
 }
 
 // Who to count a result against: the IP address, or for IPv6 its first half, because one connection
@@ -68,9 +73,9 @@ const PLAYER = /^[a-z0-9]{16,40}$/;
 // Someone made their first guess or skip ("start"), shared their result ("share"), or opened the
 // link in a shared result ("arrival"). Each browser counts once per puzzle, and once ever for arrivals.
 const EVENTS = {
-  "/api/start": { kind: "start", save: "INSERT OR IGNORE INTO starts (puzzle, player) VALUES (?, ?)" },
-  "/api/share": { kind: "share", save: "INSERT OR IGNORE INTO shares (puzzle, player) VALUES (?, ?)" },
-  "/api/arrival": { kind: "arrival", save: "INSERT OR IGNORE INTO arrivals (puzzle, player) VALUES (?, ?)" },
+  "/api/start": { kind: "start", save: "INSERT OR IGNORE INTO starts (puzzle, player, started) VALUES (?, ?, ?)" },
+  "/api/share": { kind: "share", save: "INSERT OR IGNORE INTO shares (puzzle, player, shared) VALUES (?, ?, ?)" },
+  "/api/arrival": { kind: "arrival", save: "INSERT OR IGNORE INTO arrivals (puzzle, player, arrived) VALUES (?, ?, ?)" },
 };
 async function event(request, env, { kind, save }) {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
@@ -78,12 +83,13 @@ async function event(request, env, { kind, save }) {
   try { body = await request.json(); } catch { return json({ error: "Not JSON" }, 400); }
   const { puzzle, player } = body ?? {};
   if (!Number.isInteger(puzzle) || typeof player !== "string" || !PLAYER.test(player)) return json({ error: `Bad ${kind}` }, 400);
-  if (!isOut(puzzle, env)) return json({ error: "No such puzzle" }, 404);
+  const at = playedAt(puzzle, env);
+  if (!at) return json({ error: "No such puzzle" }, 404);
   // The same limit as for results, counted separately
   if (env.RESULT_LIMIT && !(await env.RESULT_LIMIT.limit({ key: kind + " " + connection(request) })).success) {
     return json({ error: `Too many ${kind}s` }, 429);
   }
-  await env.RESULTS.prepare(save).bind(puzzle, player).run();
+  await env.RESULTS.prepare(save).bind(puzzle, player, at).run();
   return json({ saved: true });
 }
 
@@ -101,7 +107,7 @@ const SAVE = [
   // The pros it guessed, each once
   `INSERT OR IGNORE INTO picks (puzzle, player, pro) SELECT ?1, ?2, value FROM json_each(?3)
     WHERE NOT EXISTS (SELECT 1 FROM results WHERE puzzle = ?1 AND player = ?2)`,
-  "INSERT OR IGNORE INTO results (puzzle, player, guesses, solved) VALUES (?, ?, ?, ?)",
+  "INSERT OR IGNORE INTO results (puzzle, player, guesses, solved, finished) VALUES (?, ?, ?, ?, ?)",
 ];
 
 async function results(request, env, path) {
@@ -117,7 +123,8 @@ async function results(request, env, path) {
       || !Array.isArray(picks) || picks.length > guesses || !picks.every(pick => typeof pick === "string" && PICK.test(pick))) {
       return json({ error: "Bad result" }, 400);
     }
-    if (!isOut(puzzle, env)) return json({ error: "No such puzzle" }, 404);
+    const at = playedAt(puzzle, env);
+    if (!at) return json({ error: "No such puzzle" }, 404);
     // At most 10 a minute from one connection (wrangler.jsonc), so a script can't flood the totals.
     // The game sends a refused result again after a minute, or when the puzzle is next opened.
     if (env.RESULT_LIMIT && !(await env.RESULT_LIMIT.limit({ key: connection(request) })).success) {
@@ -126,7 +133,7 @@ async function results(request, env, path) {
     const game = [puzzle, player, guesses, solved ? 1 : 0];
     const pros = JSON.stringify([...new Set(picks)]);
     const [total, guessed, result] = SAVE.map(sql => env.RESULTS.prepare(sql));
-    await env.RESULTS.batch([total.bind(...game, pros), guessed.bind(puzzle, player, pros), result.bind(...game)]);
+    await env.RESULTS.batch([total.bind(...game, pros), guessed.bind(puzzle, player, pros), result.bind(...game, at)]);
     return json({ saved: true });
   }
   const id = path.match(/^\/api\/difficulty\/(\d+)$/)?.[1];
