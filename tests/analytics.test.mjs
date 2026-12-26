@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
+import { runInNewContext } from "node:vm";
 import { readFileSync } from "node:fs";
 import { dashboard, report, savedReport, careerRanks, visitSources, hourlyActivity } from "../analytics.mjs";
 import { render } from "../analytics-view.mjs";
@@ -214,6 +215,32 @@ test("hourly activity counts distinct players across starts and finishes in each
   assert.match(html,/name="day" min="2026-12-21" max="2027-11-08" value="2027-11-07"/);
   assert.match(html,/1 AM EDT: Players 2/);
   assert.match(html,/1 AM EST: Players 1/);
+  sql.close();
+});
+
+test("the signed dashboard submits a changed valid date without a button click", async t => {
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2026-12-24T17:00:00Z")});
+  const cookie = (await dashboard(post({password}),env)).headers.get("Set-Cookie").split(";")[0];
+  const {db,sql} = fixture();
+  const page = await dashboard(get(cookie),{...env,RESULTS:db},{puzzles:[]});
+  const html = await page.text();
+  const [,nonce,script] = html.match(/<script nonce="([^"]+)">([\s\S]+?)<\/script>/);
+  assert.ok(page.headers.get("Content-Security-Policy").includes(`script-src 'nonce-${nonce}'`));
+  assert.match(html, /action="\/analytics#hourly" method="get"/);
+  let change, submissions = 0;
+  const picker = {defaultValue:"2026-12-24",value:"2026-12-24",validity:{valid:true},
+    addEventListener(event,fn) { assert.equal(event,"change"); change = fn; },
+    form:{requestSubmit() { submissions++; }}};
+  runInNewContext(script,{document:{querySelector:() => picker}});
+  change();
+  picker.value = "";
+  picker.validity.valid = false;
+  change();
+  assert.equal(submissions,0);
+  picker.value = "2026-12-23";
+  picker.validity.valid = true;
+  change();
+  assert.equal(submissions,1);
   sql.close();
 });
 

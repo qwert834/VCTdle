@@ -275,6 +275,9 @@ export async function dashboard(request, env, schedule) {
     if (!(await validSession(request, key, now))) return new Response(login(), { headers });
     const data = await savedReport(env.RESULTS, Date.now(), schedule.puzzles, env);
     data.activity = hourlyActivity(data, new URL(request.url).searchParams.get("day"));
+    const nonce = crypto.randomUUID();
+    headers["Content-Security-Policy"] += `; script-src 'nonce-${nonce}'`;
+    data.activity.nonce = nonce;
     const all = [...schedule.puzzles].sort((a,b) => a.date.localeCompare(b.date));
     const puzzles = all.filter(p => p.date <= data.today);
     // Upcoming puzzles keep the archive numbers they will have, after the released ones.

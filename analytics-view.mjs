@@ -73,8 +73,7 @@ function graph(rows, series, text, unit = "") {
   const peak = Math.max(1, ...rows.flatMap(r => series.map(([,,value]) => value(r) ?? 0)));
   const size = 10 ** Math.floor(Math.log10(peak));
   const top = Math.max(2, [1,2,4,6,8,10].find(n => n * size >= peak) * size);
-  // Every day is a column of the same width, with its points in the middle. The page's policy allows no scripts,
-  // so the numbers of a day show with CSS when the pointer is over its column.
+  // Each column has its points in the middle. CSS shows the values on hover.
   const lines = series.map(([name,,value]) => {
     let pen = "M";
     const path = rows.map((r,i) => {
@@ -117,12 +116,18 @@ function bars(title, list, nameOf, most = 8) {
     rest.length ? row(`${rest.length} more`,rest.reduce((n,[,visits]) => n + visits,0)) : ""}</ul></div>`;
 }
 
-function hourlyChart({ day, hours }, firstDay, today) {
+function hourlyChart({ day, hours, nonce }, firstDay, today) {
   const peak = Math.max(...hours.map(h => h.users ?? 0));
   const rows = hours.map(h => ({ ...h, tick: h.label.replace(/ E[DS]T$/, "") }));
   const count = n => n === null ? "—" : number(n);
   return `<section id="hourly"><div class="line"><h2>Players per hour</h2>
-    <form action="/analytics#hourly" method="get"><input aria-label="Activity date" type="date" name="day" min="${firstDay}" max="${today}" value="${day}" required><button>View day</button></form></div>
+    <form action="/analytics#hourly" method="get"><input aria-label="Activity date" type="date" name="day" min="${firstDay}" max="${today}" value="${day}" required><noscript><button>View day</button></noscript></form></div>
+    <script nonce="${nonce}">
+      const picker = document.querySelector("#hourly input");
+      picker.addEventListener("change", () => {
+        if (picker.validity.valid && picker.value !== picker.defaultValue) picker.form.requestSubmit();
+      });
+    </script>
     <p>Eastern time · Peak <b>${number(peak)}</b>${peak ? " at " + hours.find(h => h.users === peak).label : ""}</p>
     ${graph(rows, [["fresh","Players",h => h.users]], (_,__,n) => count(n))}
     <p>Each player counts once per hour when they start or finish a puzzle.</p>
