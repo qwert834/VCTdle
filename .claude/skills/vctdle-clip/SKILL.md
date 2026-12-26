@@ -1,0 +1,111 @@
+---
+name: vctdle-clip
+description: Turn a raw VALORANT pro clip into a VCTdle puzzle. Covers blurring names, kill feeds, sponsors and region-coloured broadcast borders, checking the match facts, the first-frame still, the puzzles.js entry, moving release dates, uploading to R2, the private spreadsheet and publishing. Use when asked to add, blur, mask, schedule, reschedule or publish a clip or puzzle.
+---
+
+# Add a clip to VCTdle
+
+Follow [AGENTS.md](../../../AGENTS.md) and "Publish a puzzle" in [README.md](../../../README.md). This skill adds how to do it.
+
+**This repository is public.** Never put the spreadsheet link, an unscheduled answer or working files in it. Work in a scratch folder. A pushed `puzzles.js` shows upcoming answers to anyone reading GitHub, so tell the user if they seem unaware.
+
+## 1. Settle what the user decides
+
+Take these from the request, and ask only for what is missing: the source file, the release date, whether other puzzles move, and the predicted difficulty (Iron to Radiant). Never invent a prediction or a date.
+
+## 2. Check the facts
+
+- Find the match on VLR.gg. Confirm the match ID, map, round, score before the round, agent, team at the time, opponent, stage and event stats. Match the kills and score on screen to the round.
+- The player ID must be in `players.js`. The event needs an entry in `intel.js`, or `tests/rules.test.js` fails. Copy a similar event: regional ones have a logo and no place.
+- Look for the same match, map, round and player in `puzzles.js`.
+- The next clip number is one above the highest in the spreadsheet and `puzzles.js`. The `id` is the same number.
+
+## 3. Blur
+
+Set up once in the scratch folder: `python -m venv venv`, then install `opencv-python-headless numpy imageio-ffmpeg`. The last one includes ffmpeg.
+
+Go through the whole source with contact sheets, then zoom in on each area with `--crop`:
+
+```sh
+python mask.py sheet source.mp4 sheet.jpg --step 15
+python mask.py sheet source.mp4 feed.jpg --from 80 --to 100 --step 1 --crop 1400,80,520,260
+```
+
+Cover everything that narrows down the player, team, region or event:
+
+- Player and team names in the HUD, kill feed, scoreboard, spectator panel and ACE or clutch banners
+- Teammate name tags in the world, including half-faded ones
+- Team logos, sponsors, event logos and player cameras
+- **The broadcast border, if its colour shows the region**
+- Anything that only shows for a few frames: cuts, dissolves, feed rows sliding in, the scoreboard opening
+
+Leave the agent, map, score, timer and crosshair visible. Check with the user before hiding more than that, or before adding anything to the picture.
+
+Write `masks.json` (format at the top of [mask.py](mask.py)) and render:
+
+```sh
+python mask.py render source.mp4 masks.json out clip-NNN
+```
+
+It writes the masked clip, the `-unblurred` reveal with the same timing, and the still. It takes about a minute for 11 seconds of 1080p60.
+
+- `boxes` are for text that stays put. Start them a few frames early and end them a few late.
+- `tags` are for names that move. Use a readable example of each name. `ignore` the minimap, feed and scoreboard. Add `boxes` for the frames it misses.
+- `border` is for a coloured frame. Set `from` to after it has slid in, and add `boxes` for the slide itself.
+
+## 4. Check the blur
+
+This is the step that catches spoilers. Names have survived a first pass in single frames.
+
+- Make sheets of the **masked** clip at `--step 1` around every cut, kill, banner and tag, and at `--step 10` for the rest. Read them at full size.
+- Compare with the source at the same frames. Look for partial letters, coloured edges and a mask that arrives late or leaves early.
+- Check that both videos have the same frame count and length.
+- After any fix, render again and check the fixed frames again.
+- Show the user the masked clip before publishing. Say which parts you looked at frame by frame and which you sampled.
+
+## 5. Schedule
+
+Another session may be using the main checkout. Run `git status` first. If it is on another branch or has changes, work in a separate worktree made from `origin/main`, and don't merge or pull in the main checkout.
+
+- Save the still as `stills/NNN.jpg` (1280 × 720).
+- Copy a recent `puzzles.js` entry with `clip.reveal` and `censored: true`. `end` is the clip length, rounded down.
+- When dates move, change every affected entry. **Never change the ID or date of a puzzle that is already out**, because saves depend on them. Today counts as out. Use Eastern dates.
+- Run both test suites from the README. Look over the diff: only `puzzles.js`, `intel.js` and the still should change.
+
+## 6. Upload
+
+Upload both files to the private `vctdle-clips` R2 bucket, without the `clips/` prefix in the key:
+
+```sh
+wrangler r2 object put "vctdle-clips/batch N/clip-NNN.mp4" --file clip-NNN.mp4 --content-type video/mp4 --remote
+wrangler r2 object put "vctdle-clips/batch N/clip-NNN-unblurred.mp4" --file clip-NNN-unblurred.mp4 --content-type video/mp4 --remote
+```
+
+- Run Wrangler outside the repository. If the login has several accounts, set `CLOUDFLARE_ACCOUNT_ID` to the one with the bucket. The user signs in, not you.
+- The masked clip is reachable by URL as soon as it is uploaded and is cached for an hour. Upload only a checked one.
+- Download both again and compare their hashes with the local files.
+
+## 7. Publish
+
+Push to `main` only when the user says so. It deploys the site. Then check:
+
+- The Workers build for that commit succeeded.
+- The masked clip and `/stills/NNN.jpg` load from vctdle.org.
+- `/puzzles.js` on the site does **not** list the new or moved puzzles before their dates.
+- The `-unblurred` clip returns 404 until its release date.
+
+## 8. Spreadsheet
+
+Get the link from the user or from memory. Update **Clips** to match `puzzles.js`: one row for the new clip, plus the date of every puzzle that moved. Set **Status** to `In puzzles.js`. Copy the format of the row above, including the `HYPERLINK` formula under **Link**. A blank prediction would clear the one in `puzzles.js` at the next import.
+
+In Excel for the web through a browser tool:
+
+- Pasting may be blocked. Select the last row and the empty one below, then press Ctrl+D to copy the row down.
+- Typing over a selected cell can be lost. Press Delete, then F2, type, and press Tab.
+- **Status** has a dropdown that saves its highlighted option instead of the typed text. Click the option.
+- Type scores with a leading apostrophe (`'1-2`), or they turn into dates.
+- Read every changed cell again after the page shows **Saved**.
+
+## 9. Report
+
+Say what is live, the release dates that changed, what was checked, and anything that was sampled or skipped.

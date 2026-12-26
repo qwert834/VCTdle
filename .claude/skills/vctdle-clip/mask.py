@@ -1,0 +1,327 @@
+"""Cover identifying details in a VCTdle clip.
+
+    python mask.py sheet  source.mp4 out.jpg --from 0 --to 120 --step 10 [--crop x,y,w,h]
+    python mask.py render source.mp4 masks.json out-dir clip-NNN
+
+render writes clip-NNN.mp4 (masked), clip-NNN-unblurred.mp4 (same timing) and still-NNN.jpg.
+Needs: pip install opencv-python-headless numpy imageio-ffmpeg
+
+masks.json, with frame numbers counted from 0 and pixels of the source video:
+{
+  "boxes":  [{"from": 0, "to": 99, "box": [x, y, w, h], "sides": "tlb", "smooth": 6}],
+  "tags":   {"templates": [{"frame": 12, "box": [x, y, w, h]}], "ignore": [[x, y, w, h]],
+             "pad": [9, 7, 14, 7], "find": 0.76, "follow": 0.5, "hold": 5},
+  "border": {"from": 30, "min_rgb": [200, 0, 0], "zones": [[x, y, w, h]]}
+}
+boxes   Text that stays put: HUD, kill feed, scoreboard, banners, sponsors. "to" is inclusive.
+        "sides" are the edges with clean picture next to them (t, b, l, r). The fill blends
+        inward from those, so leave out an edge that touches other text.
+tags    Names that move. Each template is a tight box around one readable name. The video is
+        searched for all of them, and every hit is covered, padded left, top, right, bottom.
+border  A coloured broadcast frame that never moves once it is in. A pixel belongs to it when it
+        stays at or above min_rgb in every frame from "from" on. Only looks inside "zones".
+Every section is optional.
+"""
+import argparse
+import json
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from fractions import Fraction
+from itertools import islice
+from pathlib import Path
+
+import cv2
+import imageio_ffmpeg
+import numpy as np
+
+FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
+
+
+def info(source):
+    video = cv2.VideoCapture(str(source))
+    if not video.isOpened():
+        raise SystemExit(f"Can't open {source}")
+    size = int(video.get(cv2.CAP_PROP_FRAME_WIDTH)), int(video.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    return *size, Fraction(video.get(cv2.CAP_PROP_FPS)).limit_denominator(1001)
+
+
+def frames(source, width, height):
+    reader = subprocess.Popen(
+        [FFMPEG, "-v", "error", "-i", str(source), "-map", "0:v:0",
+         "-vf", "scale=in_color_matrix=bt709:in_range=tv,format=bgr24",
+         "-fps_mode", "passthrough", "-f", "rawvideo", "-"], stdout=subprocess.PIPE)
+    size = width * height * 3
+    try:
+        while len(data := reader.stdout.read(size)) == size:
+            yield np.frombuffer(data, np.uint8).reshape(height, width, 3).copy()
+    finally:
+        reader.terminate()  # does nothing once it has finished
+        reader.stdout.close()
+        reader.wait()
+
+
+def writer(path, source, width, height, fps):
+    return subprocess.Popen(
+        [FFMPEG, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}",
+         "-r", str(fps), "-i", "-", "-i", str(source), "-map", "0:v", "-map", "1:a?",
+         "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1",
+         "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-maxrate", "14M", "-bufsize", "28M", "-g", "120",
+         "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+         "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart", str(path)],
+        stdin=subprocess.PIPE)
+
+
+def batches(items, size):
+    items = iter(items)
+    while batch := list(islice(items, size)):
+        yield batch
+
+
+def text_only(frame):
+    grey = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    return cv2.GaussianBlur(cv2.morphologyEx(grey, cv2.MORPH_TOPHAT, np.ones((5, 5), np.uint8)), (3, 3), 0)
+
+
+def find_tags(frame, templates, ignore):
+    text = text_only(frame)
+    for x, y, w, h in ignore:
+        text[y:y + h, x:x + w] = 0
+    hits = []
+    for template in templates:
+        h, w = template.shape
+        scores = cv2.matchTemplate(text, template, cv2.TM_CCOEFF_NORMED)
+        for _ in range(4):
+            _, score, _, (x, y) = cv2.minMaxLoc(scores)
+            if score < .45:
+                break
+            hits.append((score, x, y, w, h))
+            scores[max(0, y - h // 2):y + h // 2, max(0, x - w // 2):x + w // 2] = -1
+    return hits
+
+
+def follow_tags(found, find, follow, hold):
+    """Start from sure hits, follow them through weak ones, and keep covering past both ends."""
+    near = lambda a, b, d: abs(a[0] - b[0]) < d and abs(a[1] - b[1]) < d
+    tracks = [[] for _ in found]
+
+    def add(i, tag):
+        if not any(near(tag, other, 4) for other in tracks[i]):
+            tracks[i].append(tag)
+
+    for i, hits in enumerate(found):
+        for score, *tag in hits:
+            if score >= find:
+                add(i, tag)
+    count = len(found)
+    for step in (1, -1):
+        for i in range(1, count) if step > 0 else range(count - 2, -1, -1):
+            for tag in list(tracks[i - step]):
+                close = [hit for hit in found[i] if hit[0] >= follow and near(hit[1:], tag, 30)]
+                if close:
+                    add(i, list(max(close)[1:]))
+    held = [list(tags) for tags in tracks]
+    for step in (1, -1):
+        for i in range(count):
+            for tag in tracks[i]:
+                if not 0 <= i + step < count or any(near(tag, other, 40) for other in tracks[i + step]):
+                    continue
+                before = [o for o in (tracks[i - step] if 0 <= i - step < count else []) if near(tag, o, 40)]
+                dx, dy = (tag[0] - before[0][0], tag[1] - before[0][1]) if before else (0, 0)
+                for n in range(1, hold + 1):
+                    if 0 <= i + step * n < count:
+                        held[i + step * n].append([tag[0] + dx * n, tag[1] + dy * n, *tag[2:]])
+    return held
+
+
+def fill_box(frame, box, sides, smooth):
+    height, width = frame.shape[:2]
+    x0, y0 = max(0, box[0]), max(0, box[1])
+    x1, y1 = min(width, box[0] + box[2]), min(height, box[1] + box[3])
+    w, h = x1 - x0, y1 - y0
+    across, down = (np.arange(w) + .5)[None, :, None], (np.arange(h) + .5)[:, None, None]
+    line = lambda a: cv2.GaussianBlur(a.reshape(1, -1, 3).astype(np.float32), (0, 0), smooth)[0]
+    total, weight = np.zeros((h, w, 3), np.float32), np.zeros((h, w, 1), np.float32)
+    for side in sides:
+        if side == "t" and y0 >= 4:
+            colour, distance = line(frame[y0 - 4:y0, x0:x1].mean(0))[None], down
+        elif side == "b" and y1 + 4 <= height:
+            colour, distance = line(frame[y1:y1 + 4, x0:x1].mean(0))[None], h - down
+        elif side == "l" and x0 >= 4:
+            colour, distance = line(frame[y0:y1, x0 - 4:x0].mean(1))[:, None], across
+        elif side == "r" and x1 + 4 <= width:
+            colour, distance = line(frame[y0:y1, x1:x1 + 4].mean(1))[:, None], w - across
+        else:
+            continue
+        total, weight = total + colour / distance, weight + 1 / distance
+    if not np.any(weight):
+        raise SystemExit(f"Box {box} has no usable side to fill from")
+    frame[y0:y1, x0:x1] = np.clip(total / weight, 0, 255)
+
+
+def cover_tags(frame, tags, pad):
+    mask = np.zeros(frame.shape[:2], np.uint8)
+    for x, y, w, h in tags:
+        cv2.rectangle(mask, (int(x) - pad[0], int(y) - pad[1]), (int(x) + w + pad[2], int(y) + h + pad[3]), 255, -1)
+    ys, xs = np.nonzero(mask)
+    if not len(ys):
+        return
+    part = np.s_[max(0, ys.min() - 12):ys.max() + 13, max(0, xs.min() - 12):xs.max() + 13]
+    patch = cv2.inpaint(frame[part].copy(), mask[part], 4, cv2.INPAINT_TELEA)
+    soft, inside = cv2.GaussianBlur(patch, (0, 0), 4), mask[part] > 0
+    patch[inside] = soft[inside]
+    frame[part] = patch
+
+
+def border_mask(lowest, options):
+    height, width = lowest.shape[:2]
+    red, green, blue = options["min_rgb"]
+    mask = np.all(lowest >= np.array([blue, green, red]), axis=2).astype(np.uint8)
+    zones = np.zeros_like(mask)
+    for x, y, w, h in options["zones"]:
+        zones[y:y + h, x:x + w] = 1
+    mask &= zones
+    padded = cv2.copyMakeBorder(mask, 60, 60, 60, 60, cv2.BORDER_REPLICATE)
+    mask = cv2.morphologyEx(padded, cv2.MORPH_CLOSE, np.ones((41, 41), np.uint8))[60:-60, 60:-60]
+    solid = np.zeros_like(mask)
+    for contour in cv2.findContours(mask.copy(), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]:
+        if cv2.contourArea(contour) > 60:
+            cv2.drawContours(solid, [contour], -1, 1, -1)
+            print("border", cv2.boundingRect(contour))
+    if not solid.any():
+        raise SystemExit("No border found: check min_rgb and zones")
+    return cv2.dilate(solid, np.ones((13, 13), np.uint8))
+
+
+def border_filler(mask):
+    height, width = mask.shape
+    small = width // 4, height // 4
+    clean = (cv2.resize((mask == 0).astype(np.float32), small, interpolation=cv2.INTER_AREA) > .99).astype(np.float32)
+    soft = cv2.GaussianBlur(cv2.dilate(mask, np.ones((9, 9), np.uint8)).astype(np.float32), (0, 0), 2)
+    alpha = np.maximum(soft, mask.astype(np.float32))[:, :, None]
+    touched = alpha[:, :, 0] > .003
+
+    def fill(frame):
+        picture = cv2.resize(frame, small, interpolation=cv2.INTER_AREA).astype(np.float32)
+        result = None
+        for size in (2, 5, 12, 30):
+            near = cv2.GaussianBlur(clean, (0, 0), size)[:, :, None]
+            value = cv2.GaussianBlur(picture * clean[:, :, None], (0, 0), size) / np.maximum(near, 1e-6)
+            sure = np.clip(near * 4, 0, 1)
+            if result is None:
+                result, known = value, sure
+            else:
+                result, known = result * known + value * (1 - known), np.maximum(known, sure)
+        big = cv2.resize(cv2.GaussianBlur(result, (0, 0), 2), (width, height), interpolation=cv2.INTER_CUBIC)
+        frame[touched] = np.clip(frame * (1 - alpha) + big * alpha, 0, 255)[touched].astype(np.uint8)
+    return fill
+
+
+def render(source, masks, folder, name):
+    masks = json.loads(Path(masks).read_text("utf-8"))
+    unknown = set(masks) - {"boxes", "tags", "border"}
+    if unknown:
+        raise SystemExit(f"Unknown sections in the masks: {sorted(unknown)}")
+    width, height, fps = info(source)
+    tags, border = masks.get("tags"), masks.get("border")
+    held, fill_border = None, None
+
+    if tags or border:
+        templates, lowest, found = [], None, []
+        if tags:
+            wanted = {t["frame"] for t in tags["templates"]}
+            kept = {}
+            for i, frame in enumerate(frames(source, width, height)):
+                if i in wanted:
+                    kept[i] = text_only(frame)
+                if len(kept) == len(wanted):
+                    break
+            for t in tags["templates"]:
+                x, y, w, h = t["box"]
+                templates.append(kept[t["frame"]][y:y + h, x:x + w])
+        with ThreadPoolExecutor(4) as pool:
+            search = lambda f: find_tags(f, templates, tags.get("ignore", []))
+            for batch in batches(enumerate(frames(source, width, height)), 16):
+                if border:
+                    for i, frame in batch:
+                        if i >= border.get("from", 0):
+                            lowest = frame.copy() if lowest is None else np.minimum(lowest, frame)
+                if tags:
+                    found += pool.map(search, [frame for _, frame in batch])
+        if tags:
+            held = follow_tags(found, tags.get("find", .76), tags.get("follow", .5), tags.get("hold", 5))
+            print("frames with a covered tag:", sum(map(bool, held)))
+        if border:
+            fill_border = border_filler(border_mask(lowest, border))
+
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = folder / f"{name}.mp4", folder / f"{name}-unblurred.mp4"
+    if Path(source).resolve() in [p.resolve() for p in paths]:
+        raise SystemExit("The output would overwrite the source")
+    masked, reveal = (writer(p, source, width, height, fps) for p in paths)
+    def cover(job):
+        i, frame = job
+        frame = frame.copy()
+        if held:
+            # The neighbouring frames too, for tags that smear while the camera turns
+            cover_tags(frame, [t for tags_then in held[max(0, i - 2):i + 3] for t in tags_then],
+                       tags.get("pad", [9, 7, 14, 7]))
+        for item in masks.get("boxes", []):
+            if item["from"] <= i <= item["to"]:
+                fill_box(frame, item["box"], item.get("sides", "tblr"), item.get("smooth", 6))
+        if fill_border:
+            fill_border(frame)
+        return frame
+
+    count = 0
+    with ThreadPoolExecutor(4) as pool:
+        for batch in batches(enumerate(frames(source, width, height)), 16):
+            for (i, original), frame in zip(batch, pool.map(cover, batch)):
+                reveal.stdin.write(original.tobytes())
+                masked.stdin.write(frame.tobytes())
+                if i == 0:
+                    still = cv2.resize(frame, (1280, round(1280 * height / width)), interpolation=cv2.INTER_AREA)
+                    cv2.imwrite(str(folder / f"still-{name.removeprefix('clip-')}.jpg"), still,
+                                [cv2.IMWRITE_JPEG_QUALITY, 90])
+                count += 1
+    for process in (masked, reveal):
+        process.stdin.close()
+        if process.wait():
+            raise SystemExit("ffmpeg failed")
+    print(f"{count} frames, {float(count / fps):.2f} s")
+
+
+def sheet(source, out, first, last, step, crop):
+    width, height, _ = info(source)
+    x, y, w, h = crop or (0, 0, width, height)
+    scale = min(1, 640 / w)
+    tiles = []
+    for i, frame in enumerate(frames(source, width, height)):
+        if i > last:
+            break
+        if i >= first and (i - first) % step == 0:
+            tile = cv2.resize(frame[y:y + h, x:x + w], None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+            cv2.rectangle(tile, (0, 0), (52, 18), (0, 0, 0), -1)
+            cv2.putText(tile, str(i), (4, 14), cv2.FONT_HERSHEY_SIMPLEX, .5, (255, 255, 255), 1, cv2.LINE_AA)
+            tiles.append(tile)
+    if not tiles:
+        raise SystemExit("No frames in that range")
+    tiles += [np.zeros_like(tiles[0])] * (-len(tiles) % 3)
+    cv2.imwrite(str(out), np.vstack([np.hstack(tiles[i:i + 3]) for i in range(0, len(tiles), 3)]))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="command", required=True)
+    p = commands.add_parser("render")
+    for argument in ("source", "masks", "folder", "name"):
+        p.add_argument(argument)
+    p = commands.add_parser("sheet")
+    p.add_argument("source")
+    p.add_argument("out")
+    p.add_argument("--from", dest="first", type=int, default=0)
+    p.add_argument("--to", dest="last", type=int, default=10 ** 9)
+    p.add_argument("--step", type=int, default=10)
+    p.add_argument("--crop", type=lambda s: [int(n) for n in s.split(",")])
+    options = vars(parser.parse_args())
+    globals()[options.pop("command")](**options)
