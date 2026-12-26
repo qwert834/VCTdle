@@ -55,6 +55,13 @@ globalThis.VCTRules = (() => {
     return new Map([...saves].filter(([, game]) => careerOutcome(game)));
   }
 
+  // Saves follow release order, newest first. Leave unfinished attempts for Career.
+  function nextArchive(saves, today) {
+    for (const [p, game] of saves) {
+      if (p.date < today && !careerOutcome(game) && !game.guesses.length) return p;
+    }
+  }
+
   function careerScore(game, mean) {
     const outcome = careerOutcome(game);
     if (outcome === "lost") {
@@ -271,5 +278,5 @@ globalThis.VCTRules = (() => {
     return totals;
   }
 
-  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, careerResult, PLACEMENTS, careerOutcome, rankedSaves, careerScore, careerRank, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, otherPicks, stats };
+  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, careerResult, PLACEMENTS, careerOutcome, rankedSaves, nextArchive, careerScore, careerRank, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, otherPicks, stats };
 })();

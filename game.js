@@ -666,6 +666,30 @@
   }
 
   // The player card. Team, country and role are from the time of the play.
+  function careerSaves() {
+    return new Map(released.map(p => [p, p === puzzle ? game : readGame(p)]));
+  }
+
+  function showRewardProgress() {
+    const saves = careerSaves();
+    const played = rules.rankedSaves(saves).size;
+    const remaining = rules.PLACEMENTS - played;
+    $("reward-progress").hidden = remaining <= 0;
+    if (remaining > 0) {
+      $("reward-diamonds").replaceChildren(...Array.from({ length: rules.PLACEMENTS },
+        (_, i) => el("span", { className: i < played ? "complete" : "" })));
+      say(`Complete ${remaining} more ${remaining === 1 ? "puzzle" : "puzzles"} to reveal your rank`, "reward-remaining");
+    }
+    const next = rules.nextArchive(saves, today);
+    $("reward-another").hidden = !next;
+    if (next) {
+      const link = puzzleLink(next, $("reward"));
+      link.className = "pill";
+      link.textContent = "Play another puzzle";
+      $("reward-another").replaceChildren(link);
+    }
+  }
+
   function openReward() {
     if (!over()) return;
     const n = game.guesses.length;
@@ -685,6 +709,7 @@
     showNumbers("reward-numbers", stats);
     showPrediction(puzzleRank(puzzle, id));
     showResults(null);
+    showRewardProgress();
     say("", "reward-note");
     $("reward").showModal();
     showRewardPicks();
@@ -878,7 +903,7 @@
   }
 
   function renderStats() {
-    const saves = new Map(released.map(p => [p, p === puzzle ? game : readGame(p)]));
+    const saves = careerSaves();
     const s = rules.stats(released, today, p => saves.get(p));
     showNumbers("numbers", [["Played", s.played], ["+/- vs. Average", "—"], ["Daily streak", s.streak], ["Best streak", s.best]]);
     const scoreTile = $("numbers").children[1];

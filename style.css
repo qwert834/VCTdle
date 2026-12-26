@@ -970,6 +970,23 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 .clock .reel.rolling { transition: transform 0.45s cubic-bezier(0.34, 1.45, 0.55, 1); }
 .clock .colon { padding-inline: 1px; }
 .next-play small { color: var(--muted); }
+#reward-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.6em 1em;
+  border-top: 1px solid var(--line);
+  margin-top: 0.7em;
+  padding-top: 0.85em;
+  font-size: 0.94em;
+  text-align: center;
+}
+#reward-diamonds { display: flex; gap: 0.55em; }
+#reward-diamonds span { width: 0.65em; height: 0.65em; transform: rotate(45deg); border: 1px solid var(--muted); }
+#reward-diamonds .complete { background: var(--accent); border-color: var(--accent); }
+#reward-another .pill { width: 100%; margin-top: 0.65em; background: var(--accent); color: #0f1923; }
+#reward-another .pill:hover { filter: brightness(1.08); }
 #reward-note:not(:empty) { margin-top: 10px; white-space: pre-line; }
 #reward .actions { margin-top: 10px; }
 @media (min-width: 1200px) and (min-height: 760px) {

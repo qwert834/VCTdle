@@ -7,6 +7,25 @@ const path = require("node:path");
 require("../rules.js");
 const rules = globalThis.VCTRules;
 
+test("the player card counts placements and picks the latest untouched archive puzzle", () => {
+  const today = "2026-12-26";
+  const saves = new Map([
+    [{ date: today }, { guesses: [] }],
+    [{ date: "2026-12-25" }, { guesses: [null] }],
+    [{ date: "2026-12-24" }, { guesses: [null], finished: "Gave up" }],
+    [{ date: "2026-12-23" }, { guesses: [{}], finished: "Solved" }],
+    [{ date: "2026-12-22" }, { guesses: [] }],
+    [{ date: "2026-12-21" }, { guesses: [] }],
+  ]);
+  assert.equal(rules.rankedSaves(saves).size, 2);
+  const next = rules.nextArchive(saves, today);
+  assert.equal(next.date, "2026-12-22");
+  saves.get(next).guesses.push(null);
+  assert.equal(rules.nextArchive(saves, today).date, "2026-12-21");
+  saves.get(rules.nextArchive(saves, today)).finished = "Solved";
+  assert.equal(rules.nextArchive(saves, today), undefined);
+});
+
 test("giving up keeps the actual difference above the +5 minimum", () => {
   const loss = rules.giveUp({ guesses: Array(7).fill(null) }, true);
   assert.equal(rules.careerScore(loss, 1), 6);

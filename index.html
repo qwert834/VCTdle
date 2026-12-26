@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=175">
+  <link rel="stylesheet" href="style.css?v=176">
   <link rel="stylesheet" href="player.css?v=10">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -384,6 +384,11 @@
       <strong id="next-play" class="clock" role="timer" aria-label="Time until next play"></strong>
       <small>12:00 AM ET</small>
     </div>
+    <div id="reward-progress" hidden>
+      <div id="reward-diamonds" aria-hidden="true"></div>
+      <p id="reward-remaining"></p>
+    </div>
+    <div id="reward-another" hidden></div>
     <p id="reward-note" role="status"></p>
     <form method="dialog" class="actions">
       <button type="button" class="pill filled" id="reward-share">Share result</button>
@@ -431,11 +436,11 @@
   <script src="puzzles.js"></script>
   <script src="intel.js?v=7"></script>
   <script src="popularity.js"></script>
-  <script src="rules.js?v=24"></script>
+  <script src="rules.js?v=25"></script>
   <script src="difficulty.js?v=3"></script>
   <script src="player.js?v=11"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=102"></script>
+  <script src="game.js?v=103"></script>
   <script src="bullethell.js?v=96"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>
