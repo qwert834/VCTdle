@@ -146,7 +146,43 @@
     play.disabled = seek.disabled = true;
     level.append(volume);
     speaker.append(sound, level);
-    controls.append(play, seek, time, speaker);
+    // Expand the whole player so the masked canvas and controls stay together.
+    const fullscreen = button("clip-fullscreen", toggleFullscreen);
+    let expanded = false;
+    function syncFullscreen() {
+      const active = expanded || document.fullscreenElement === host;
+      fullscreen.title = active ? "Exit fullscreen" : "Enter fullscreen";
+      fullscreen.setAttribute("aria-label", fullscreen.title);
+    }
+    function expandInPage(on) {
+      expanded = on;
+      host.classList.toggle("clip-expanded", on);
+      if (on) document.addEventListener("keydown", escapeExpanded);
+      else document.removeEventListener("keydown", escapeExpanded);
+      syncFullscreen();
+    }
+    function escapeExpanded(event) {
+      if (event.key === "Escape") expandInPage(false);
+    }
+    async function toggleFullscreen() {
+      if (expanded) return expandInPage(false);
+      if (document.fullscreenElement === host) {
+        await document.exitFullscreen().catch(syncFullscreen);
+        return;
+      }
+      if (host.requestFullscreen && document.fullscreenEnabled !== false) {
+        try {
+          await host.requestFullscreen();
+          return;
+        } catch {
+          // Some embedded browsers deny fullscreen even on a button click.
+        }
+      }
+      if (host.contains(controls)) expandInPage(true);
+    }
+    host.onfullscreenchange = syncFullscreen;
+    syncFullscreen();
+    controls.append(play, seek, time, speaker, fullscreen);
     showVolume();
     host.replaceChildren(shown, big, controls);
 
@@ -421,6 +457,9 @@
         video.pause();
       },
       dispose() {
+        host.onfullscreenchange = null;
+        if (expanded) expandInPage(false);
+        if (document.fullscreenElement === host) document.exitFullscreen().catch(() => {});
         cancelReveal();
         video.pause();
         video.onerror = null;

@@ -85,7 +85,7 @@
 
 /* The speaker, and the volume slider that stands on it while it's pointed at, tapped or has the keyboard */
 .clip-sound { position: relative; display: flex; flex: none; }
-.clip-speaker, .clip-toggle {
+.clip-speaker, .clip-toggle, .clip-fullscreen {
   flex: none;
   width: 36px;
   height: 36px;
@@ -119,7 +119,27 @@
 .clip-sound:is(:hover, :active) .clip-level { visibility: visible; opacity: 1; }
 .clip-sound:has(:focus-visible) .clip-level { visibility: visible; opacity: 1; }
 @media (hover: none) { .clip-sound:focus-within .clip-level { visibility: visible; opacity: 1; } }
-.clip-toggle { background: center / 24px no-repeat; }
+.clip-toggle, .clip-fullscreen { background: center / 24px no-repeat; }
+.clip-fullscreen {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4'%3E%3Cpath d='M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6'/%3E%3C/svg%3E");
+}
+.clip-fullscreen[aria-label="Exit fullscreen"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4'%3E%3Cpath d='M4 10h6V4m4 0v6h6m0 4h-6v6m-4 0v-6H4'/%3E%3C/svg%3E");
+}
+#video:is(:fullscreen, .clip-expanded) {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  background: black;
+}
+html:has(#video.clip-expanded) { overflow: hidden; }
+#video:is(:fullscreen, .clip-expanded) .clip-controls {
+  padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
 .clip-toggle:disabled { opacity: 0.55; cursor: wait; }
 :is(.clip-toggle, .clip-play)[aria-label="Play"] {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M8 4.5v15L20 12z'/%3E%3C/svg%3E");

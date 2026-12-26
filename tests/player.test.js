@@ -59,6 +59,53 @@ test("Firefox on Android shows the video itself, unless names have to be covered
   assert.equal(shows(desktop, []), "canvas");
 });
 
+test("fullscreen keeps the masked player and follows browser exits", async () => {
+  const { host, video, document } = playerFor({ file: "test.mp4" });
+  const [frame, , controls] = host.children;
+  const fullscreen = controls.children.at(-1);
+  host.requestFullscreen = async () => {
+    document.fullscreenElement = host;
+    host.onfullscreenchange();
+  };
+  document.exitFullscreen = async () => {
+    document.fullscreenElement = null;
+    host.onfullscreenchange();
+  };
+  video.currentTime = 5;
+  assert.equal(fullscreen.attributes["aria-label"], "Enter fullscreen");
+  await fullscreen.onclick();
+  assert.equal(document.fullscreenElement, host);
+  assert.equal(frame.tag, "canvas");
+  assert.equal(fullscreen.attributes["aria-label"], "Exit fullscreen");
+  await fullscreen.onclick();
+  assert.equal(document.fullscreenElement, null);
+  await fullscreen.onclick();
+  await document.exitFullscreen(); // browser Escape
+  assert.equal(fullscreen.title, "Enter fullscreen");
+  assert.equal(video.currentTime, 5);
+});
+
+test("denied fullscreen fills the page and Escape restores it", async () => {
+  const { host, document } = playerFor({ file: "test.mp4" });
+  const fullscreen = host.children[2].children.at(-1);
+  const classes = new Set();
+  host.classList.toggle = (name, on) => on ? classes.add(name) : classes.delete(name);
+  const keys = new EventTarget();
+  document.addEventListener = keys.addEventListener.bind(keys);
+  document.removeEventListener = keys.removeEventListener.bind(keys);
+  host.requestFullscreen = async () => { throw new Error("Blocked"); };
+  await fullscreen.onclick();
+  assert.ok(classes.has("clip-expanded"));
+  keys.dispatchEvent(Object.assign(new Event("keydown"), { key: "Escape" }));
+  assert.equal(classes.size, 0);
+  assert.equal(fullscreen.title, "Enter fullscreen");
+  delete host.requestFullscreen;
+  await fullscreen.onclick();
+  assert.equal(fullscreen.title, "Exit fullscreen");
+  await fullscreen.onclick();
+  assert.equal(classes.size, 0);
+});
+
 test("playback icons and accessible labels follow playback and seeking", () => {
   const { host, video } = playerFor({ file: "test.mp4" });
   const [, center, controls] = host.children;
@@ -89,7 +136,7 @@ test("optional audio does not remove local masks or reveal names", () => {
   Object.assign(video, { videoWidth: 160, videoHeight: 90, duration: 11, readyState: 2 });
   video.onloadedmetadata();
   video.onloadeddata();
-  const speaker = host.children.at(-1).children.at(-1);
+  const speaker = host.children.at(-1).children[3];
   const [sound] = speaker.children;
   assert.equal(speaker.hidden, true);
   sound.onclick();
@@ -116,7 +163,7 @@ test("the volume slider unlocks with the sound and is remembered", async () => {
   const open = async options => {
     const view = playerFor({ file: "test.mp4", start: 1, end: 10 }, { storage, ...options });
     await new Promise(done => setTimeout(done, 5));
-    const speaker = view.host.children.at(-1).children.at(-1);
+    const speaker = view.host.children.at(-1).children[3];
     const [sound, level] = speaker.children;
     const [volume] = level.children;
     const says = () => sound.attributes["aria-label"];
