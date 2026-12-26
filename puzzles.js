@@ -34,7 +34,7 @@ window.PUZZLES = [
   {
     id: 128,
     matchId: "644660", round: 20,
-    date: "2026-12-28",
+    date: "2026-12-29",
     title: "An ace on Split",
     event: "VCT 2026 Pacific Stage 1",
     player: { id: "4056", name: "Sylvan", team: "Team Secret", region: "Pacific", country: "South Korea", role: "Controller" },
@@ -43,6 +43,19 @@ window.PUZZLES = [
     clip: { file: "clips/batch 2/clip-128.mp4", reveal: "clips/batch 2/clip-128-unblurred.mp4", start: 0, end: 19.4, censored: true },
     summary: "Sylvan won round 20 for Team Secret against Global Esports on Split, VCT 2026 Pacific Stage 1.",
     stats: [["ACS", "210"], ["K:D", "1.07"], ["ADR", "135.9"], ["Most kills", "23"]],
+  },
+  {
+    id: 130,
+    matchId: "84645", round: 9,
+    date: "2026-12-28",
+    title: "An ace on Icebox",
+    event: "VCT 2022 Masters Reykjavík",
+    player: { id: "999", name: "Laz", team: "ZETA DIVISION", region: "Pacific", country: "Japan", role: "Sentinel" },
+    agent: "Chamber", map: "Icebox", still: "stills/130.jpg",
+    prediction: "Ascendant",
+    clip: { file: "clips/batch 2/clip-130.mp4", reveal: "clips/batch 2/clip-130-unblurred.mp4", start: 0, end: 17.8, censored: true },
+    summary: "Laz aced FNATIC in round 9 for ZETA DIVISION on Icebox, VCT 2022 Masters Reykjavík.",
+    stats: [["ACS", "215"], ["K:D", "1.05"], ["ADR", "139.9"], ["Most kills", "29"]],
   },
   {
     id: 22,

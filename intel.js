@@ -22,6 +22,10 @@ window.INTEL = {
       logo: "https://owcdn.net/img/603bfd7bf3f54.png",
       place: "Berlin, Germany", coordinates: "52°31'N, 13°24'E",
     },
+    "VCT 2022 Masters Reykjavík": {
+      logo: "https://owcdn.net/img/603bfd7bf3f54.png",
+      place: "Reykjavík, Iceland", coordinates: "64°08'N, 21°56'W",
+    },
     "VCT 2023 Masters Tokyo": {
       logo: "https://owcdn.net/img/603bfd7bf3f54.png",
       place: "Tokyo, Japan", coordinates: "35°41'N, 139°42'E",
