@@ -87,10 +87,10 @@ function graph(rows, series, text, unit = "") {
   }).join("");
   const columns = rows.map((r,i) => {
     const label = title(r) + ": " + series.map(([name,about,value]) => about + " " + text(r,name,value(r))).join(", ");
-    return `<div class="day" aria-label="${label}" role="img">
+    return `<div class="day" aria-label="${label}" role="img"${r.tick ? ' tabindex="0"' : ""}>
       ${series.map(([name,,value]) => value(r) === null ? "" : `<i class="${name}" style="bottom:${(100*value(r)/top).toFixed(2)}%"></i>`).join("")}
       <div class="tip${i >= rows.length/2 ? " left" : ""}"><b>${title(r)}</b>${series.map(([name,about,value]) => `<span><i class="${name}"></i>${about}<b>${text(r,name,value(r))}</b></span>`).join("")}</div>
-      ${i % Math.ceil(rows.length/5) === 0 ? "<small>"+date(r.day)+"</small>" : ""}</div>`;
+      ${i % Math.ceil(rows.length/5) === 0 ? "<small>"+(r.tick ?? date(r.day))+"</small>" : ""}</div>`;
   }).join("");
   const ticks = [top,top/2,0].map(n => `<span class="tick" style="bottom:${100*n/top}%">${number(n)}${unit}</span>`).join("");
   return `<div class="chart">${ticks}<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${columns}</div>`;
@@ -117,7 +117,20 @@ function bars(title, list, nameOf, most = 8) {
     rest.length ? row(`${rest.length} more`,rest.reduce((n,[,visits]) => n + visits,0)) : ""}</ul></div>`;
 }
 
-export function render({ today, firstDay, totals, rows, weeks = [], games, shares, streaks, arrivals, sources, bulletHell }, puzzles, upcoming = [], photos = {}) {
+function hourlyChart({ day, hours }, firstDay, today) {
+  const peak = Math.max(...hours.map(h => h.users ?? 0));
+  const rows = hours.map(h => ({ ...h, tick: h.label.replace(/ E[DS]T$/, "") }));
+  const count = n => n === null ? "—" : number(n);
+  return `<section id="hourly"><div class="line"><h2>Players per hour</h2>
+    <form action="/analytics#hourly" method="get"><input aria-label="Activity date" type="date" name="day" min="${firstDay}" max="${today}" value="${day}" required><button>View day</button></form></div>
+    <p>Eastern time · Peak <b>${number(peak)}</b>${peak ? " at " + hours.find(h => h.users === peak).label : ""}</p>
+    ${graph(rows, [["fresh","Players",h => h.users]], (_,__,n) => count(n))}
+    <p>Each player counts once per hour when they start or finish a puzzle.</p>
+    <details><summary>Hourly breakdown</summary><table><thead><tr><th>Hour (ET)</th><th>Unique players</th></tr></thead>
+    <tbody>${hours.map(h => `<tr><th scope="row">${h.label}</th><td>${count(h.users)}</td></tr>`).join("")}</tbody></table></details></section>`;
+}
+
+export function render({ today, firstDay, activity, totals, rows, weeks = [], games, shares, streaks, arrivals, sources, bulletHell }, puzzles, upcoming = [], photos = {}) {
   const current = rows.at(-1) ?? { active: 0, fresh: 0 };
   const complete = rows.slice(0,-2);
   const sum = key => complete.reduce((n,r) => n + r[key],0);
@@ -194,6 +207,10 @@ th small,th a{margin:0 6px}thead{font-size:14px}details{margin-top:6px}
 @media(max-width:660px){.grid{grid-template-columns:1fr 1fr}.chart{height:170px;margin-left:40px}.day>small{font-size:11px}.day>i{width:4px;height:4px;margin:0 0 -2px -2px;box-shadow:none}.tip{width:170px;white-space:normal;transform:translateX(-20%)}.tip.left{transform:translateX(20%)}body{font-size:15px}}
 header button{background:#293947;color:white;font:inherit;padding:8px 14px;border:0;cursor:pointer}
 header button:hover{background:#425260}
+#hourly{scroll-margin-top:16px}#hourly form{display:flex;gap:8px;flex-wrap:wrap}
+#hourly input,#hourly button{font:inherit;padding:7px 12px;color-scheme:dark;background:#0b1218;color:white;border:1px solid #52606a}
+#hourly button{background:#52e2ca;color:#0b1218;border-color:transparent;cursor:pointer}#hourly button:hover{background:#83f1de}
+#hourly .day:focus .tip{display:block}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:16px}
 .card{padding:0;border-top-color:#9981f4;color:#abbac6}.card .still{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#0b1218}
 .card .body{padding:14px 16px 16px}.card strong{font-size:28px}.rank{color:#bbaaff;font-weight:bold}img.rank{width:44px;height:44px;object-fit:contain}
@@ -218,6 +235,7 @@ ${chart}
 <details><summary>Daily breakdown</summary><div class="scroll"><table><thead><tr><th>Date</th><th>Active</th><th>New</th><th>Returning</th><th>Back next day</th><th>Back 7 days later</th></tr></thead><tbody>
 ${rows.map((r,i)=>`<tr><th>${date(r.day)}</th><td>${number(r.active)}</td><td>${number(r.fresh)}</td><td>${number(r.active-r.fresh)}${share(r.active-r.fresh,r.active)}</td><td>${i<complete.length?rate(r.retained,r.fresh):"—"}</td><td>${r.week != null ? rate(r.week,r.fresh) : "—"}</td></tr>`).reverse().join("")}
 </tbody></table></div></details></section>
+${activity ? hourlyChart(activity, firstDay, today) : ""}
 <section><div class="line"><h2>Retention</h2><div class="key"><span>Overall</span>${kept.map(([name,title]) => `<span><i class="${name}"></i> <b>${overall[name]}</b> ${title.toLowerCase()}</span>`).join("")}</div></div>
 <p>The share of each day's new players who played again the next day, and exactly 7 days later</p>
 ${retention || "<p>The first day shows up here two days later.</p>"}

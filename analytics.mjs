@@ -124,14 +124,20 @@ export async function report(db, now = Date.now(), puzzles = []) {
   const [visits, games] = await db.batch([
     // For each day: who was active, who was new, how many of those came back the next day, who was
     // new exactly a week before, and who hasn't been seen since. Reads each start and result once, because D1 bills by the row.
-    db.prepare(`WITH visits AS (SELECT DISTINCT player, ${easternDay("at")} AS day FROM (${activity})),
+    // Keep UTC hours distinct through the fall clock change. Both charts share the same scan.
+    db.prepare(`WITH hours AS MATERIALIZED (
+        SELECT DISTINCT player, unixepoch(at) / 3600 AS hour, ${easternDay("at")} AS day FROM (${activity})
+      ), counts AS (SELECT day, hour, COUNT(*) AS users FROM hours GROUP BY day, hour),
+      hourly AS (SELECT day, json_group_object(hour, users) AS buckets FROM counts GROUP BY day),
+      visits AS (SELECT DISTINCT player, day FROM hours),
       seen AS (SELECT day, MIN(day) OVER mine AS first, MAX(day) OVER mine AS last, LEAD(day) OVER (mine ORDER BY day) AS next
-        FROM visits WINDOW mine AS (PARTITION BY player))
-      SELECT day, COUNT(*) AS active, SUM(day = first) AS fresh,
+        FROM visits WINDOW mine AS (PARTITION BY player)),
+      daily AS (SELECT day, COUNT(*) AS active, SUM(day = first) AS fresh,
         COUNT(*) FILTER (WHERE day = first AND next = date(day, '+1 day')) AS retained,
         COUNT(*) FILTER (WHERE first = date(day, '-7 days')) AS weekLater,
         SUM(day = last) AS latest, SUM(day = last AND first < last) AS latestReturning
-      FROM seen GROUP BY day`).bind(cutoff, cutoff),
+      FROM seen GROUP BY day)
+      SELECT daily.*, buckets FROM daily JOIN hourly USING(day)`).bind(cutoff, cutoff),
     // Puzzle performance covers the full archive, independent of the audience reporting window.
     db.prepare(`WITH games AS (SELECT puzzle,player FROM starts UNION SELECT puzzle,player FROM results)
       SELECT puzzle, COUNT(*) AS started, COUNT(finished) AS finished, COALESCE(SUM(solved),0) AS won,
@@ -185,7 +191,23 @@ export async function report(db, now = Date.now(), puzzles = []) {
     day: stamp(Date.parse(firstDay) + i * 7 * 86400000).slice(0, 10), fresh: 0
   }));
   for (const { day, fresh } of visits.results) if (weeks[weekOf(day)]) weeks[weekOf(day)].fresh += fresh;
-  return { today, firstDay, totals, rows, weeks, games: games.results, shares, streaks, arrivals, bulletHell };
+  const hourly = Object.fromEntries(visits.results.map(r => [r.day, JSON.parse(r.buckets)]));
+  return { today, firstDay, hourly, asOf: now, totals, rows, weeks, games: games.results, shares, streaks, arrivals, bulletHell };
+}
+
+export function hourlyActivity({ today, firstDay, hourly, asOf }, selected) {
+  const day = selected >= firstDay && selected <= today && /^\d{4}-\d\d-\d\d$/.test(selected)
+    && Number.isFinite(Date.parse(selected)) && stamp(Date.parse(selected)).startsWith(selected) ? selected : today;
+  const tomorrow = stamp(Date.parse(day) + 86400000).slice(0, 10);
+  const midnight = date => Date.parse(boundary(date).replace(" ", "T") + "Z") / 3600000;
+  const start = midnight(day), length = midnight(tomorrow) - start;
+  const clock = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric",
+    timeZoneName: length === 25 ? "short" : undefined });
+  const hours = Array.from({ length }, (_, i) => {
+    const hour = start + i, ms = hour * 3600000;
+    return { label: clock.format(ms), users: ms > asOf ? null : hourly[day]?.[hour] ?? 0 };
+  });
+  return { day, hours };
 }
 
 // Where visits came from in the last 7 days, from the Cloudflare Web Analytics that index.html already loads.
@@ -223,7 +245,7 @@ export async function savedReport(db, now = Date.now(), puzzles = [], env = {}) 
   const saved = await db.prepare("SELECT made, report FROM saved_report WHERE id = 1").first();
   if (saved && now >= saved.made && now - saved.made < KEEP) {
     const data = JSON.parse(saved.report);
-    if (data.today === eastern.format(now)) return data;
+    if (data.today === eastern.format(now) && data.hourly) return data;
   }
   const [data, sources] = await Promise.all([report(db, now, puzzles), visitSources(env, now)]);
   data.sources = sources;
@@ -252,6 +274,7 @@ export async function dashboard(request, env, schedule) {
     if (request.method === "POST") return await submit(request, env, key, now, headers);
     if (!(await validSession(request, key, now))) return new Response(login(), { headers });
     const data = await savedReport(env.RESULTS, Date.now(), schedule.puzzles, env);
+    data.activity = hourlyActivity(data, new URL(request.url).searchParams.get("day"));
     const all = [...schedule.puzzles].sort((a,b) => a.date.localeCompare(b.date));
     const puzzles = all.filter(p => p.date <= data.today);
     // Upcoming puzzles keep the archive numbers they will have, after the released ones.

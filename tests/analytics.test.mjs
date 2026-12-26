@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { dashboard, report, savedReport, careerRanks, visitSources } from "../analytics.mjs";
+import { dashboard, report, savedReport, careerRanks, visitSources, hourlyActivity } from "../analytics.mjs";
 import { render } from "../analytics-view.mjs";
 import worker from "../worker.js";
 
@@ -191,6 +191,29 @@ test("counts browsers once, handles Eastern DST, unfinished games and first-gues
   assert.doesNotMatch(html,/Mar 1[56]: Next day/); // not a full day yet
   assert.doesNotMatch(html,/<details class="archive-toggle">/);
   assert.doesNotMatch(html,/alpha|bravo|charlie|<name>/);
+  sql.close();
+});
+
+test("hourly activity counts distinct players across starts and finishes in each Eastern hour", async () => {
+  const {db,sql} = fixture();
+  sql.exec(`INSERT INTO starts VALUES (1,'a','2027-11-07 05:00:00'),(2,'a','2027-11-07 05:40:00'),
+    (1,'b','2027-11-07 05:59:59'),(1,'c','2027-11-08 05:00:00');
+    INSERT INTO results VALUES (1,'a',2,1,'2027-11-07 05:30:00'),(2,'a',3,1,'2027-11-07 06:00:00');`);
+  const data = await report(db,Date.parse("2027-11-08T06:20:00Z"));
+  const fall = hourlyActivity(data,"2027-11-07");
+  assert.equal(fall.hours.length,25);
+  assert.deepEqual(fall.hours.slice(0,4).map(h=>h.users),[0,2,1,0]);
+  assert.notEqual(fall.hours[1].label,fall.hours[2].label);
+  assert.equal(hourlyActivity(data,"2027-03-14").hours.length,23);
+  for (const day of [null,"2027-02-30","2026-12-20","2027-11-09"]) {
+    const current = hourlyActivity(data,day);
+    assert.equal(current.day,data.today);
+    assert.deepEqual(current.hours.slice(0,3).map(h=>h.users),[1,0,null]);
+  }
+  const html = render({...data,activity:fall},[]);
+  assert.match(html,/name="day" min="2026-12-21" max="2027-11-08" value="2027-11-07"/);
+  assert.match(html,/1 AM EDT: Players 2/);
+  assert.match(html,/1 AM EST: Players 1/);
   sql.close();
 });
 
