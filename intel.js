@@ -73,6 +73,9 @@ window.INTEL = {
     "VCT 2025 China Stage 2": {
       logo: "https://owcdn.net/img/65dd97cea9a25.png",
     },
+    "VCT 2025 Americas Stage 2": {
+      logo: "https://owcdn.net/img/640f5ab71dfbb.png",
+    },
     "VCT 2026 Pacific Stage 1": {
       logo: "https://owcdn.net/img/640f5ae002674.png",
     },
