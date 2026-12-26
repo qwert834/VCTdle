@@ -117,7 +117,7 @@ function bars(title, list, nameOf, most = 8) {
     rest.length ? row(`${rest.length} more`,rest.reduce((n,[,visits]) => n + visits,0)) : ""}</ul></div>`;
 }
 
-export function render({ today, firstDay, totals, rows, weeks = [], games, shares, streaks, arrivals, sources }, puzzles, upcoming = [], photos = {}) {
+export function render({ today, firstDay, totals, rows, weeks = [], games, shares, streaks, arrivals, sources, bulletHell }, puzzles, upcoming = [], photos = {}) {
   const current = rows.at(-1) ?? { active: 0, fresh: 0 };
   const complete = rows.slice(0,-2);
   const sum = key => complete.reduce((n,r) => n + r[key],0);
@@ -236,6 +236,9 @@ ${!sources ? "<p>Cloudflare Web Analytics couldn't be read. Try again in a minut
 <section><h2>Shared links</h2>
 ${boxes([["Opened a shared link",arrivals ? number(arrivals.opened) : "—"],["Hadn't played before",arrivals ? number(arrivals.fresh) + share(arrivals.fresh,arrivals.opened) : "—"],["Then played",arrivals ? number(arrivals.played) + share(arrivals.played,arrivals.fresh) : "—"]])}
 <p>Each browser counts once, since ${date(SHARES_SINCE)}. "Then played" is how many new players sharing has brought in.</p></section>
+<section><h2>Bullet hell players</h2>
+${boxes([["Today",bulletHell ? number(bulletHell.today) : "—"],["Last 7 days",bulletHell ? number(bulletHell.weekly) : "—"],["All time",bulletHell ? number(bulletHell.total) : "—"]])}
+<p>Browsers that pressed Play in Wingman's bullet hell${bulletHell?.since ? `, counted since ${date(bulletHell.since)}` : ". No one has been counted yet"}. Each counts once per box, however many games it plays.</p></section>
 <section class="performance"><h2>Puzzle performance</h2><div class="scroll"><table id="puzzle-performance"><thead><tr><th>Puzzle</th><th>Started</th><th>Finished</th><th>Completion</th><th>Wins / finishes</th><th>Avg turns on wins</th><th>Shared</th></tr></thead>
 <tbody>${entries}</tbody></table></div>
 ${puzzles.length > 3 ? `<details class="archive-toggle"><summary aria-controls="puzzle-performance"><span class="expand">Show all ${puzzles.length} puzzles</span><span class="collapse">Show latest 3 puzzles</span></summary></details>` : ""}

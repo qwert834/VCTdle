@@ -407,3 +407,20 @@ test("the dashboard works when visit sources can't be read", async t => {
   assert.match(render({...data,sources:undefined},[]),/Web Analytics couldn't be read/); // a copy saved before sources existed
   sql.close();
 });
+
+test("bullet hell players are counted once per period, and the report works without their table", async () => {
+  const {db,sql} = fixture();
+  const now = Date.parse("2027-01-05T17:00:00Z");
+  assert.match(render(await report(db,now),[]),/Bullet hell players<\/h2>\s*<div class="stats"><div><small>Today<\/small><b>0<\/b>[\s\S]*No one has been counted yet/);
+  sql.exec(`INSERT INTO bullet_hell VALUES ('2026-12-25','a'),('2026-12-29','b'),('2026-12-30','a'),('2026-12-30','c'),
+    ('2027-01-05','a'),('2027-01-05','d')`);
+  const data = await report(db,now);
+  assert.deepEqual({...data.bulletHell},{total:4,weekly:3,today:2,since:"2026-12-25"});
+  assert.equal(data.totals.total,0); // not mixed up with the daily puzzle's players
+  assert.match(render(data,[]),/Today<\/small><b>2<\/b>.*Last 7 days<\/small><b>3<\/b>.*All time<\/small><b>4<\/b>[\s\S]*counted since Dec 25/);
+  sql.exec("DROP TABLE bullet_hell");
+  const without = await report(db,now);
+  assert.equal(without.bulletHell,null);
+  assert.match(render(without,[]),/Bullet hell players<\/h2>\s*<div class="stats"><div><small>Today<\/small><b>—/);
+  sql.close();
+});

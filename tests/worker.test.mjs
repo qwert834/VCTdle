@@ -272,3 +272,30 @@ test("a game played in the minute before midnight counts, on the puzzle's own da
   assert.equal(saved("results", "finished", "d"), "2026-07-02 04:00:30");
   sql.close();
 });
+
+test("bullet hell counts each browser once per Eastern day, with its own limit", async t => {
+  const sql = new DatabaseSync(":memory:"), keys = [];
+  sql.exec(await readFile(new URL("../results.sql", import.meta.url), "utf8"));
+  const site = {
+    RESULT_LIMIT: { limit: async ({ key }) => ({ success: keys.push(key) <= 4 }) },
+    RESULTS: { prepare: query => ({ bind: (...values) => ({ run: async () => sql.prepare(query).run(...values) }) }) },
+  };
+  const send = async (body, method = "POST") => (await worker.fetch(new Request("https://example.test/api/bullet-hell", {
+    method, headers: { "CF-Connecting-IP": "192.0.2.1" }, ...(method === "POST" && { body }),
+  }), site)).status;
+  const player = letter => JSON.stringify({ player: letter.repeat(16) });
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-26T04:59:59Z") });
+  assert.equal(await send(undefined, "GET"), 405);
+  for (const bad of ["{", "null", "{}", '{"player":"x"}', '{"player":5}']) assert.equal(await send(bad), 400);
+  assert.equal(keys.length, 0);
+  assert.equal(await send(player("a")), 200);
+  assert.equal(await send(player("a")), 200);
+  assert.equal(await send(player("b")), 200);
+  t.mock.timers.setTime(Date.parse("2026-12-26T05:00:00Z"));
+  assert.equal(await send(player("a")), 200);
+  assert.equal(await send(player("c")), 429);
+  assert.deepEqual(sql.prepare("SELECT day, COUNT(*) AS n FROM bullet_hell GROUP BY day").all().map(row => [row.day, row.n]),
+    [["2026-12-25", 2], ["2026-12-26", 1]]);
+  assert.equal(keys[0], "bullet-hell 192.0.2.1");
+  sql.close();
+});

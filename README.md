@@ -62,7 +62,7 @@ On Windows, `py play.py` also works. Use `--no-browser` to skip opening a tab. V
 
 [play.py](play.py) serves the checkout, including the local schedule. Clips and public results come from [vctdle.org](https://vctdle.org/) and need internet access. No Cloudflare credentials or local MP4s are required.
 
-The preview discards starts, finishes, shares and shared-link arrivals. Local shares omit the puzzle link. The Python server does not run the Worker or D1, so personalized ranks may be unavailable. Use the automated tests for Career scoring and private analytics.
+The preview discards starts, finishes, shares, shared-link arrivals and bullet hell plays. Local shares omit the puzzle link. The Python server does not run the Worker or D1, so personalized ranks may be unavailable. Use the automated tests for Career scoring and private analytics.
 
 ## Publish a puzzle
 
@@ -154,6 +154,7 @@ A random browser ID lets the Worker count each browser once per puzzle. A player
 | `GET /api/career` | Returns combined daily and archive winner averages, the bonus per completed puzzle and counts of ranked browsers by adjusted score. |
 | `POST /api/share` | Counts a Share Result press once per browser per puzzle. |
 | `POST /api/arrival` | Counts a visit through a shared `?s` link once per browser. |
+| `POST /api/bullet-hell` | Counts a browser that plays Wingman's bullet hell once per Eastern day. |
 
 ## Analytics
 
@@ -163,6 +164,7 @@ The [private dashboard](https://vctdle.org/analytics) uses a one-minute report c
 - **Streaks** count consecutive release-day wins through today or yesterday.
 - **Where visits come from** lists the sites, apps and countries behind the last 7 days of visits, read from Cloudflare Web Analytics.
 - **Shared links** tracks opens, first-time visitors and how many subsequently played. Share tracking began December 24, 2026.
+- **Bullet hell players** counts browsers that pressed Play today, in the last 7 days and overall.
 - **Puzzle performance** shows the three newest releases by default. Expand the table for all released puzzles. Totals include archive plays, and turns include skips.
 - **Upcoming puzzles** shows scheduled answers, difficulty predictions, stats, stills and puzzle numbers. Keep the dashboard private.
 

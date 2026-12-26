@@ -46,6 +46,13 @@ CREATE TABLE IF NOT EXISTS arrivals (
   arrived TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- One row per browser and day (Eastern Time) that played Wingman's bullet hell, sent when Play is first pressed that day.
+CREATE TABLE IF NOT EXISTS bullet_hell (
+  day TEXT NOT NULL,
+  player TEXT NOT NULL,
+  PRIMARY KEY (day, player)
+);
+
 -- Running totals per puzzle, which the game reads instead of adding up every result: finished games, solved
 -- games, the guesses those took, and how many games guessed each pro. The Worker adds each result as it saves it.
 CREATE TABLE IF NOT EXISTS totals (

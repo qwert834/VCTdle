@@ -152,8 +152,8 @@ export async function report(db, now = Date.now(), puzzles = []) {
     SELECT length, COUNT(*) AS players FROM streaks WHERE last >= ?
       AND player NOT IN (SELECT player FROM dailies WHERE day = ? AND solved = 0) GROUP BY length`).bind(dates, yesterday, today)]);
   // Each on its own, so that the report still works before its table exists
-  const optional = async query => {
-    try { return (await db.batch([db.prepare(query)]))[0].results; }
+  const optional = async (query, ...values) => {
+    try { return (await db.batch([values.length ? db.prepare(query).bind(...values) : db.prepare(query)]))[0].results; }
     catch { return null; } // results.sql hasn't been run since the table was added
   };
   const shares = await optional("SELECT puzzle, COUNT(*) AS shared FROM shares GROUP BY puzzle");
@@ -162,6 +162,9 @@ export async function report(db, now = Date.now(), puzzles = []) {
       COUNT(*) FILTER (WHERE first >= arrived) AS played
     FROM arrivals LEFT JOIN (SELECT player, MIN(at) AS first FROM
       (SELECT player, started AS at FROM starts UNION ALL SELECT player, finished FROM results) GROUP BY player) USING (player)`))?.[0] ?? null;
+  // Who played Wingman's bullet hell: today, in the last 7 days and ever, and the first day anyone was counted
+  const bulletHell = (await optional(`SELECT COUNT(DISTINCT player) AS total, COUNT(DISTINCT player) FILTER (WHERE day >= ?) AS weekly,
+      COUNT(DISTINCT player) FILTER (WHERE day = ?) AS today, MIN(day) AS since FROM bullet_hell`, days[23], today))?.[0] ?? null;
   // Everyone is counted once, on the last day they played.
   const since = (day, column) => visits.results.reduce((sum, row) => row.day >= day ? sum + row[column] : sum, 0);
   const totals = {
@@ -182,7 +185,7 @@ export async function report(db, now = Date.now(), puzzles = []) {
     day: stamp(Date.parse(firstDay) + i * 7 * 86400000).slice(0, 10), fresh: 0
   }));
   for (const { day, fresh } of visits.results) if (weeks[weekOf(day)]) weeks[weekOf(day)].fresh += fresh;
-  return { today, firstDay, totals, rows, weeks, games: games.results, shares, streaks, arrivals };
+  return { today, firstDay, totals, rows, weeks, games: games.results, shares, streaks, arrivals, bulletHell };
 }
 
 // Where visits came from in the last 7 days, from the Cloudflare Web Analytics that index.html already loads.

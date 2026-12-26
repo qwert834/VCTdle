@@ -992,6 +992,7 @@
     canvas.focus();
     last = performance.now();
     frame = requestAnimationFrame(tick);
+    dialog.dispatchEvent(new Event("bh-start")); // game.js counts who plays
   }
   play.addEventListener("click", start);
 

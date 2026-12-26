@@ -439,6 +439,16 @@
       body: JSON.stringify({ puzzle: puzzle.id, player: playerId() }),
     }).then(response => { if (response.ok) save(sent, true); }).catch(() => { /* offline: it isn't counted */ });
   }
+  // Playing Wingman's bullet hell counts once per day, so we can see how many people play it.
+  function sendBulletHell() {
+    const sent = "guess-the-pro:bullet-hell", day = rules.dayKey();
+    if (load(sent, "") === day) return;
+    fetch("/api/bullet-hell", {
+      method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+      body: JSON.stringify({ player: playerId() }),
+    }).then(response => { if (response.ok) save(sent, day); }).catch(() => { /* offline: the next game tries again */ });
+  }
+  $("bullet-hell").addEventListener("bh-start", sendBulletHell);
   let sending = Promise.resolve();
   function sendResult() {
     const sent = `guess-the-pro:sent:${puzzle.id}`;
