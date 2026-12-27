@@ -32,6 +32,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 138,
+    matchId: "184522", round: 29,
+    date: "2027-01-06",
+    title: "An ace on Ascent",
+    event: "VCT 2023 Pacific League",
+    player: { id: "804", name: "BuZz", team: "DRX", region: "Pacific", country: "South Korea", role: "Duelist" },
+    agent: "Jett", map: "Ascent", still: "stills/138.jpg",
+    prediction: "Platinum",
+    clip: { file: "clips/batch 2/clip-138.mp4", reveal: "clips/batch 2/clip-138-unblurred.mp4", start: 0, end: 11.9, censored: true },
+    summary: "BuZz aced Paper Rex in round 29 for DRX on Ascent, VCT 2023 Pacific League.",
+    stats: [["ACS", "224"], ["K:D", "1.16"], ["ADR", "144.5"], ["Most kills", "36"]],
+  },
+  {
     id: 128,
     matchId: "644660", round: 20,
     date: "2027-01-05",
