@@ -57,7 +57,7 @@ import numpy as np
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 WORKERS = min(16, max(4, (os.cpu_count() or 4) // 2))  # hyperthreads only fight over the cache
 PART = 120  # frames encoded together, and redone together
-VERSION = 1  # raise it when a change here makes remembered results wrong
+VERSION = 2  # raise it when a change here makes remembered results wrong
 cv2.setNumThreads(1)  # the workers already use every core
 
 
@@ -173,7 +173,9 @@ ENCODE = [*VIDEO, *FILE]
 def part_writer(path, width, height, fps):
     return subprocess.Popen(
         [FFMPEG, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{width}x{height}",
-         "-r", str(fps), "-i", "-", "-vf", "setsar=1", *VIDEO, "-video_track_timescale", str(fps.numerator * 16),
+         "-r", str(fps), "-i", "-",
+         # Raw frames don't say which colours they use, and ffmpeg would convert them from the wrong ones
+         "-vf", "setparams=colorspace=bt709:range=tv,setsar=1", *VIDEO, "-video_track_timescale", str(fps.numerator * 16),
          "-f", "mp4", str(path)], stdin=subprocess.PIPE)
 
 
