@@ -32,6 +32,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 135,
+    matchId: "12552", round: 13,
+    date: "2027-01-03",
+    title: "Four kills on Icebox",
+    event: "VCT 2021 Stage 1 Masters",
+    player: { id: "9", name: "TenZ", team: "Sentinels", region: "Americas", country: "Canada", role: "Duelist" },
+    agent: "Reyna", map: "Icebox", still: "stills/135.jpg",
+    prediction: "Iron",
+    clip: { file: "clips/batch 2/clip-135.mp4", reveal: "clips/batch 2/clip-135-unblurred.mp4", start: 0, end: 14.4, censored: true },
+    summary: "TenZ got four kills in round 13 for Sentinels against Luminosity on Icebox, VCT 2021 North America Stage 1 Masters.",
+    stats: [["ACS", "280"], ["K:D", "1.45"], ["ADR", "170.2"], ["Most kills", "27"]],
+  },
+  {
     id: 132,
     matchId: "318926", round: 16,
     date: "2027-01-02",
