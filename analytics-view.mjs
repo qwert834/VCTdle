@@ -285,6 +285,7 @@ ${playAnother ? `<p><strong>${rate(playAnother.clicked,playAnother.shown)}</stro
 : "<p>Tracking unavailable.</p>"}</section>
 <section><h2>Ranked players</h2>
 <strong>${rankedPlayers == null ? "—" : number(rankedPlayers)}</strong>
+${rankedPlayers != null && totals.total ? `<p><b>${rate(rankedPlayers,totals.total)}</b> of ${number(totals.total)} unique players are ranked.</p>` : ""}
 <p>Players in the current Career standings with at least five completed puzzles, including archive games. Standings refresh every 15 minutes.</p></section>
 <section><h2>Career visits</h2>
 ${career?.since ? `<p><strong>${rate(career.visited,career.active)}</strong> ${number(career.visited)} of ${number(career.active)} unique players opened Career.</p>

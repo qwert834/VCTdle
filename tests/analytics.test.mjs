@@ -113,6 +113,8 @@ test("ranked players counts tied players and excludes flagged and unfinished pla
   const data = await savedReport(db,rankNow,releases);
   assert.equal(data.rankedPlayers,60);
   assert.match(render(data,[]), /Ranked players<\/h2>\s*<strong>60<\/strong>/);
+  assert.match(render(data,[]), /<b>96\.8%<\/b> of 62 unique players are ranked/);
+  assert.doesNotMatch(render({...data, rankedPlayers:null},[]), /unique players are ranked/);
   sql.close();
 });
 
