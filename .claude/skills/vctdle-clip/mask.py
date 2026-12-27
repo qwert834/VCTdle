@@ -4,6 +4,7 @@
     python mask.py render source.mp4 masks.json out-dir clip-NNN
 
 render writes clip-NNN.mp4 (masked), clip-NNN-unblurred.mp4 (same timing) and still-NNN.jpg.
+Add --no-reveal to leave out the unblurred one, such as when redoing covers of a masked clip.
 Needs: pip install opencv-python-headless numpy imageio-ffmpeg
 
 masks.json, with frame numbers counted from 0 and pixels of the source video:
@@ -15,7 +16,8 @@ masks.json, with frame numbers counted from 0 and pixels of the source video:
 }
 boxes   Text that stays put: HUD, kill feed, scoreboard, banners, sponsors. "to" is inclusive.
         "sides" are the edges with clean picture next to them (t, b, l, r). The fill blends
-        inward from those, so leave out an edge that touches other text.
+        inward from those, so leave out an edge that touches other text. Boxes more than
+        80 pixels high and wide, such as cameras and sponsors, also fade out just past their edge.
 tags    Names that move. Each template is a tight box around one readable name. The video is
         searched for all of them, and every hit is covered, padded left, top, right, bottom.
         "area" limits the search to where tags can appear, which makes it faster.
@@ -25,10 +27,11 @@ Every section is optional.
 """
 import argparse
 import json
+import os
 import subprocess
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
-from itertools import islice
 from pathlib import Path
 
 import cv2
@@ -36,6 +39,8 @@ import imageio_ffmpeg
 import numpy as np
 
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
+WORKERS = min(16, os.cpu_count() or 4)
+cv2.setNumThreads(1)  # the workers already use every core
 
 
 def info(source):
@@ -61,21 +66,37 @@ def frames(source, width, height):
         reader.wait()
 
 
+# veryfast at 15 looks the same as medium at 17 (equal SSIM) in half the time, for files a fifth bigger
+ENCODE = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-maxrate", "14M", "-bufsize", "28M", "-g", "120",
+          "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+          "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart"]
+
+
 def writer(path, source, width, height, fps):
     return subprocess.Popen(
         [FFMPEG, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}",
          "-r", str(fps), "-i", "-", "-i", str(source), "-map", "0:v", "-map", "1:a?",
-         "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1",
-         "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-maxrate", "14M", "-bufsize", "28M", "-g", "120",
-         "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
-         "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart", str(path)],
+         "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1", *ENCODE, str(path)],
         stdin=subprocess.PIPE)
 
 
-def batches(items, size):
-    items = iter(items)
-    while batch := list(islice(items, size)):
-        yield batch
+def copier(path, source, fps):
+    """The unblurred clip, straight from the source, with every frame at the same time as in the masked one."""
+    return subprocess.Popen(
+        [FFMPEG, "-y", "-v", "error", "-i", str(source), "-map", "0:v:0", "-map", "0:a?",
+         "-vf", f"setpts=N/({fps})/TB,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1",
+         "-fps_mode", "passthrough", *ENCODE, str(path)], stdin=subprocess.DEVNULL)
+
+
+def in_order(pool, work, items, ahead=WORKERS * 3):
+    """Like pool.map, but only reads a few items ahead, and keeps every core busy meanwhile."""
+    waiting = deque()
+    for item in items:
+        waiting.append(pool.submit(work, item))
+        if len(waiting) >= ahead:
+            yield waiting.popleft().result()
+    while waiting:
+        yield waiting.popleft().result()
 
 
 def text_only(frame):
@@ -83,21 +104,41 @@ def text_only(frame):
     return cv2.GaussianBlur(cv2.morphologyEx(grey, cv2.MORPH_TOPHAT, np.ones((5, 5), np.uint8)), (3, 3), 0)
 
 
+def halve(text):
+    return cv2.resize(text, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
+
+
 def find_tags(frame, templates, ignore, area=None):
     left, top, width, height = area or (0, 0, frame.shape[1], frame.shape[0])
     text = text_only(frame[top:top + height, left:left + width])
     for x, y, w, h in ignore:
         text[max(0, y - top):max(0, y + h - top), max(0, x - left):max(0, x + w - left)] = 0
-    hits = []
+    small, hits = halve(text), []
     for template in templates:
         h, w = template.shape
-        scores = cv2.matchTemplate(text, template, cv2.TM_CCOEFF_NORMED)
-        for _ in range(4):
-            _, score, _, (x, y) = cv2.minMaxLoc(scores)
-            if score < .45:
+        # A rough search at half the size finds the places worth a real one
+        rough = cv2.matchTemplate(small, halve(template), cv2.TM_CCOEFF_NORMED)
+        places = []
+        for _ in range(16):
+            _, score, _, (x, y) = cv2.minMaxLoc(rough)
+            if score < .25:
                 break
-            hits.append((score, x + left, y + top, w, h))
-            scores[max(0, y - h // 2):y + h // 2, max(0, x - w // 2):x + w // 2] = -1
+            places.append((x * 2, y * 2))
+            rough[max(0, y - h // 4):y + h // 4 + 1, max(0, x - w // 4):x + w // 4 + 1] = -1
+        exact = []
+        for x, y in places:
+            x0, y0 = max(0, x - 6), max(0, y - 6)
+            near = text[y0:y + h + 7, x0:x + w + 7]
+            if near.shape[0] < h or near.shape[1] < w:
+                continue
+            _, score, _, (dx, dy) = cv2.minMaxLoc(cv2.matchTemplate(near, template, cv2.TM_CCOEFF_NORMED))
+            exact.append((score, left + x0 + dx, top + y0 + dy, w, h))
+        kept = []
+        for hit in sorted(exact, reverse=True):
+            if hit[0] >= .45 and len(kept) < 4 and not any(
+                    abs(hit[1] - o[1]) < w // 2 and abs(hit[2] - o[2]) < h // 2 for o in kept):
+                kept.append(hit)
+        hits += kept
     return hits
 
 
@@ -135,7 +176,61 @@ def follow_tags(found, find, follow, hold):
     return held
 
 
-def fill_box(frame, box, sides, smooth):
+def smooth_fill(picture, clean):
+    """Fill everything that isn't clean from the clean picture around it, near colours first."""
+    levels = [(picture * clean[:, :, None], clean)]
+    while min(levels[-1][1].shape) > 1:
+        colour, weight = levels[-1]
+        size = (weight.shape[1] + 1) // 2, (weight.shape[0] + 1) // 2
+        levels.append((cv2.resize(colour, size, interpolation=cv2.INTER_AREA),
+                       cv2.resize(weight, size, interpolation=cv2.INTER_AREA)))
+    colour, weight = levels.pop()
+    result = colour / np.maximum(weight, 1e-6)[..., None]
+    while levels:
+        colour, weight = levels.pop()
+        size = weight.shape[1], weight.shape[0]
+        result = cv2.resize(result, size, interpolation=cv2.INTER_LINEAR).reshape(*weight.shape, 3)
+        known = np.minimum(weight * 4, 1)[..., None]
+        result = result * (1 - known) + colour / np.maximum(weight, 1e-6)[..., None] * known
+    return result
+
+
+def cover(frame, mask, dirty=None, reach=12, feather=7):
+    """Replace the masked pixels and fade the edge out over the clean picture next to them.
+    Colours come from at most reach pixels away. dirty marks unmasked pixels that must not be used
+    as a source, such as neighbouring text."""
+    if not mask.any():
+        return
+    ys, xs = np.nonzero(mask.any(1))[0], np.nonzero(mask.any(0))[0]
+    part = np.s_[max(0, ys[0] - 48):ys[-1] + 49, max(0, xs[0] - 48):xs[-1] + 49]
+    mask, picture = (mask[part] > 0).astype(np.uint8), frame[part]
+    blocked = mask if dirty is None else mask | (dirty[part] > 0)
+    # A few pixels next to the mask can still hold the glow of a letter
+    clean = 1 - cv2.dilate(blocked, np.ones((5, 5), np.uint8))
+    far = cv2.distanceTransform(1 - mask, cv2.DIST_L2, 5)
+    clean[far > reach] = 0
+    h, w = mask.shape
+    small = max(1, w // 2), max(1, h // 2)
+    weight = (cv2.resize(clean.astype(np.float32), small, interpolation=cv2.INTER_AREA) > .99).astype(np.float32)
+    if not weight.any():  # nothing clean within reach: use whatever is next to the mask
+        weight = (cv2.resize(((mask == 0) & (far <= reach)).astype(np.float32), small,
+                             interpolation=cv2.INTER_AREA) > .99).astype(np.float32)
+    if not weight.any():
+        raise SystemExit("A mask has no picture around it to fill from")
+    fill = smooth_fill(cv2.resize(picture, small, interpolation=cv2.INTER_AREA).astype(np.float32), weight)
+    # Only inside: the soft picture hides the steps between the levels
+    fill = cv2.resize(cv2.GaussianBlur(fill, (0, 0), 4), (w, h), interpolation=cv2.INTER_LINEAR)
+    alpha = np.clip(1 - far / feather, 0, 1)
+    alpha = alpha * alpha * (3 - 2 * alpha)
+    if dirty is not None:
+        alpha[(dirty[part] > 0) & (mask == 0)] = 0
+    touched = alpha > 0
+    alpha = alpha[touched][:, None]
+    picture[touched] = np.clip(picture[touched] * (1 - alpha) + fill[touched] * alpha + .5, 0, 255).astype(np.uint8)
+
+
+def fill_line(frame, box, sides, smooth):
+    """For text on a panel: carry the colours of the chosen edges across it."""
     height, width = frame.shape[:2]
     x0, y0 = max(0, box[0]), max(0, box[1])
     x1, y1 = min(width, box[0] + box[2]), min(height, box[1] + box[3])
@@ -160,18 +255,34 @@ def fill_box(frame, box, sides, smooth):
     frame[y0:y1, x0:x1] = np.clip(total / weight, 0, 255)
 
 
+def fill_box(frame, box, sides, smooth, others=()):
+    if min(box[2:]) <= 80:
+        return fill_line(frame, box, sides, smooth)
+    height, width = frame.shape[:2]
+    x0, y0 = max(0, box[0]), max(0, box[1])
+    x1, y1 = min(width, box[0] + box[2]), min(height, box[1] + box[3])
+    if x0 >= x1 or y0 >= y1:
+        return
+    mask, dirty = np.zeros((height, width), np.uint8), np.zeros((height, width), np.uint8)
+    mask[y0:y1, x0:x1] = 1
+    if "t" not in sides:
+        dirty[:y0] = 1
+    if "b" not in sides:
+        dirty[y1:] = 1
+    if "l" not in sides:
+        dirty[:, :x0] = 1
+    if "r" not in sides:
+        dirty[:, x1:] = 1
+    for x, y, w, h in others:  # don't pick up colours from what is covered next to it
+        dirty[max(0, y):max(0, y + h), max(0, x):max(0, x + w)] = 1
+    cover(frame, mask, dirty)
+
+
 def cover_tags(frame, tags, pad):
     mask = np.zeros(frame.shape[:2], np.uint8)
     for x, y, w, h in tags:
         cv2.rectangle(mask, (int(x) - pad[0], int(y) - pad[1]), (int(x) + w + pad[2], int(y) + h + pad[3]), 255, -1)
-    ys, xs = np.nonzero(mask)
-    if not len(ys):
-        return
-    part = np.s_[max(0, ys.min() - 12):ys.max() + 13, max(0, xs.min() - 12):xs.max() + 13]
-    patch = cv2.inpaint(frame[part].copy(), mask[part], 4, cv2.INPAINT_TELEA)
-    soft, inside = cv2.GaussianBlur(patch, (0, 0), 4), mask[part] > 0
-    patch[inside] = soft[inside]
-    frame[part] = patch
+    cover(frame, mask, reach=16)
 
 
 def border_mask(lowest, options):
@@ -218,7 +329,7 @@ def border_filler(mask):
     return fill
 
 
-def render(source, masks, folder, name):
+def render(source, masks, folder, name, no_reveal=False):
     masks = json.loads(Path(masks).read_text("utf-8"))
     unknown = set(masks) - {"boxes", "tags", "border"}
     if unknown:
@@ -240,15 +351,12 @@ def render(source, masks, folder, name):
             for t in tags["templates"]:
                 x, y, w, h = t["box"]
                 templates.append(kept[t["frame"]][y:y + h, x:x + w])
-        with ThreadPoolExecutor(4) as pool:
-            search = lambda f: find_tags(f, templates, tags.get("ignore", []), tags.get("area"))
-            for batch in batches(enumerate(frames(source, width, height)), 16):
-                if border:
-                    for i, frame in batch:
-                        if i >= border.get("from", 0):
-                            lowest = frame.copy() if lowest is None else np.minimum(lowest, frame)
-                if tags:
-                    found += pool.map(search, [frame for _, frame in batch])
+        with ThreadPoolExecutor(WORKERS) as pool:
+            search = lambda f: (f, find_tags(f, templates, tags.get("ignore", []), tags.get("area")) if tags else [])
+            for i, (frame, hits) in enumerate(in_order(pool, search, frames(source, width, height))):
+                if border and i >= border.get("from", 0):
+                    lowest = frame if lowest is None else np.minimum(lowest, frame, out=lowest)
+                found.append(hits)
         if tags:
             held = follow_tags(found, tags.get("find", .76), tags.get("follow", .5), tags.get("hold", 5))
             print("frames with a covered tag:", sum(map(bool, held)))
@@ -260,36 +368,35 @@ def render(source, masks, folder, name):
     paths = folder / f"{name}.mp4", folder / f"{name}-unblurred.mp4"
     if Path(source).resolve() in [p.resolve() for p in paths]:
         raise SystemExit("The output would overwrite the source")
-    masked, reveal = (writer(p, source, width, height, fps) for p in paths)
-    def cover(job):
+    running = [writer(paths[0], source, width, height, fps)]
+    if not no_reveal:
+        running.append(copier(paths[1], source, fps))
+    def cover_all(job):
         i, frame = job
-        frame = frame.copy()
         if held:
             # The neighbouring frames too, for tags that smear while the camera turns
             cover_tags(frame, [t for tags_then in held[max(0, i - 2):i + 3] for t in tags_then],
                        tags.get("pad", [9, 7, 14, 7]))
-        for item in masks.get("boxes", []):
-            if item["from"] <= i <= item["to"]:
-                fill_box(frame, item["box"], item.get("sides", "tblr"), item.get("smooth", 6))
+        shown = [item for item in masks.get("boxes", []) if item["from"] <= i <= item["to"]]
+        for item in shown:
+            fill_box(frame, item["box"], item.get("sides", "tblr"), item.get("smooth", 6),
+                     [other["box"] for other in shown if other is not item])
         if fill_border:
             fill_border(frame)
         return frame
 
     count = 0
-    with ThreadPoolExecutor(4) as pool:
-        for batch in batches(enumerate(frames(source, width, height)), 16):
-            for (i, original), frame in zip(batch, pool.map(cover, batch)):
-                reveal.stdin.write(original.tobytes())
-                masked.stdin.write(frame.tobytes())
-                if i == 0:
-                    still = cv2.resize(frame, (1280, round(1280 * height / width)), interpolation=cv2.INTER_AREA)
-                    cv2.imwrite(str(folder / f"still-{name.removeprefix('clip-')}.jpg"), still,
-                                [cv2.IMWRITE_JPEG_QUALITY, 90])
-                count += 1
-    for process in (masked, reveal):
-        process.stdin.close()
-        if process.wait():
-            raise SystemExit("ffmpeg failed")
+    with ThreadPoolExecutor(WORKERS) as pool:
+        for frame in in_order(pool, cover_all, enumerate(frames(source, width, height))):
+            running[0].stdin.write(frame.data)
+            if count == 0:
+                still = cv2.resize(frame, (1280, round(1280 * height / width)), interpolation=cv2.INTER_AREA)
+                cv2.imwrite(str(folder / f"still-{name.removeprefix('clip-')}.jpg"), still,
+                            [cv2.IMWRITE_JPEG_QUALITY, 90])
+            count += 1
+    running[0].stdin.close()
+    if any([process.wait() for process in running]):
+        raise SystemExit("ffmpeg failed")
     print(f"{count} frames, {float(count / fps):.2f} s")
 
 
@@ -318,6 +425,7 @@ if __name__ == "__main__":
     p = commands.add_parser("render")
     for argument in ("source", "masks", "folder", "name"):
         p.add_argument(argument)
+    p.add_argument("--no-reveal", action="store_true")
     p = commands.add_parser("sheet")
     p.add_argument("source")
     p.add_argument("out")
