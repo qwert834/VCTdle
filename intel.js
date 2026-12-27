@@ -30,6 +30,10 @@ window.INTEL = {
       logo: "https://owcdn.net/img/603bfd7bf3f54.png",
       place: "Reykjavík, Iceland", coordinates: "64°08'N, 21°56'W",
     },
+    "VCT 2023 LOCK//IN São Paulo": {
+      logo: "https://owcdn.net/img/638e35b162881.png",
+      place: "São Paulo, Brazil", coordinates: "23°33'S, 46°38'W",
+    },
     "VCT 2023 Masters Tokyo": {
       logo: "https://owcdn.net/img/603bfd7bf3f54.png",
       place: "Tokyo, Japan", coordinates: "35°41'N, 139°42'E",

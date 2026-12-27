@@ -32,6 +32,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 139,
+    matchId: "167356", round: 23,
+    date: "2027-01-07",
+    title: "A clutch on Lotus",
+    event: "VCT 2023 LOCK//IN São Paulo",
+    player: { id: "817", name: "FiNESSE", team: "NRG", region: "Americas", country: "Canada", role: "Controller" },
+    agent: "Viper", map: "Lotus", still: "stills/139.jpg",
+    prediction: "Diamond",
+    clip: { file: "clips/batch 2/clip-139.mp4", reveal: "clips/batch 2/clip-139-unblurred.mp4", start: 0, end: 11, censored: true },
+    summary: "FNS won a 1v4 in round 23 for NRG against Giants Gaming on Lotus, VCT 2023 LOCK//IN São Paulo.",
+    stats: [["ACS", "187"], ["K:D", "0.85"], ["ADR", "120.8"], ["Most kills", "23"]],
+  },
+  {
     id: 137,
     matchId: "247076", round: 10,
     date: "2027-01-06",
