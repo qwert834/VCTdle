@@ -89,7 +89,7 @@ function graph(rows, series, text, unit = "") {
     return `<div class="day" aria-label="${label}" role="img"${r.tick ? ' tabindex="0"' : ""}>
       ${series.map(([name,,value]) => value(r) === null ? "" : `<i class="${name}" style="bottom:${(100*value(r)/top).toFixed(2)}%"></i>`).join("")}
       <div class="tip${i >= rows.length/2 ? " left" : ""}"><b>${title(r)}</b>${series.map(([name,about,value]) => `<span><i class="${name}"></i>${about}<b>${text(r,name,value(r))}</b></span>`).join("")}</div>
-      ${i % Math.ceil(rows.length/5) === 0 ? "<small>"+(r.tick ?? date(r.day))+"</small>" : ""}</div>`;
+      ${(r.showTick ?? (i % Math.ceil(rows.length/5) === 0)) ? "<small>"+(r.tick ?? date(r.day))+"</small>" : ""}</div>`;
   }).join("");
   const ticks = [top,top/2,0].map(n => `<span class="tick" style="bottom:${100*n/top}%">${number(n)}${unit}</span>`).join("");
   return `<div class="chart">${ticks}<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${columns}</div>`;
@@ -116,6 +116,24 @@ function bars(title, list, nameOf, most = 8) {
     rest.length ? row(`${rest.length} more`,rest.reduce((n,[,visits]) => n + visits,0)) : ""}</ul></div>`;
 }
 
+function dailyGamesChart(counts) {
+  if (!counts.length) return "<p>No daily games recorded yet.</p>";
+  const total = counts.reduce((sum,n) => sum + n, 0);
+  // Space the labels evenly, always showing one and the highest game count.
+  const ticks = new Set(Array.from({ length: 6 }, (_,i) => Math.round(i * (counts.length - 1) / 5)));
+  const rows = counts.map((players,i) => ({
+    label: `${i+1} daily ${i ? "games" : "game"}`, tick: String(i+1), showTick: ticks.has(i), players
+  }));
+  return `<p>Unique players · <b>${number(total)}</b> all time</p>
+    ${graph(rows, [["fresh","Players",r => r.players]], (_,__,n) => number(n) + share(n,total))}
+    <div class="axis">Daily games played</div>
+    <p>Each player appears once at their exact number of puzzles started or finished on release day (ET). Archive plays are excluded.</p>
+    <details><summary>Breakdown by games played</summary><div class="scroll"><table>
+    <thead><tr><th>Daily games</th><th>Players</th><th>Share of players</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><th scope="row">${r.tick}</th><td>${number(r.players)}</td><td>${rate(r.players,total)}</td></tr>`).join("")}</tbody>
+    </table></div></details>`;
+}
+
 function hourlyChart({ day, hours, nonce }, firstDay, today) {
   const peak = Math.max(...hours.map(h => h.users ?? 0));
   const rows = hours.map(h => ({ ...h, tick: h.label.replace(/ E[DS]T$/, "") }));
@@ -135,7 +153,7 @@ function hourlyChart({ day, hours, nonce }, firstDay, today) {
     <tbody>${hours.map(h => `<tr><th scope="row">${h.label}</th><td>${count(h.users)}</td></tr>`).join("")}</tbody></table></details></section>`;
 }
 
-export function render({ today, firstDay, activity, totals, rows, weeks = [], games, shares, streaks, arrivals, sources, bulletHell, career, playAnother }, puzzles, upcoming = [], photos = {}) {
+export function render({ today, firstDay, activity, totals, rows, weeks = [], dailyGames, games, shares, streaks, arrivals, sources, bulletHell, career, playAnother }, puzzles, upcoming = [], photos = {}) {
   const current = rows.at(-1) ?? { active: 0, fresh: 0 };
   const complete = rows.slice(0,-2);
   const sum = key => complete.reduce((n,r) => n + r[key],0);
@@ -215,7 +233,9 @@ header button:hover{background:#425260}
 #hourly{scroll-margin-top:16px}#hourly form{display:flex;gap:8px;flex-wrap:wrap}
 #hourly input,#hourly button{font:inherit;padding:7px 12px;color-scheme:dark;background:#0b1218;color:white;border:1px solid #52606a}
 #hourly button{background:#52e2ca;color:#0b1218;border-color:transparent;cursor:pointer}#hourly button:hover{background:#83f1de}
-#hourly .day:focus .tip{display:block}
+.day:focus .tip{display:block}
+#daily-games .axis{text-align:center;color:#abbac6}
+#daily-games .chart{margin-top:12px;margin-bottom:30px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:16px}
 .card{padding:0;border-top-color:#9981f4;color:#abbac6}.card .still{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#0b1218}
 .card .body{padding:14px 16px 16px}.card strong{font-size:28px}.rank{color:#bbaaff;font-weight:bold}img.rank{width:44px;height:44px;object-fit:contain}
@@ -249,6 +269,7 @@ ${retention || "<p>The first day shows up here two days later.</p>"}
 <p>New players in each full week, Monday to Sunday, and the change from the week before</p>
 ${weekly || "<p>The first week shows up here once it is over.</p>"}
 <p>The week of ${date(firstDay)} was the first one tracked and includes the launch rush, so no change is shown against it.</p></section>
+${dailyGames ? `<section id="daily-games"><h2>Daily games per player</h2>${dailyGamesChart(dailyGames)}</section>` : ""}
 <section><h2>Streaks</h2>
 ${boxes([["3+ days",streak(3)],["7+ days",streak(7)],["30+ days",streak(30)],["Longest now",streaks ? number(longest) + (longest === 1 ? " day" : " days") : "—"]])}
 <p>Players on a streak right now. A streak is solving each day's puzzle on the day it comes out. Longer streaks count in the shorter ones too.</p></section>

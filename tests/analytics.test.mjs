@@ -418,6 +418,25 @@ test("shares are counted per puzzle, and the report works without their table", 
   sql.close();
 });
 
+test("daily game distribution counts distinct release-day puzzles and fills gaps", async () => {
+  const {db,sql} = fixture();
+  const puzzles = [21,22,23,24].map(id => ({id,date:"2026-12-"+id}));
+  const now = Date.parse("2026-12-24T04:59:59Z");
+  assert.deepEqual((await report(db,now,puzzles)).dailyGames,[]);
+  sql.exec(`INSERT INTO starts VALUES (21,'a','2026-12-21 05:00:00'),(22,'a','2026-12-22 14:00:00'),
+    (23,'b','2026-12-24 04:59:59'),(21,'archive','2026-12-22 05:00:00');
+    INSERT INTO results VALUES (21,'a',1,1,'2026-12-21 05:01:00'),(22,'a',2,1,'2026-12-23 05:00:00'),
+    (23,'a',6,0,'2026-12-23 12:00:00'),(21,'archive',1,1,'2026-12-23 12:00:00'),
+    (22,'c',1,1,'2026-12-22 14:00:00')`);
+  const data = await report(db,now,puzzles);
+  assert.deepEqual(data.dailyGames,[2,0,1]);
+  const html = render(data,[]);
+  assert.match(html,/1 daily game: Players 2 · 66.7%/);
+  assert.match(html,/2 daily games: Players 0 · 0.0%/);
+  assert.match(html,/3 daily games: Players 1 · 33.3%/);
+  sql.close();
+});
+
 test("streaks need each day's puzzle solved on its day and end after a missed day", async () => {
   const {db,sql} = fixture();
   const puzzles = Array.from({length:12},(_,i)=>({id:50-i,date:"2026-12-"+(13+i)}));

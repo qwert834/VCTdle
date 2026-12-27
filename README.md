@@ -177,6 +177,7 @@ The [private dashboard](https://vctdle.org/analytics) uses a one-minute report c
 
 - **Activity and retention** count starts or finishes, first-time and returning players, and returns exactly one or seven days later. Weekly new-player totals run Monday through Sunday.
 - **Streaks** count consecutive release-day wins through today or yesterday.
+- **Daily games per player** groups unique browsers by the exact number of puzzles they started or finished on release day. Wins, losses and unfinished attempts count once per puzzle. Archive plays are excluded.
 - **Where visits come from** lists the sites, apps and countries behind the last 7 days of visits, read from Cloudflare Web Analytics.
 - **Shared links** tracks opens, first-time visitors and how many subsequently played. Share tracking began December 24, 2026.
 - **Bullet hell players** counts browsers that pressed Play today, in the last 7 days and overall.

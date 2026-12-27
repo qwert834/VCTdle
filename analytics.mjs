@@ -204,7 +204,18 @@ export async function report(db, now = Date.now(), puzzles = []) {
   // and losing today's puzzle ends the streak.
   // Consecutive days minus their row numbers give the same date, which tells the streaks of a player apart.
   const yesterday = stamp(Date.parse(today) - 86400000).slice(0, 10);
-  const dates = JSON.stringify(puzzles.map(({ id, date }) => ({ id, date })));
+  const dates = JSON.stringify(puzzles.filter(p => p.date <= today).map(({ id, date }) => ({ id, date })));
+  // A daily start still counts if the player never finishes or finishes later in the archive.
+  const [{ results: distribution }] = await db.batch([db.prepare(`WITH schedule AS (
+      SELECT json_extract(value, '$.id') AS id, json_extract(value, '$.date') AS day FROM json_each(?)
+    ), played AS (
+      SELECT player, puzzle FROM schedule JOIN starts ON puzzle = id WHERE ${easternDay("started")} = day
+      UNION
+      SELECT player, puzzle FROM schedule JOIN results ON puzzle = id WHERE ${easternDay("finished")} = day
+    ), per_player AS (SELECT COUNT(*) AS games FROM played GROUP BY player)
+    SELECT games, COUNT(*) AS players FROM per_player GROUP BY games ORDER BY games`).bind(dates)]);
+  const dailyGames = Array(distribution.at(-1)?.games ?? 0).fill(0);
+  for (const { games, players } of distribution) dailyGames[games - 1] = players;
   const [{ results: streaks }] = await db.batch([db.prepare(`WITH dailies AS (
       SELECT DISTINCT player, solved, json_extract(value, '$.date') AS day
       FROM json_each(?) JOIN results ON puzzle = json_extract(value, '$.id')
@@ -257,7 +268,7 @@ export async function report(db, now = Date.now(), puzzles = []) {
   }));
   for (const { day, fresh } of visits.results) if (weeks[weekOf(day)]) weeks[weekOf(day)].fresh += fresh;
   const hourly = Object.fromEntries(visits.results.map(r => [r.day, JSON.parse(r.buckets)]));
-  return { today, firstDay, hourly, asOf: now, totals, rows, weeks, games: games.results, shares, streaks, arrivals, bulletHell, career, playAnother };
+  return { today, firstDay, hourly, asOf: now, totals, rows, weeks, dailyGames, games: games.results, shares, streaks, arrivals, bulletHell, career, playAnother };
 }
 
 export function hourlyActivity({ today, firstDay, hourly, asOf }, selected) {
