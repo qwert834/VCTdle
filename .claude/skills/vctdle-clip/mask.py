@@ -1,6 +1,6 @@
 """Cover identifying details in a VCTdle clip.
 
-    python mask.py sheet  source.mp4 out.jpg --from 0 --to 120 --step 10 [--crop x,y,w,h]
+    python mask.py sheet  source.mp4 out.jpg --from 0 --to 120 --step 10 [--crop x,y,w,h] [--columns 3]
     python mask.py render source.mp4 masks.json out-dir clip-NNN
 
 render writes clip-NNN.mp4 (masked), clip-NNN-unblurred.mp4 (same timing) and still-NNN.jpg.
@@ -10,7 +10,7 @@ masks.json, with frame numbers counted from 0 and pixels of the source video:
 {
   "boxes":  [{"from": 0, "to": 99, "box": [x, y, w, h], "sides": "tlb", "smooth": 6}],
   "tags":   {"templates": [{"frame": 12, "box": [x, y, w, h]}], "ignore": [[x, y, w, h]],
-             "pad": [9, 7, 14, 7], "find": 0.76, "follow": 0.5, "hold": 5},
+             "area": [x, y, w, h], "pad": [9, 7, 14, 7], "find": 0.76, "follow": 0.5, "hold": 5},
   "border": {"from": 30, "min_rgb": [200, 0, 0], "zones": [[x, y, w, h]]}
 }
 boxes   Text that stays put: HUD, kill feed, scoreboard, banners, sponsors. "to" is inclusive.
@@ -18,6 +18,7 @@ boxes   Text that stays put: HUD, kill feed, scoreboard, banners, sponsors. "to"
         inward from those, so leave out an edge that touches other text.
 tags    Names that move. Each template is a tight box around one readable name. The video is
         searched for all of them, and every hit is covered, padded left, top, right, bottom.
+        "area" limits the search to where tags can appear, which makes it faster.
 border  A coloured broadcast frame that never moves once it is in. A pixel belongs to it when it
         stays at or above min_rgb in every frame from "from" on. Only looks inside "zones".
 Every section is optional.
@@ -82,10 +83,11 @@ def text_only(frame):
     return cv2.GaussianBlur(cv2.morphologyEx(grey, cv2.MORPH_TOPHAT, np.ones((5, 5), np.uint8)), (3, 3), 0)
 
 
-def find_tags(frame, templates, ignore):
-    text = text_only(frame)
+def find_tags(frame, templates, ignore, area=None):
+    left, top, width, height = area or (0, 0, frame.shape[1], frame.shape[0])
+    text = text_only(frame[top:top + height, left:left + width])
     for x, y, w, h in ignore:
-        text[y:y + h, x:x + w] = 0
+        text[max(0, y - top):max(0, y + h - top), max(0, x - left):max(0, x + w - left)] = 0
     hits = []
     for template in templates:
         h, w = template.shape
@@ -94,7 +96,7 @@ def find_tags(frame, templates, ignore):
             _, score, _, (x, y) = cv2.minMaxLoc(scores)
             if score < .45:
                 break
-            hits.append((score, x, y, w, h))
+            hits.append((score, x + left, y + top, w, h))
             scores[max(0, y - h // 2):y + h // 2, max(0, x - w // 2):x + w // 2] = -1
     return hits
 
@@ -239,7 +241,7 @@ def render(source, masks, folder, name):
                 x, y, w, h = t["box"]
                 templates.append(kept[t["frame"]][y:y + h, x:x + w])
         with ThreadPoolExecutor(4) as pool:
-            search = lambda f: find_tags(f, templates, tags.get("ignore", []))
+            search = lambda f: find_tags(f, templates, tags.get("ignore", []), tags.get("area"))
             for batch in batches(enumerate(frames(source, width, height)), 16):
                 if border:
                     for i, frame in batch:
@@ -291,10 +293,10 @@ def render(source, masks, folder, name):
     print(f"{count} frames, {float(count / fps):.2f} s")
 
 
-def sheet(source, out, first, last, step, crop):
+def sheet(source, out, first, last, step, crop, columns):
     width, height, _ = info(source)
     x, y, w, h = crop or (0, 0, width, height)
-    scale = min(1, 640 / w)
+    scale = min(1, 1920 / columns / w)
     tiles = []
     for i, frame in enumerate(frames(source, width, height)):
         if i > last:
@@ -306,8 +308,8 @@ def sheet(source, out, first, last, step, crop):
             tiles.append(tile)
     if not tiles:
         raise SystemExit("No frames in that range")
-    tiles += [np.zeros_like(tiles[0])] * (-len(tiles) % 3)
-    cv2.imwrite(str(out), np.vstack([np.hstack(tiles[i:i + 3]) for i in range(0, len(tiles), 3)]))
+    tiles += [np.zeros_like(tiles[0])] * (-len(tiles) % columns)
+    cv2.imwrite(str(out), np.vstack([np.hstack(tiles[i:i + columns]) for i in range(0, len(tiles), columns)]))
 
 
 if __name__ == "__main__":
@@ -323,5 +325,6 @@ if __name__ == "__main__":
     p.add_argument("--to", dest="last", type=int, default=10 ** 9)
     p.add_argument("--step", type=int, default=10)
     p.add_argument("--crop", type=lambda s: [int(n) for n in s.split(",")])
+    p.add_argument("--columns", type=int, default=3)
     options = vars(parser.parse_args())
     globals()[options.pop("command")](**options)

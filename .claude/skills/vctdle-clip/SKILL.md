@@ -34,10 +34,17 @@ python mask.py sheet source.mp4 feed.jpg --from 80 --to 100 --step 1 --crop 1400
 Cover everything that narrows down the player, team, region or event:
 
 - Player and team names in the HUD, kill feed, scoreboard, spectator panel and ACE or clutch banners
+- Location pings and labels, if a mask cuts through them. Cover all of one or none of it
 - Teammate name tags in the world, including half-faded ones
 - Team logos, sponsors, event logos and player cameras
 - **The broadcast border, if its colour shows the region**
 - Anything that only shows for a few frames: cuts, dissolves, feed rows sliding in, the scoreboard opening
+
+**In the kill feed, cover only the names.** Players should see which agent eliminated which, so keep both agent portraits, the weapon and the headshot icon in every row. Give each name its own box:
+
+- Read the source feed on every frame from the first kill to the **last frame of the clip**. Each kill can add a row below the ones you have covered.
+- Note the frames where rows slide in, move up and fade. Rows jump to a new height when an old one leaves, so end one box and start the next on that exact frame.
+- Names differ in width, so set the x range for each row. A row sliding in needs its own boxes for those frames.
 
 Leave the agent, map, score, timer and crosshair visible. Check with the user before hiding more than that, or before adding anything to the picture.
 
@@ -47,20 +54,25 @@ Write `masks.json` (format at the top of [mask.py](mask.py)) and render:
 python mask.py render source.mp4 masks.json out clip-NNN
 ```
 
-It writes the masked clip, the `-unblurred` reveal with the same timing, and the still. It takes about a minute for 11 seconds of 1080p60.
+It writes the masked clip, the `-unblurred` reveal with the same timing, and the still. It takes about a minute for 10 seconds of 1080p60.
 
 - `boxes` are for text that stays put. Start them a few frames early and end them a few late.
-- `tags` are for names that move. Use a readable example of each name. `ignore` the minimap, feed and scoreboard. Add `boxes` for the frames it misses.
+- `tags` are for names that move. Use a readable example of each name. `ignore` the minimap, feed and scoreboard. Add `boxes` for the frames it misses. Set `area` to the part of the picture where tags appear, to make the search faster.
 - `border` is for a coloured frame. Set `from` to after it has slid in, and add `boxes` for the slide itself.
 
 ## 4. Check the blur
 
 This is the step that catches spoilers. Names have survived a first pass in single frames.
 
-- Make sheets of the **masked** clip at `--step 1` around every cut, kill, banner and tag, and at `--step 10` for the rest. Read them at full size.
+- Check these areas of the **masked** clip on every frame, from first to last: the kill feed, the side panels, and the middle of the picture where name tags float. Use `--step 1` with `--crop`, and `--columns` to fit more narrow crops on a sheet.
+- The top bar, sponsor corner and bottom bar don't move, so `--step 10` is enough there, plus `--step 1` around cuts and banners.
+- Look hardest where text is easy to miss: beside muzzle flashes, over the gun, during fast camera turns, and in the frames just before and after a tag is covered. One readable frame is a leak, even if it is only a team tag.
+- Keep each sheet small enough to read the letters. Split a long range over several sheets.
+- If the user asks for subagents, give each one a range of frames. Have them report frame numbers and what is readable, then check those frames yourself.
 - Compare with the source at the same frames. Look for partial letters, coloured edges and a mask that arrives late or leaves early.
 - Check that both videos have the same frame count and length.
-- After any fix, render again and check the fixed frames again.
+- After any fix, render again and check the fixed frames again, with a few frames on each side.
+- In the feed, also check that no mask covers a portrait or weapon.
 - Show the user the masked clip before publishing. Say which parts you looked at frame by frame and which you sampled.
 
 ## 5. Schedule
@@ -69,7 +81,9 @@ Another session may be using the main checkout. Run `git status` first. If it is
 
 - Save the still as `stills/NNN.jpg` (1280 × 720).
 - Copy a recent `puzzles.js` entry with `clip.reveal` and `censored: true`. `end` is the clip length, rounded down.
+- If the date leaves days without a puzzle, tell the user which. The home page offers the latest clip on those days.
 - When dates move, change every affected entry. **Never change the ID or date of a puzzle that is already out**, because saves depend on them. Today counts as out. Use Eastern dates.
+- Fetch before pushing. If `origin/main` has moved, rebase and run the tests again.
 - Run both test suites from the README. Look over the diff: only `puzzles.js`, `intel.js` and the still should change.
 
 ## 6. Upload
@@ -101,9 +115,13 @@ Get the link from the user or from memory. Update **Clips** to match `puzzles.js
 In Excel for the web through a browser tool:
 
 - Pasting may be blocked. Select the last row and the empty one below, then press Ctrl+D to copy the row down.
+- **Wait for the copy to finish** (about 5 seconds). Then click the new row's first cell and check its address in the name box before pressing Delete. While the sheet is busy it ignores the click, and Delete clears the row above.
+- Work through a few cells at a time, then take a screenshot. Wait about 2 seconds after each Tab.
 - Typing over a selected cell can be lost. Press Delete, then F2, type, and press Tab.
-- **Status** has a dropdown that saves its highlighted option instead of the typed text. Click the option.
+- For the **Link** formula, clear the cell and check that it is empty before typing. Otherwise the new formula is added to the old one and the cell shows `TRUE`.
+- **Status** has a dropdown that saves its highlighted option instead of the typed text. Click the option. If the row above already says `In puzzles.js`, leave the copied value.
 - Type scores with a leading apostrophe (`'1-2`), or they turn into dates.
+- Under **Match**, write regular season matches as `Week N`.
 - Read every changed cell again after the page shows **Saved**.
 
 ## 9. Report
