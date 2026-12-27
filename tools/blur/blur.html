@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blur a clip · VCTdle</title>
+<style>
+  :root { color-scheme: dark; --line: #35404c; --accent: #ff4655; --panel: #18212b; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; padding: 16px 20px; background: #0f1720; color: #ece8e1; font: 15px/1.45 system-ui, sans-serif; }
+  h1 { margin: 0 0 8px; font-size: 20px; }
+  h2 { margin: 18px 0 6px; font-size: 15px; }
+  p { margin: 6px 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  button, input, select { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: #7d8b99; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.main { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button[aria-pressed=true] { outline: 2px solid var(--accent); }
+  :focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  #work { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; }
+  @media (max-width: 1000px) { #work { grid-template-columns: 1fr; } }
+  #stage { position: relative; background: #000; line-height: 0; user-select: none; touch-action: none; }
+  #stage img { width: 100%; pointer-events: none; }
+  #stage.draw { cursor: crosshair; }
+  #marks div { position: absolute; border: 2px solid #ffd54a; background: #ffd54a22; pointer-events: none; }
+  #marks .tag { border-color: #4ad9ff; background: #4ad9ff22; }
+  #marks .chosen { border-color: var(--accent); background: #ff465533; }
+  #seek { width: 100%; padding: 0; }
+  #status { min-height: 1.5em; font-weight: 600; }
+  #status.bad { color: #ff8a94; }
+  #list { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+  #list button { display: block; width: 100%; border: 0; border-radius: 0; text-align: left; background: none; }
+  #list button[aria-pressed=true] { background: #ff465533; outline: 0; }
+  #list small { opacity: .7; }
+  input[type=number] { width: 90px; }
+  label { display: inline-flex; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+<h1>Blur a clip</h1>
+<form class="row" id="opener">
+  <label>Clip <input id="name" placeholder="clip-133" pattern="clip-[0-9]{1,6}" required size="10"></label>
+  <input id="file" type="file" accept="video/*" aria-label="Video">
+  <button class="main">Open</button>
+  <span>Leave out the video to go on with a clip you opened before.</span>
+</form>
+<p id="status" role="status">Choose a video that is already cut to length.</p>
+
+<div id="work" hidden>
+  <section>
+    <div id="stage" class="draw"><img id="picture" alt="Current frame"><div id="marks"></div></div>
+    <input id="seek" type="range" min="0" value="0" aria-label="Frame">
+    <div class="row">
+      <button id="play">Play</button>
+      <button data-step="-10">−10</button><button data-step="-1">−1</button>
+      <button data-step="1">+1</button><button data-step="10">+10</button>
+      <output id="time"></output>
+      <button id="preview">Preview this frame</button>
+      <button id="toggle" hidden aria-pressed="false">Show blurred clip</button>
+    </div>
+    <div class="row" id="edges" aria-label="Frames to check"></div>
+    <p>Drag on the picture to cover something. Arrow keys move one frame, Shift moves ten.</p>
+  </section>
+  <section>
+    <h2>1. Add covers</h2>
+    <div class="row">
+      <select id="preset" aria-label="Broadcast layout">
+        <option value="2026">2026 broadcast</option>
+        <option value="2023">2023 to 2025 broadcast</option>
+      </select>
+      <button id="addPreset">Add usual spots</button>
+    </div>
+    <div class="row" role="group" aria-label="What dragging does">
+      <button id="modeBox" aria-pressed="true">Fixed cover</button>
+      <button id="modeTag" aria-pressed="false">Moving name</button>
+    </div>
+    <p id="hint"></p>
+    <ul id="list"></ul>
+    <div id="edit" hidden>
+      <div class="row" id="span">
+        <label>From <input id="from" type="number" min="0"></label>
+        <label>to <input id="to" type="number" min="0"></label>
+        <button id="startHere">Start here</button><button id="endHere">End here</button>
+      </div>
+      <div class="row" id="sides">Take colour from
+        <label><input type="checkbox" value="t">top</label><label><input type="checkbox" value="b">bottom</label>
+        <label><input type="checkbox" value="l">left</label><label><input type="checkbox" value="r">right</label>
+      </div>
+      <button id="remove">Remove</button>
+    </div>
+    <h2>2. Blur</h2>
+    <button class="main" id="render">Blur the whole clip</button>
+    <h2>3. Check</h2>
+    <p>Watch the blurred clip, then step through the frames around every cut, kill and cover change. The tool can't tell if a name is still showing.</p>
+    <p id="result"></p>
+  </section>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const key = new URLSearchParams(location.search).get("key") || "";
+// Usual places in a 1920 x 1080 broadcast: [label, x, y, width, height, sides]
+const rows = (ys, x, w, label) => ys.map((y, i) => [`${label} ${i + 1}`, x, y - 16, w, 32, "tblr"]);
+const common = [
+  ["Map bar", 20, 0, 590, 24, "b"], ["Event name", 1300, 0, 380, 24, "b"], ["Sponsor", 1688, 0, 232, 92, "l"],
+  ["Kill feed", 1400, 90, 500, 122, "blr"], ["Plant or defuse banner", 826, 128, 268, 58, "tblr"],
+];
+const presets = {
+  2026: [...common, ["Left team", 655, 4, 130, 62, "tb"], ["Right team", 1130, 4, 130, 62, "tb"],
+    ["Player camera", 468, 742, 332, 192, "tblr"], ["Name under camera", 526, 955, 150, 44, "tbr"],
+    ...rows([570, 676, 782, 887, 994], 80, 150, "Left player"), ...rows([570, 676, 782, 887, 994], 1680, 158, "Right player")],
+  2023: [...common, ["Left team", 655, 4, 125, 58, "tb"], ["Right team", 1140, 4, 128, 58, "tb"],
+    ["Player camera", 440, 730, 345, 212, "tblr"], ["Name under camera", 534, 958, 90, 38, "tbr"],
+    ...rows([624, 730, 835, 941, 1046], 18, 130, "Left player"), ...rows([624, 730, 835, 941, 1046], 1760, 142, "Right player")],
+};
+// The minimap, feed and player lists, where a moving name never is
+const ignore = [[40, 40, 400, 430], [1380, 80, 540, 150], [0, 530, 335, 550], [1560, 530, 360, 550]];
+const hints = {
+  box: "For a camera, logo or name that stays in one place. A box that is large both ways blends into the scene.",
+  tag: "Pause where a name above a player is easy to read, and drag tightly around the name. The tool then finds it in every frame. Do this once for each name.",
+};
+
+let clip = "", info, frame = 0, items = [], chosen = -1, mode = "box", blurred = false, playing = 0, drag = null, busy = false, dirty = false;
+
+function say(text, bad = false) { $("status").textContent = text; $("status").classList.toggle("bad", bad); }
+
+async function ask(path, body, query = "") {
+  const reply = await fetch(`${path}?key=${encodeURIComponent(key)}&clip=${encodeURIComponent(clip)}${query}`, { method: "POST", body });
+  if (!reply.ok) throw new Error((await reply.json().catch(() => ({}))).error || "The tool stopped answering.");
+  return reply;
+}
+
+async function job(text, work) {
+  if (busy) return;
+  busy = true; stop();
+  const began = Date.now(), locked = [...document.querySelectorAll("button, input, select")].filter(e => !e.disabled);
+  locked.forEach(e => e.disabled = true);
+  say(text);
+  const clock = setInterval(() => say(`${text} ${Math.round((Date.now() - began) / 1000)} s`), 1000);
+  try { await work(); }
+  catch (error) { clearInterval(clock); say(error.message, true); }
+  finally { clearInterval(clock); locked.forEach(e => e.disabled = false); busy = false; draw(); }
+}
+
+function masks() {
+  const scale = ([x, y, w, h]) => [x * info.width / 1920, y * info.height / 1080, w * info.width / 1920, h * info.height / 1080];
+  const templates = items.filter(i => i.kind === "tag").map(({ frame, box }) => ({ frame, box }));
+  return { boxes: items.filter(i => i.kind === "box").map(({ kind, ...rest }) => rest),
+    ...(templates.length && { tags: { templates, ignore: ignore.map(scale) } }) };
+}
+
+const url = (n, kind) => `/frame?key=${encodeURIComponent(key)}&clip=${clip}&kind=${kind}&n=${n}&v=${info.version}`;
+function show(n) {
+  frame = Math.max(0, Math.min(info.count - 1, n));
+  $("picture").src = url(frame, blurred ? "blurred" : "source");
+  $("seek").value = frame;
+  $("time").textContent = `Frame ${frame} of ${info.count - 1} · ${(frame / info.fps).toFixed(2)} s`;
+  marks();
+}
+
+function marks() {
+  const place = (box, name) => {
+    const mark = document.createElement("div");
+    const [x, y, w, h] = box;
+    Object.assign(mark.style, { left: x / info.width * 100 + "%", top: y / info.height * 100 + "%", width: w / info.width * 100 + "%", height: h / info.height * 100 + "%" });
+    mark.className = name;
+    return mark;
+  };
+  const shown = [];
+  if (!blurred) items.forEach((item, i) => {
+    if (item.kind === "tag" ? item.frame === frame : item.from <= frame && frame <= item.to) {
+      shown.push(place(item.box, (item.kind === "tag" ? "tag" : "") + (i === chosen ? " chosen" : "")));
+    }
+  });
+  if (drag?.box) shown.push(place(drag.box, "chosen"));
+  $("marks").replaceChildren(...shown);
+}
+
+function draw() {
+  if (!info) return;
+  $("list").replaceChildren(...items.map((item, i) => {
+    const line = document.createElement("li"), button = document.createElement("button"), when = document.createElement("small");
+    button.setAttribute("aria-pressed", i === chosen);
+    when.textContent = item.kind === "tag" ? ` example from frame ${item.frame}` : ` ${item.from} to ${item.to}`;
+    button.append(item.label, when);
+    button.onclick = () => { chosen = i; if (item.kind === "tag") show(item.frame); else if (frame < item.from || frame > item.to) show(item.from); draw(); };
+    line.append(button);
+    return line;
+  }));
+  const item = items[chosen];
+  $("edit").hidden = !item;
+  $("span").hidden = $("sides").hidden = item?.kind !== "box";
+  if (item?.kind === "box") {
+    $("from").value = item.from; $("to").value = item.to;
+    $("from").max = $("to").max = info.count - 1;
+    for (const side of $("sides").querySelectorAll("input")) side.checked = item.sides.includes(side.value);
+  }
+  const stops = new Set([0, info.count - 1]);
+  for (const i of items) if (i.kind === "box") for (const n of [i.from - 1, i.from, i.to, i.to + 1]) if (n >= 0 && n < info.count) stops.add(n);
+  $("edges").replaceChildren("Cover changes:", ...[...stops].sort((a, b) => a - b).map(n => {
+    const button = document.createElement("button");
+    button.textContent = n;
+    button.onclick = () => { stop(); show(n); };
+    return button;
+  }));
+  $("modeBox").setAttribute("aria-pressed", mode === "box");
+  $("modeTag").setAttribute("aria-pressed", mode === "tag");
+  $("hint").textContent = hints[mode];
+  $("toggle").setAttribute("aria-pressed", blurred);
+  $("toggle").textContent = blurred ? "Show original" : "Show blurred clip";
+  $("stage").classList.toggle("draw", !blurred);
+  $("render").disabled = busy || !items.length;
+  marks();
+}
+
+function changed() {
+  dirty = true;
+  if ($("result").textContent) $("result").textContent = "The covers changed since the last blur. Blur the clip again.";
+  draw();
+}
+
+$("opener").onsubmit = event => {
+  event.preventDefault();
+  if (busy || dirty && !confirm("Leave the changes since the last blur or preview?")) return;
+  const file = $("file").files[0];
+  job("Opening the clip…", async () => {
+    clip = $("name").value.trim();
+    info = null; $("work").hidden = true;
+    const opened = await (await ask("/open", file)).json();
+    info = { ...opened, version: Date.now() };
+    const saved = opened.masks;
+    items = saved ? [...saved.boxes.map(b => ({ kind: "box", ...b, from: Math.min(b.from, info.count - 1), to: Math.min(b.to, info.count - 1) })),
+      ...(saved.tags?.templates || []).filter(t => t.frame < info.count).map((t, i) => ({ kind: "tag", label: `Moving name ${i + 1}`, ...t }))] : [];
+    chosen = -1; blurred = false; dirty = false;
+    $("toggle").hidden = true; $("result").textContent = ""; $("file").value = "";
+    $("seek").max = info.count - 1;
+    $("work").hidden = false;
+    show(0);
+    say(items.length ? "Opened with the covers from last time." : `Opened. ${info.count} frames.`);
+  });
+};
+
+$("addPreset").onclick = () => {
+  const sx = info.width / 1920, sy = info.height / 1080;
+  for (const [label, x, y, w, h, sides] of presets[$("preset").value]) {
+    if (items.some(i => i.label === label)) continue;
+    items.push({ kind: "box", label, box: [x * sx, y * sy, w * sx, h * sy].map(Math.round), from: 0, to: info.count - 1, sides });
+  }
+  say("Usual spots added. Remove the ones this clip doesn't need, and set when the others start and end.");
+  changed();
+};
+$("modeBox").onclick = () => { mode = "box"; draw(); };
+$("modeTag").onclick = () => { mode = "tag"; draw(); };
+$("remove").onclick = () => { items.splice(chosen, 1); chosen = -1; changed(); };
+function span(from, to) {
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to >= info.count || from > to) {
+    say("A cover has to start before it ends, inside the clip.", true);
+    return draw();
+  }
+  Object.assign(items[chosen], { from, to });
+  changed();
+}
+$("from").onchange = $("to").onchange = () => span($("from").valueAsNumber, $("to").valueAsNumber);
+$("startHere").onclick = () => span(frame, Math.max(frame, items[chosen].to));
+$("endHere").onclick = () => span(Math.min(frame, items[chosen].from), frame);
+$("sides").onchange = () => {
+  const sides = [...$("sides").querySelectorAll(":checked")].map(s => s.value).join("");
+  if (sides) items[chosen].sides = sides; else say("Keep at least one side.", true);
+  changed();
+};
+
+const spot = event => {
+  const area = $("stage").getBoundingClientRect(), at = (value, most) => Math.max(0, Math.min(most, value));
+  return [at((event.clientX - area.x) / area.width * info.width, info.width), at((event.clientY - area.y) / area.height * info.height, info.height)];
+};
+$("stage").onpointerdown = event => {
+  if (busy || blurred || event.button) return;
+  stop(); show(frame);
+  $("stage").setPointerCapture(event.pointerId);
+  drag = { start: spot(event) };
+};
+$("stage").onpointermove = event => {
+  if (!drag) return;
+  const [a, b] = drag.start, [x, y] = spot(event);
+  drag.box = [Math.min(a, x), Math.min(b, y), Math.abs(x - a), Math.abs(y - b)].map(Math.round);
+  marks();
+};
+$("stage").onpointerup = () => {
+  const box = drag?.box;
+  drag = null;
+  if (!box || box[2] < 6 || box[3] < 6) return marks();
+  if (mode === "tag" && (box[3] > 60 || box[2] > 400)) { say("Draw a moving name's box tightly around the name alone.", true); return marks(); }
+  const number = items.filter(i => i.kind === mode).length + 1;
+  items.push(mode === "tag" ? { kind: "tag", label: `Moving name ${number}`, frame, box }
+    : { kind: "box", label: `Cover ${number}`, box, from: 0, to: info.count - 1, sides: "tblr" });
+  chosen = items.length - 1;
+  changed();
+};
+$("stage").onpointercancel = () => { drag = null; marks(); };
+
+function stop() { cancelAnimationFrame(playing); playing = 0; $("play").textContent = "Play"; }
+$("play").onclick = () => {
+  if (playing) return stop();
+  if (frame >= info.count - 1) show(0);
+  const from = frame, began = performance.now();
+  $("play").textContent = "Pause";
+  const next = now => {
+    const n = from + Math.floor((now - began) / 1000 * info.fps);
+    // Skip frames that are still loading, so that it plays at the real speed
+    if (n !== frame && ($("picture").complete || n >= info.count - 1)) show(n);
+    if (n >= info.count - 1) stop(); else playing = requestAnimationFrame(next);
+  };
+  playing = requestAnimationFrame(next);
+};
+$("seek").oninput = () => { stop(); show($("seek").valueAsNumber); };
+for (const button of document.querySelectorAll("[data-step]")) button.onclick = () => { stop(); show(frame + Number(button.dataset.step)); };
+document.onkeydown = event => {
+  if (!info || busy || event.target.matches("input, select") || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+  event.preventDefault(); stop();
+  show(frame + (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 10 : 1));
+};
+
+$("preview").onclick = () => job("Blurring this frame…", async () => {
+  blurred = false;
+  const reply = await ask("/preview", JSON.stringify({ masks: masks(), frame }));
+  dirty = false;
+  const old = $("picture").src;
+  $("picture").src = URL.createObjectURL(await reply.blob());
+  if (old.startsWith("blob:")) URL.revokeObjectURL(old);
+  setTimeout(() => $("marks").replaceChildren());
+  say("This is the frame with its covers. Move to another frame to go back.");
+});
+$("render").onclick = () => job("Blurring the whole clip…", async () => {
+  const done = await (await ask("/render", JSON.stringify({ masks: masks() }))).json();
+  info.version = Date.now(); dirty = false;
+  $("toggle").hidden = false; blurred = true;
+  show(0);
+  $("result").textContent = `Saved in ${done.folder}: the blurred clip, the unblurred one with the same length, and the first frame.`;
+  say("Blurred. Now check it before you upload it.");
+});
+$("toggle").onclick = () => { blurred = !blurred; show(frame); draw(); };
+window.onbeforeunload = event => { if (dirty) event.preventDefault(); };
+</script>
+</body>
+</html>

@@ -74,6 +74,18 @@ Keep the workbook and its sharing link outside the repository because they conta
 2. Use **Watch** to review the masked clip. Check for repeats by VLR match ID, map, round and player ID. Consider recent players, teams and opponents.
 3. Enter a rank from Iron to Radiant in **Our prediction**. Record the matching **Release date** when you schedule the play.
 
+### Blur a clip
+
+The blur tool runs on your computer, without an AI or an internet connection after setup. You mark what to hide and it does the blurring.
+
+1. Double-click [tools/blur/blur.bat](tools/blur/blur.bat) on Windows. The first start installs what it needs and takes a minute. On other systems, install `opencv-python-headless numpy imageio-ffmpeg` with pip and run `python tools/blur/blur.py`.
+2. Name the clip, such as `clip-133`, choose a video that is already cut to length, and select **Open**.
+3. Pick the broadcast layout and select **Add usual spots**. Remove the covers this clip doesn't need, and drag on the picture to add others. Set when each one starts and ends.
+4. Select **Moving name**, pause where a name above a player is readable, and drag tightly around it. Do this once for each name.
+5. Select **Blur the whole clip**, then check the result frame by frame around cuts, kills and cover changes. The tool can't tell if a name is still showing.
+
+The blurred clip, the unblurred one and the first frame are saved in `Videos/VCTdle blur/clip-NNN/blurred`. The covers are saved too, so you can open the clip again and change them.
+
 ### Prepare the files and schedule
 
 1. Verify the match, map, round, agent, player POV, team and event stats against the broadcast and [VLR.gg](https://www.vlr.gg/). Check the player in [players.js](players.js).
@@ -103,6 +115,7 @@ git diff -- puzzles.js
 | Game flow, search, archive and Career | [game.js](game.js), [rules.js](rules.js) |
 | Agent wheel and clues | [wheel.js](wheel.js), [agent portraits](icons/agents.jpg), [intel.js](intel.js) |
 | Playback, masks and reveals | [player.js](player.js), [player.css](player.css), [reveals/](reveals/) |
+| Blur tool | [tools/blur/](tools/blur/), [mask.py](.claude/skills/vctdle-clip/mask.py) |
 | Puzzle difficulty | [difficulty.js](difficulty.js), [popularity.js](popularity.js) |
 | Results, standings and dashboard | [worker.js](worker.js), [analytics.mjs](analytics.mjs), [analytics-view.mjs](analytics-view.mjs), [results.sql](results.sql) |
 | Wingman in the corner and its bullet hell | [bullethell.js](bullethell.js), [style.css](style.css), [icons/](icons/) |
