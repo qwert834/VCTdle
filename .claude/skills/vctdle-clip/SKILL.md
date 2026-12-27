@@ -1,6 +1,6 @@
 ---
 name: vctdle-clip
-description: Turn a raw VALORANT pro clip into a VCTdle puzzle. Covers blurring names, kill feeds, sponsors and region-coloured broadcast borders, crossfading over long waits when asked, checking the match facts, the first-frame still, the puzzles.js entry, moving release dates, uploading to R2, the private spreadsheet and publishing. Use when asked to add, blur, mask, schedule, reschedule or publish a clip or puzzle.
+description: Turn a raw VALORANT pro clip into a VCTdle puzzle. Covers blurring names, kill feeds, sponsors and region-coloured broadcast borders, crossfading over long waits when asked, checking the match facts, the first-frame still, the puzzles.js entry, moving release dates, uploading to R2 and publishing. Use when asked to add, blur, mask, schedule, reschedule or publish a clip or puzzle.
 ---
 
 # Add a clip to VCTdle
@@ -18,7 +18,7 @@ Take these from the request, and ask only for what is missing: the source file, 
 - Find the match on VLR.gg. Confirm the match ID, map, round, score before the round, agent, team at the time, opponent, stage and event stats. Match the kills and score on screen to the round.
 - The player ID must be in `players.js`. The event needs an entry in `intel.js`, or `tests/rules.test.js` fails. Copy a similar event: regional ones have a logo and no place.
 - Look for the same match, map, round and player in `puzzles.js`.
-- The next clip number is one above the highest in the spreadsheet and `puzzles.js`. The `id` is the same number.
+- The next clip number is one above the highest in `puzzles.js` and the `vctdle-clips` R2 bucket. The `id` is the same number.
 
 ## 3. Blur
 
@@ -146,22 +146,6 @@ Push to `main` only when the user says so. It deploys the site. Then check:
 - `/puzzles.js` on the site does **not** list the new or moved puzzles before their dates.
 - The `-unblurred` clip returns 404 until its release date.
 
-## 8. Spreadsheet
-
-Get the link from the user or from memory. Update **Clips** to match `puzzles.js`: one row for the new clip, plus the date of every puzzle that moved. Set **Status** to `In puzzles.js`. Copy the format of the row above, including the `HYPERLINK` formula under **Link**. A blank prediction would clear the one in `puzzles.js` at the next import.
-
-In Excel for the web through a browser tool:
-
-- Pasting may be blocked. Select the last row and the empty one below, then press Ctrl+D to copy the row down.
-- **Wait for the copy to finish** (about 5 seconds). Then click the new row's first cell and check its address in the name box before pressing Delete. While the sheet is busy it ignores the click, and Delete clears the row above.
-- Work through a few cells at a time, then take a screenshot. Wait about 2 seconds after each Tab.
-- Typing over a selected cell can be lost. Press Delete, then F2, type, and press Tab.
-- For the **Link** formula, clear the cell and check that it is empty before typing. Otherwise the new formula is added to the old one and the cell shows `TRUE`.
-- **Status** has a dropdown that saves its highlighted option instead of the typed text. Click the option. If the row above already says `In puzzles.js`, leave the copied value.
-- Type scores with a leading apostrophe (`'1-2`), or they turn into dates.
-- Under **Match**, write regular season matches as `Week N`.
-- Read every changed cell again after the page shows **Saved**.
-
-## 9. Report
+## 8. Report
 
 Say what is live, the release dates that changed, what was checked, and anything that was sampled or skipped.
