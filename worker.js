@@ -18,7 +18,7 @@ const dayInNewYork = time => new Intl.DateTimeFormat("en-CA", { timeZone: "Ameri
 // Open pages reload at midnight by their own clock, which may be a little fast: hence the minute early.
 // Results and unblurred clips go by the same day, or a game finished in that minute would be refused.
 const EARLY = 60_000;
-const releaseDay = () => dayInNewYork(Date.now() + EARLY);
+export const releaseDay = () => dayInNewYork(Date.now() + EARLY);
 function releasedPuzzles(request, { SCHEDULE: { firstDay, puzzles } }) {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });

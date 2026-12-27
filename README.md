@@ -60,7 +60,7 @@ python play.py
 
 On Windows, `py play.py` also works. Use `--no-browser` to skip opening a tab. Visit [127.0.0.1:8765](http://127.0.0.1:8765/) or open a private window for a fresh save.
 
-[play.py](play.py) serves the checkout, including the local schedule. Clips and public results come from [vctdle.org](https://vctdle.org/) and need internet access. No Cloudflare credentials or local MP4s are required.
+[play.py](play.py) serves the checkout, using the initial dates in `puzzles.js`. It does not read the live D1 order. Clips and public results come from [vctdle.org](https://vctdle.org/) and need internet access. No Cloudflare credentials or local MP4s are required.
 
 The preview discards starts, finishes, shares, shared-link arrivals and bullet hell plays. Local shares omit the puzzle link. The Python server does not run the Worker or D1, so personalized ranks may be unavailable. Use the automated tests for Career scoring and private analytics.
 
@@ -86,6 +86,18 @@ The blurred clip, the unblurred one and the first frame are saved in `Videos/VCT
 4. Copy an entry in [puzzles.js](puzzles.js). Assign a permanent unique `id` and an unused Eastern `date` in `YYYY-MM-DD` format. Archive numbers follow release order. Published IDs and dates are part of browser save keys, so keep them stable.
 5. Fill in the match details, player, summary, stats, still path and a `prediction` from Iron to Radiant. Prefix the R2 keys with `clips/` in `clip.file` and `clip.reveal`. Times are seconds from the start of the MP4. Set `censored: true` only if the file already masks every identifying detail. See the file header for mask and timing options.
 6. Check agent, map and event names against [intel.js](intel.js). Keep the specific league in the schedule so the game can generate the regional clue.
+
+### Reorder upcoming puzzles
+
+Use **Analytics → Upcoming puzzles → Edit order**. Drag a handle or use the arrows to move a puzzle. Dates and puzzle numbers stay in place. Review the highlighted rows, then choose **Save order** or **Discard changes**. Saving updates the schedule immediately without a deployment or spreadsheet edit.
+
+**Order history** previews the last ten saves and the original order. Save a preview to undo a change. Only puzzles that are still movable can change dates. If another editor saves, a date locks or the available slots change, reload before trying again.
+
+The Worker locks tomorrow's puzzle at **11:59 PM Eastern**, when its data first becomes available. The game switches at midnight Eastern, including across daylight saving changes. Open tabs refresh automatically.
+
+Keep adding new puzzle content in `puzzles.js` with a new ID and a free future date. Keep existing IDs and date slots intact. D1 stores date assignments, editor email and UTC time in `schedule_history`. An empty table starts with the deployed order. New IDs use their initial slots until reordered. The dashboard reads the latest order directly. Public requests reuse the released list within a Worker instance until the next release boundary.
+
+To test editing, run `npm install --ignore-scripts`, `node build.mjs` and `node tools/preview-order.mjs`, then open [the local editor](http://127.0.0.1:18132/analytics#upcoming). The preview runs on loopback without authentication and stores changes in memory until it stops. Never expose this preview publicly.
 
 ### Verify and merge
 
@@ -118,7 +130,7 @@ Career and the player card use the scheduled prediction or a popularity estimate
 
 ### Checks
 
-Run the offline tests with Python 3 and Node.js 22.13 or newer.
+Use Python 3 and Node.js 22.13 or newer. Install the locked dependencies once with `npm install --ignore-scripts`, then run the offline tests.
 
 ```sh
 python -B -m unittest discover -s tests
@@ -138,6 +150,13 @@ Pushes to `main` trigger the `vctdle` Cloudflare Workers build. [wrangler.jsonc]
 - **R2** — `CLIPS` binds the private `vctdle-clips` bucket. The Worker supports byte ranges for seeking. Masked clips are accessible by URL. Reveals require a released puzzle that references the unblurred file. Check both versions on release day.
 - **D1** — `RESULTS` binds `vctdle-results`. [results.sql](results.sql) defines the schema. It also rebuilds `totals` from recorded results. The Worker caches the private dashboard in `saved_report` row 1 and Career standings in row 2.
 - **Web Analytics** — Cloudflare tracks site visits separately from gameplay. Update the privacy notice in [index.html](index.html) when data collection changes.
+
+### Schedule setup before deployment
+
+1. Apply [schedule.sql](schedule.sql) to the existing database **before deploying this Worker**. Run `npx wrangler d1 execute vctdle-results --remote --file schedule.sql`. This creates an empty history table and leaves gameplay results alone. Missing or inconsistent schedule data returns a 503 on uncached schedule requests to prevent publishing the wrong answer.
+2. Protect only `vctdle.org/analytics` with a Cloudflare Access self-hosted application. Restrict access to approved accounts and [require MFA](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/mfa-requirements/). Keep the game public.
+3. Set Worker secrets `ACCESS_TEAM` (the team subdomain only), `ACCESS_AUD` (the [application audience tag](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)) and `SCHEDULE_EDITORS` (comma-separated approved email addresses). The Worker verifies the signed Access token and checks the editor list on every save. MFA is enforced by the Access policy. An analytics password alone grants read-only access.
+4. After deploying, verify the current puzzle, the next scheduled date, editor access and read-only access. Keep the D1 history when rolling back code. Deploying an older build without scheduled IDs can invalidate the saved order.
 
 ### Gameplay API
 

@@ -1,3 +1,4 @@
+import { orderStyle, orderTools } from "./order-view.mjs";
 const number = n => n.toLocaleString("en-US");
 const rate = (n,d) => d ? (100 * n / d).toFixed(1) + "%" : "—";
 // The share of the players who were returning, to go next to their number
@@ -153,10 +154,12 @@ function hourlyChart({ day, hours, nonce }, firstDay, today) {
     <tbody>${hours.map(h => `<tr><th scope="row">${h.label}</th><td>${count(h.users)}</td></tr>`).join("")}</tbody></table></details></section>`;
 }
 
-export function render({ today, firstDay, activity, totals, rows, weeks = [], dailyGames, games, shares, streaks, arrivals, sources, bulletHell, career, rankedPlayers, playAnother }, puzzles, upcoming = [], photos = {}) {
+export function render({ editor, today, firstDay, activity, totals, rows, weeks = [], dailyGames, games, shares, streaks, arrivals, sources, bulletHell, career, rankedPlayers, playAnother }, puzzles, upcoming = [], photos = {}) {
   const current = rows.at(-1) ?? { active: 0, fresh: 0 };
   const complete = rows.slice(0,-2);
   const sum = key => complete.reduce((n,r) => n + r[key],0);
+  const movable = editor ? upcoming.filter(p => p.date > editor.locked) : upcoming;
+  const canEdit = editor && movable.length > 1;
   const cards = [
     ["Active today", current.active, current.active - current.fresh],
     ["Last 7 days", totals.weekly, totals.weeklyReturning],
@@ -236,7 +239,8 @@ header button:hover{background:#425260}
 .day:focus .tip{display:block}
 #daily-games .axis{text-align:center;color:#abbac6}
 #daily-games .chart{margin-top:12px;margin-bottom:30px}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:16px}
+${canEdit ? orderStyle : ""}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px;margin-top:16px}
 .card{padding:0;border-top-color:#9981f4;color:#abbac6}.card .still{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#0b1218}
 .card .body{padding:14px 16px 16px}.card strong{font-size:28px}.rank{color:#bbaaff;font-weight:bold}img.rank{width:44px;height:44px;object-fit:contain}
 .who{display:flex;gap:12px;align-items:center;margin-top:10px}.who img{width:56px;height:56px;object-fit:cover;background:#0b1218}
@@ -299,7 +303,11 @@ ${boxes([["Today",bulletHell ? number(bulletHell.today) : "—"],["Last 7 days",
 <tbody>${entries}</tbody></table></div>
 ${puzzles.length > 3 ? `<details class="archive-toggle"><summary aria-controls="puzzle-performance"><span class="expand">Show all ${puzzles.length} puzzles</span><span class="collapse">Show latest 3 puzzles</span></summary></details>` : ""}
 <p>Totals include all recorded plays, including archive plays. Turns include skips. Shared counts players who pressed Share Result, since ${date(SHARES_SINCE)}. The percentage is out of finishes, for puzzles released from that day on.</p></section>
-<section><h2>Upcoming puzzles</h2>${upcoming.length ? `<div class="cards">${upcoming.map(p => card(p, photos)).join("")}</div>` : "<p>Nothing scheduled after today.</p>"}
+<section id="upcoming"><div class="line"><h2>Upcoming puzzles</h2>
+${canEdit ? '<button id="edit-order">Edit order</button>' : ""}</div>
+${editor ? upcoming.filter(p => p.date <= editor.locked).map(p => "<p>Locked for release · " + day(p.date) + " · " + escape(p.player.name) + "</p>").join("") : ""}
+${movable.length ? `<div class="cards">${movable.map(p => card(p, photos)).join("")}</div>` : "<p>Nothing else scheduled after today.</p>"}
+${canEdit ? orderTools(editor,activity.nonce) : ""}
 <p>Answers for puzzles that aren't out yet. Only signed-in visitors see this section.</p></section>
 <p>Players are distinct browser IDs with a recorded start or finish. Browsers and devices count separately. Visits without a guess or skip and repeat attempts without a new record are excluded.</p>
 </main></html>`;

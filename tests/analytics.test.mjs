@@ -22,8 +22,9 @@ const post = (fields, from = origin) => new Request(origin + "/analytics", {
 function fixture() {
   const sql = new DatabaseSync(":memory:");
   sql.exec(readFileSync(new URL("../results.sql",import.meta.url),"utf8"));
+  sql.exec(readFileSync(new URL("../schedule.sql",import.meta.url),"utf8"));
   const db = {
-    prepare: query => ({ query, first: async () => sql.prepare(query).get() ?? null,
+    prepare: query => ({ query, first: async () => sql.prepare(query).get() ?? null, all: async () => ({results:sql.prepare(query).all()}),
       bind: (...args) => ({query, args, first: async () => sql.prepare(query).get(...args) ?? null,
         run: async () => ({meta: sql.prepare(query).run(...args)})}) }),
     batch: queries => queries.map(({query,args=[]})=>({results:sql.prepare(query).all(...args)}))
@@ -623,4 +624,93 @@ test("bullet hell players are counted once per period, and the report works with
   assert.equal(without.bulletHell,null);
   assert.match(render(without,[]),/Bullet hell players<\/h2>\s*<div class="stats"><div><small>Today<\/small><b>—/);
   sql.close();
+});
+
+import { editorData, loadSchedule, saveOrder } from "../ordering.mjs";
+import { boundary } from "../analytics.mjs";
+
+const base = { puzzles: ["2020-01-01","2099-02-01","2099-02-02","2099-02-03"]
+  .map((date,i) => ({id:i+1, date, player:{name:"Pro "+i}, clip:{reveal:"clips/clip-"+(i+1)+"-unblurred.mp4"}})) };
+const change = { revision:0, slots:base.puzzles.slice(1).map(p => p.date), order:[4,2,3] };
+const requestOrder = (value, headers={}) => new Request(origin+"/analytics", {
+  method:"POST", headers:{"Content-Type":"application/json",origin,...headers},body:JSON.stringify(value)
+});
+const save = (db,input,locked="2020-01-01") => saveOrder(requestOrder(input),db,base,"test@example.org",locked,boundary);
+
+test("only one concurrent save wins, and new releases preserve saved order and history", async () => {
+  const {db} = fixture();
+  assert.deepEqual((await loadSchedule(db,base)).puzzles,base.puzzles);
+  const responses = await Promise.all([save(db,change),save(db,change)]);
+  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+  const more = {puzzles:[...base.puzzles,{id:5,date:"2099-02-04"}]};
+  const {puzzles,editor} = await editorData(db,more,"2099-02-01");
+  assert.deepEqual(puzzles.map(p=>p.id),[1,4,2,3,5]);
+  assert.deepEqual(editor.history.map(h=>h.order),[[2,3,5],[2,3,5]]);
+  const previous = (await editorData(db,base,"2020-01-01")).editor.history[1];
+  assert.equal((await save(db,{...change,revision:1,order:previous.order})).status,200);
+  assert.deepEqual((await loadSchedule(db,base)).puzzles,base.puzzles);
+  assert.equal((await editorData(db,base,"2020-01-01")).editor.history.length,3);
+});
+
+test("rejects duplicates, missing, foreign and released IDs, changed dates and stale editors", async () => {
+  const {db} = fixture();
+  for (const order of [[4,4,2],[4,2],[1,2,3],[3,2,77],["4",2,3],[2,3,4]]) {
+    assert.equal((await save(db,{...change,order})).status,400);
+  }
+  assert.equal((await save(db,{...change,slots:change.slots.slice().reverse()})).status,409);
+  assert.equal((await save(db,change,"2099-02-01")).status,409);
+  // Simulate an old page whose cutoff passes before SQLite commits.
+  assert.equal((await saveOrder(requestOrder(change),db,base,"editor","2020-01-01",()=> "2000-01-01 00:00:00")).status,409);
+  assert.equal((await loadSchedule(db,base)).revision,0);
+});
+
+test("editing needs both analytics login and verified Access identity", async () => {
+  const cookie = (await dashboard(post({password}),env)).headers.get("Set-Cookie").split(";")[0];
+  for (const headers of [{},{cookie},{cookie,origin:"https://other.example"},{cookie,"Cf-Access-Jwt-Assertion":"fake"}]) {
+    const res = await dashboard(requestOrder(change,headers),{...env,ACCESS_TEAM:"test",ACCESS_AUD:"example",SCHEDULE_EDITORS:"a@example.com"},base);
+    assert.equal(res.status,403);
+  }
+});
+
+test("the reordered puzzle and its reveal unlock together at the Eastern cutoff", async t => {
+  const {db} = fixture();
+  assert.equal((await save(db,change)).status,200);
+  const SCHEDULE = await loadSchedule(db,base);
+  const fetchPath = path => worker.fetch(new Request(origin+path), {SCHEDULE,CLIPS:{get:async()=>({body:"ok",size:2})}});
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2099-02-01T04:58:59Z")});
+  assert.doesNotMatch(await (await fetchPath("/puzzles.js")).text(),/Pro 3/);
+  assert.equal((await fetchPath("/clips/clip-4-unblurred.mp4")).status,404);
+  t.mock.timers.tick(1000);
+  const released = await (await fetchPath("/puzzles.js")).text();
+  assert.match(released,/Pro 3/);
+  assert.doesNotMatch(released,/Pro 1/);
+  assert.equal((await fetchPath("/clips/clip-4-unblurred.mp4")).status,200);
+  assert.equal((await fetchPath("/clips/clip-2-unblurred.mp4")).status,404);
+});
+
+test("a verified editor can save through the dashboard while other signed-in users stay read-only", async t => {
+  const { generateKeyPair, exportJWK, SignJWT } = await import("jose");
+  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  const jwk = await exportJWK(publicKey);
+  const issuer = "https://schedule-test.cloudflareaccess.com";
+  t.mock.method(globalThis,"fetch",async url => {
+    assert.equal(String(url),issuer+"/cdn-cgi/access/certs");
+    return Response.json({keys:[{...jwk,kid:"local"}]});
+  });
+  const {db,sql} = fixture();
+  const settings = {...env, RESULTS:db, ACCESS_TEAM:"schedule-test", ACCESS_AUD:"dashboard", SCHEDULE_EDITORS:"editor@example.org"};
+  const cookie = (await dashboard(post({password}),settings)).headers.get("Set-Cookie").split(";")[0];
+  const headersFor = async email => ({ cookie, "Cf-Access-Jwt-Assertion":await new SignJWT({email})
+    .setProtectedHeader({alg:"RS256",kid:"local"}).setIssuer(issuer).setAudience("dashboard")
+    .setExpirationTime("2m").sign(privateKey) });
+  const viewer = await headersFor("viewer@example.org");
+  const editor = await headersFor("editor@example.org");
+  const page = async headers => (await dashboard(new Request(origin+"/analytics",{headers}),settings,base)).text();
+  assert.doesNotMatch(await page(viewer),/id="edit-order"/);
+  assert.match(await page(editor),/id="edit-order"/);
+  assert.equal((await dashboard(requestOrder(change,viewer),settings,base)).status,403);
+  assert.equal((await dashboard(requestOrder(change,{...editor,origin:"https://other.example"}),settings,base)).status,403);
+  assert.equal((await dashboard(requestOrder(change,editor),settings,base)).status,200);
+  assert.equal(sql.prepare("SELECT editor FROM schedule_history").get().editor,"editor@example.org");
+  assert.equal((await dashboard(requestOrder(change,editor),settings,base)).status,409);
 });

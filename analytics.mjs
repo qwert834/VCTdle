@@ -1,3 +1,5 @@
+import { editorData, editorIdentity, loadSchedule, saveOrder } from "./ordering.mjs";
+import { releaseDay } from "./worker.js";
 import { render, login } from "./analytics-view.mjs";
 
 const cookie = "__Host-vctdle-analytics";
@@ -56,7 +58,7 @@ const eastern = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" 
 const stamp = ms => new Date(ms).toISOString().slice(0, 19).replace("T", " ");
 
 // D1 timestamps are UTC. Midnight in New York moves between 04:00 and 05:00 UTC.
-function boundary(day) {
+export function boundary(day) {
   const early = Date.parse(day + "T04:00:00Z");
   return stamp(eastern.format(early) === day ? early : early + 3600000);
 }
@@ -355,13 +357,25 @@ export async function dashboard(request, env, schedule) {
     const key = await keyFor(password);
     const now = Math.floor(Date.now() / 1000);
     headers["Content-Type"] = "text/html; charset=utf-8";
-    if (request.method === "POST") return await submit(request, env, key, now, headers);
-    if (!(await validSession(request, key, now))) return new Response(login(), { headers });
+    const saving = request.method === "POST" && request.headers.get("Content-Type") === "application/json";
+    if (request.method === "POST" && !saving) return await submit(request, env, key, now, headers);
+    const denied = () => new Response("Access denied", { status:403, headers });
+    if (!(await validSession(request, key, now))) return saving ? denied() : new Response(login(), { headers });
+    if (saving && request.headers.get("Origin") !== new URL(request.url).origin) return denied();
+    const editor = await editorIdentity(request, env);
+    if (saving) {
+      if (!editor) return denied();
+      if (!(await env.LOGIN_LIMIT.limit({ key:"order:" + editor })).success)
+        return new Response("Try again in a minute", { status:429, headers });
+      return await saveOrder(request, env.RESULTS, schedule, editor, releaseDay(), boundary);
+    }
+    schedule = editor ? await editorData(env.RESULTS, schedule, releaseDay()) : await loadSchedule(env.RESULTS, schedule);
     const data = await savedReport(env.RESULTS, Date.now(), schedule.puzzles, env);
     data.activity = hourlyActivity(data, new URL(request.url).searchParams.get("day"));
     const nonce = crypto.randomUUID();
-    headers["Content-Security-Policy"] += `; script-src 'nonce-${nonce}'`;
+    headers["Content-Security-Policy"] += `; script-src 'nonce-${nonce}'; connect-src 'self'`;
     data.activity.nonce = nonce;
+    data.editor = schedule.editor;
     const all = [...schedule.puzzles].sort((a,b) => a.date.localeCompare(b.date));
     const puzzles = all.filter(p => p.date <= data.today);
     // Upcoming puzzles keep the archive numbers they will have, after the released ones.
