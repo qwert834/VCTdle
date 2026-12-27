@@ -66,14 +66,6 @@ The preview discards starts, finishes, shares, shared-link arrivals and bullet h
 
 ## Publish a puzzle
 
-### Plan in the private spreadsheet
-
-Keep the workbook and its sharing link outside the repository because they contain answers. The live schedule comes from [puzzles.js](puzzles.js).
-
-1. On **Clips**, filter **Status** to **Ready**. Check **In puzzles.js** for existing entries and leave out rows marked **Skip**.
-2. Use **Watch** to review the masked clip. Check for repeats by VLR match ID, map, round and player ID. Consider recent players, teams and opponents.
-3. Enter a rank from Iron to Radiant in **Our prediction**. Record the matching **Release date** when you schedule the play.
-
 ### Blur a clip
 
 The blur tool runs on your computer, without an AI or an internet connection after setup. You mark what to hide and it does the blurring.
@@ -88,24 +80,16 @@ The blurred clip, the unblurred one and the first frame are saved in `Videos/VCT
 
 ### Prepare the files and schedule
 
-1. Verify the match, map, round, agent, player POV, team and event stats against the broadcast and [VLR.gg](https://www.vlr.gg/). Check the player in [players.js](players.js).
+1. Verify the match, map, round, agent, player POV, team and event stats against the broadcast and [VLR.gg](https://www.vlr.gg/). Check the player in [players.js](players.js), and check [puzzles.js](puzzles.js) for the same play.
 2. Check the HUD, kill feed and replays for visible names. Save a masked first frame in [stills/](stills/). Prepare a matching unblurred MP4 with identical timing.
 3. Upload both videos to the private `vctdle-clips` R2 bucket. Use unique keys such as `batch N/clip-NNN.mp4` and `batch N/clip-NNN-unblurred.mp4`.
 4. Copy an entry in [puzzles.js](puzzles.js). Assign a permanent unique `id` and an unused Eastern `date` in `YYYY-MM-DD` format. Archive numbers follow release order. Published IDs and dates are part of browser save keys, so keep them stable.
-5. Fill in the match details, player, summary, stats and still path. Prefix the R2 keys with `clips/` in `clip.file` and `clip.reveal`. Times are seconds from the start of the MP4. Set `censored: true` only if the file already masks every identifying detail. See the file header for mask and timing options.
+5. Fill in the match details, player, summary, stats, still path and a `prediction` from Iron to Radiant. Prefix the R2 keys with `clips/` in `clip.file` and `clip.reveal`. Times are seconds from the start of the MP4. Set `censored: true` only if the file already masks every identifying detail. See the file header for mask and timing options.
 6. Check agent, map and event names against [intel.js](intel.js). Keep the specific league in the schedule so the game can generate the regional clue.
 
-### Import predictions and verify
+### Verify and merge
 
-Download a current workbook copy outside the repository. [tools/predictions.py](tools/predictions.py) matches **File** to `clip.file` without the leading `clips/`. Keep the batch folder in the filename.
-
-```sh
-python -m pip install openpyxl
-python tools/predictions.py "path/to/current-workbook.xlsx"
-git diff -- puzzles.js
-```
-
-**A blank prediction clears the existing prediction for a matched clip.** Invalid ranks stop the import. Rerun after scheduling any unmatched clips. Review the diff, run the [checks](#checks) and merge the schedule and stills into `main` before release. R2 uploads and schedule deployment are separate steps.
+Review the diff, run the [checks](#checks) and merge the schedule and stills into `main` before release. R2 uploads and schedule deployment are separate steps.
 
 ## Development
 
