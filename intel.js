@@ -38,6 +38,14 @@ window.INTEL = {
       logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
       place: "Berlin, Germany", coordinates: "52°31'N, 13°24'E",
     },
+    "VCT 2023 Pacific League": {
+      logo: "https://owcdn.net/img/640f5ae002674.png",
+      place: "Seoul, South Korea", coordinates: "37°34'N, 126°59'E",
+    },
+    "Valorant Champions 2023": {
+      logo: "https://owcdn.net/img/63067806d167d.png",
+      place: "Los Angeles, United States", coordinates: "34°03'N, 118°15'W",
+    },
     "VCT 2024 Americas Stage 1": {
       logo: "https://owcdn.net/img/640f5ab71dfbb.png",
       place: "Los Angeles, United States", coordinates: "34°03'N, 118°15'W",
