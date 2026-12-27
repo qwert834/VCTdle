@@ -54,10 +54,18 @@ Write `masks.json` (format at the top of [mask.py](mask.py)) and render:
 python mask.py render source.mp4 masks.json out clip-NNN
 ```
 
-It writes the masked clip, the `-unblurred` reveal with the same timing, and the still. It took 25 seconds for 10 seconds of 1080p60 with moving tags on 4 cores, and 16 without tags. More cores make it faster.
+It writes the masked clip, the `-unblurred` reveal with the same timing, and the still. The first render of 13 seconds of 1080p60 with moving tags took 17 seconds on 8 cores. After that it only redoes the two-second parts that changed, so fixing one box takes about 3 seconds.
+
+**Try fixes without rendering.** This shows the covered picture for any frames in about 2 seconds:
+
+```sh
+python mask.py sheet source.mp4 try.jpg --masks masks.json --from 320 --to 349 --step 1 --crop 500,560,520,200
+```
+
+Get the boxes right that way, then render once. Keep `masks-cache` next to `masks.json` until the clip is published. It holds what makes this fast.
 
 - `boxes` are for text that stays put. Start them a few frames early and end them a few late.
-- `tags` are for names that move. Use a readable example of each name. `ignore` the minimap, feed and scoreboard. Add `boxes` for the frames it misses. Set `area` to the part of the picture where tags appear, to make the search faster.
+- `tags` are for names that move. Use a readable example of each name, taken from the same video you render. `ignore` the minimap, feed and scoreboard. Add `boxes` for the frames it misses. Set `area` to the part of the picture where tags appear, to make the search faster.
 - Cover a camera or sponsor with one box over the whole thing, frame included. Boxes more than 80 pixels high and wide fade into the picture around them. Leave out of `sides` any edge with a feed row or other HUD within 12 pixels.
 - `border` is for a coloured frame. Set `from` to after it has slid in, and add `boxes` for the slide itself.
 
@@ -82,6 +90,17 @@ It cuts the masked and unblurred clips at the same frames, writes the still agai
 
 This is the step that catches spoilers. Names have survived a first pass in single frames.
 
+Start with the automatic check:
+
+```sh
+python mask.py check source.mp4 masks.json out clip-NNN
+```
+
+It searches every frame of the finished clip for the names in `tags` and the text under each small box, and lists where they can still be read. It also catches a feed row that moved out from under its box. Look at every place on `out/check/leaks-0.jpg` (source left, finished clip right). Some are harmless, such as a location ping or scenery. Then look through the `names` sheets, which show every moving name before and after.
+
+**It only finds text that is already covered somewhere.** A name nobody noticed, a logo or a camera won't be listed, so still do the rest:
+
+
 - Check these areas of the **masked** clip on every frame, from first to last: the kill feed, the side panels, and the middle of the picture where name tags float. Use `--step 1` with `--crop`, and `--columns` to fit more narrow crops on a sheet.
 - The top bar, sponsor corner and bottom bar don't move, so `--step 10` is enough there, plus `--step 1` around cuts and banners.
 - Look hardest where text is easy to miss: beside muzzle flashes, over the gun, during fast camera turns, and in the frames just before and after a tag is covered. One readable frame is a leak, even if it is only a team tag.
@@ -90,7 +109,7 @@ This is the step that catches spoilers. Names have survived a first pass in sing
 - Compare with the source at the same frames. Look for partial letters, coloured edges and a mask that arrives late or leaves early.
 - Check that both videos have the same frame count and length.
 - After a cut, look at every frame of each fade in the final masked clip. No name should show through, and no kill should be missing.
-- After any fix, render again and check the fixed frames again, with a few frames on each side.
+- After any fix, render again, run `check` again and look at the fixed frames again, with a few frames on each side.
 - In the feed, also check that no mask covers a portrait or weapon.
 - Show the user the masked clip before publishing. Say which parts you looked at frame by frame and which you sampled.
 
