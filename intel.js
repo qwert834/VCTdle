@@ -88,6 +88,10 @@ window.INTEL = {
     "Esports World Cup 2026": {
       place: "Paris, France", coordinates: "48°51'N, 2°21'E",
     },
+    "Valorant Champions 2025": {
+      logo: "https://owcdn.net/img/63067806d167d.png",
+      place: "Paris, France", coordinates: "48°51'N, 2°21'E",
+    },
     "Valorant Champions 2026": {
       logo: "https://owcdn.net/img/692fc60a022bb.png",
       place: "Shanghai, China", coordinates: "31°14'N, 121°28'E",
@@ -95,6 +99,9 @@ window.INTEL = {
     // VLR lists these under the city of their finals, so they leave the place out.
     "VCT 2025 China Stage 2": {
       logo: "https://owcdn.net/img/65dd97cea9a25.png",
+    },
+    "VCT 2025 EMEA Stage 2": {
+      logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
     },
     "VCT 2025 Americas Stage 2": {
       logo: "https://owcdn.net/img/640f5ab71dfbb.png",
