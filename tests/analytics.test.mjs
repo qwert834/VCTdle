@@ -102,6 +102,20 @@ const rankNow = Date.parse("2026-12-28T17:00:00Z");
 const standing = async (db, puzzles=releases) => (await careerRanks(get(),db,puzzles,rankNow)).json();
 const tagOf = id => createHash("sha256").update(id).digest("hex").slice(0,16);
 
+test("ranked players counts tied players and excludes flagged and unfinished placements", async () => {
+  const {db,sql} = fixture();
+  const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  crowd((...row) => add.run(...row), releases);
+  for (const {id} of releases) {
+    add.run(id,"flagged",1,1,`2026-12-26 18:00:0${id}`);
+    if (id <= 4) add.run(id,"placing",2,1,"2026-12-26 12:00:00");
+  }
+  const data = await savedReport(db,rankNow,releases);
+  assert.equal(data.rankedPlayers,60);
+  assert.match(render(data,[]), /Ranked players<\/h2>\s*<strong>60<\/strong>/);
+  sql.close();
+});
+
 test("only fast, near-perfect first-guess runs leave the standings", async () => {
   const run = async (guesses, seconds) => {
     const {db,sql} = fixture();

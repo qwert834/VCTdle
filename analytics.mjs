@@ -116,8 +116,7 @@ async function placements(ranked) {
   return { groups, top };
 }
 
-export async function careerRanks(request, db, puzzles, now = Date.now()) {
-  if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
+async function careerSnapshot(db, puzzles, now) {
   const today = eastern.format(now);
   const saved = await db.prepare("SELECT made, report FROM saved_report WHERE id = 2").first();
   let data = saved && JSON.parse(saved.report);
@@ -157,7 +156,13 @@ export async function careerRanks(request, db, puzzles, now = Date.now()) {
     expires = now + RANK_INTERVAL;
     await db.prepare("INSERT OR REPLACE INTO saved_report (id, made, report) VALUES (2, ?, ?)").bind(now, JSON.stringify(data)).run();
   }
-  const ttl = eastern.format(expires) === today ? Math.floor((expires - now) / 1000) : 0;
+  return { data, expires };
+}
+
+export async function careerRanks(request, db, puzzles, now = Date.now()) {
+  if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
+  const { data, expires } = await careerSnapshot(db, puzzles, now);
+  const ttl = eastern.format(expires) === data.today ? Math.floor((expires - now) / 1000) : 0;
   return Response.json({ means: data.means, groups: data.groups, top: data.top, out: data.out, bonusPerGame: data.bonusPerGame }, { headers: {
     "Cache-Control": "public, max-age=" + ttl,
     "Access-Control-Allow-Origin": "*",
@@ -323,7 +328,10 @@ export async function savedReport(db, now = Date.now(), puzzles = [], env = {}) 
     const data = JSON.parse(saved.report);
     if (data.today === eastern.format(now) && data.hourly) return data;
   }
-  const [data, sources] = await Promise.all([report(db, now, puzzles), visitSources(env, now)]);
+  const [data, sources, standings] = await Promise.all([
+    report(db, now, puzzles), visitSources(env, now), careerSnapshot(db, puzzles, now).catch(() => null)
+  ]);
+  data.rankedPlayers = standings?.data.groups.reduce((sum, group) => sum + group.players, 0) ?? null;
   data.sources = sources;
   await db.prepare("INSERT OR REPLACE INTO saved_report (id, made, report) VALUES (1, ?, ?)").bind(now, JSON.stringify(data)).run();
   return data;
