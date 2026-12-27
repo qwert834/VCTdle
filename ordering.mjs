@@ -1,26 +1,4 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
-
-let keys, issuer;
-// Access protects /analytics. Verify its signed identity here too, including on alternate hosts.
-export async function editorIdentity(request, env) {
-  const token = request.headers.get("Cf-Access-Jwt-Assertion");
-  const team = env.ACCESS_TEAM;
-  if (!token || !/^[a-z0-9-]+$/.test(team || "") || !env.ACCESS_AUD || !env.SCHEDULE_EDITORS) return null;
-  try {
-    const domain = "https://" + team + ".cloudflareaccess.com";
-    if (issuer !== domain) {
-      keys = createRemoteJWKSet(new URL(domain + "/cdn-cgi/access/certs"));
-      issuer = domain;
-    }
-    const { payload } = await jwtVerify(token, keys, {
-      issuer, audience: env.ACCESS_AUD, algorithms: ["RS256"], requiredClaims: ["exp", "email"]
-    });
-    const email = payload.email.toLowerCase();
-    return env.SCHEDULE_EDITORS.split(",").some(s => s.trim().toLowerCase() === email) ? email : null;
-  } catch { return null; }
-}
-
-const latest = "SELECT revision, saved, editor, assignments FROM schedule_history ORDER BY revision DESC";
+const latest = "SELECT revision, saved, assignments FROM schedule_history ORDER BY revision DESC";
 const byDate = (a,b) => a.date.localeCompare(b.date);
 
 // Each snapshot permutes existing slots. New puzzle IDs keep their initial dates.
@@ -47,7 +25,7 @@ export async function editorData(db, base, locked) {
   const ids = new Set(future.map(p => p.id));
   const history = [...results, null].map(row => {
     const order = resolveSchedule(base, row).puzzles.filter(p => ids.has(p.id)).map(p => p.id);
-    return { label: row ? "#" + row.revision + " · " + row.saved + " UTC · " + row.editor : "Original order", order };
+    return { label: row ? "#" + row.revision + " · " + row.saved + " UTC" : "Original order", order };
   });
   return { ...schedule, editor: { history, locked, revision: schedule.revision, slots: future.map(p => p.date) } };
 }

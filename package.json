@@ -1,5 +1,0 @@
-{
-  "name": "vctdle",
-  "private": true,
-  "dependencies": { "jose": "6.3.1" }
-}

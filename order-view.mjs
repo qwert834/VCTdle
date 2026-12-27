@@ -162,7 +162,7 @@ const initOrder = String.raw`function initOrder({ history, revision, slots }) {
     try {
       const response = await fetch("/analytics", {method:"POST", redirect:"error",
         headers:{"Content-Type":"application/json"}, body:JSON.stringify({revision, slots, order:order()})});
-      if (!response.ok) throw new Error(({403:"Sign in again with editor access.",409:"Schedule changed. Reload to get the latest order.",429:"Too many attempts. Try again in a minute."})[response.status] || "Could not save. Reload to check the order.");
+      if (!response.ok) throw new Error(({403:"Sign in to analytics again.",409:"Schedule changed. Reload to get the latest order.",429:"Too many attempts. Try again in a minute."})[response.status] || "Could not save. Reload to check the order.");
       const result = await response.json();
       status.textContent = result.message;
       window.history.replaceState(null, "", "#upcoming");

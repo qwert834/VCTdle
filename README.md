@@ -95,9 +95,9 @@ Use **Analytics → Upcoming puzzles → Edit order**. Drag a handle or use the 
 
 The Worker locks tomorrow's puzzle at **11:59 PM Eastern**, when its data first becomes available. The game switches at midnight Eastern, including across daylight saving changes. Open tabs refresh automatically.
 
-Keep adding new puzzle content in `puzzles.js` with a new ID and a free future date. Keep existing IDs and date slots intact. D1 stores date assignments, editor email and UTC time in `schedule_history`. An empty table starts with the deployed order. New IDs use their initial slots until reordered. The dashboard reads the latest order directly. Public requests reuse the released list within a Worker instance until the next release boundary.
+Keep adding new puzzle content in `puzzles.js` with a new ID and a free future date. Keep existing IDs and date slots intact. D1 stores date assignments, a shared analytics label and UTC time in `schedule_history`. An empty table starts with the deployed order. New IDs use their initial slots until reordered. The dashboard reads the latest order directly. Public requests reuse the released list within a Worker instance until the next release boundary.
 
-To test editing, run `npm install --ignore-scripts`, `node build.mjs` and `node tools/preview-order.mjs`, then open [the local editor](http://127.0.0.1:18132/analytics#upcoming). The preview runs on loopback without authentication and stores changes in memory until it stops. Never expose this preview publicly.
+To test editing, run `node build.mjs` and `node tools/preview-order.mjs`, then open [the local editor](http://127.0.0.1:18132/analytics#upcoming). The preview runs on loopback without authentication and stores changes in memory until it stops. Never expose this preview publicly.
 
 ### Verify and merge
 
@@ -130,7 +130,7 @@ Career and the player card use the scheduled prediction or a popularity estimate
 
 ### Checks
 
-Use Python 3 and Node.js 22.13 or newer. Install the locked dependencies once with `npm install --ignore-scripts`, then run the offline tests.
+Run the offline tests with Python 3 and Node.js 22.13 or newer.
 
 ```sh
 python -B -m unittest discover -s tests
@@ -154,9 +154,8 @@ Pushes to `main` trigger the `vctdle` Cloudflare Workers build. [wrangler.jsonc]
 ### Schedule setup before deployment
 
 1. Apply [schedule.sql](schedule.sql) to the existing database **before deploying this Worker**. Run `npx wrangler d1 execute vctdle-results --remote --file schedule.sql`. This creates an empty history table and leaves gameplay results alone. Missing or inconsistent schedule data returns a 503 on uncached schedule requests to prevent publishing the wrong answer.
-2. Protect only `vctdle.org/analytics` with a Cloudflare Access self-hosted application. Restrict access to approved accounts and [require MFA](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/mfa-requirements/). Keep the game public.
-3. Set Worker secrets `ACCESS_TEAM` (the team subdomain only), `ACCESS_AUD` (the [application audience tag](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)) and `SCHEDULE_EDITORS` (comma-separated approved email addresses). The Worker verifies the signed Access token and checks the editor list on every save. MFA is enforced by the Access policy. An analytics password alone grants read-only access.
-4. After deploying, verify the current puzzle, the next scheduled date, editor access and read-only access. Keep the D1 history when rolling back code. Deploying an older build without scheduled IDs can invalidate the saved order.
+2. Anyone signed in with the existing analytics password can reorder future puzzles. Share the password only with trusted editors. There is no separate editor login or MFA. Saves require a valid session and a same-origin request, and are rate-limited by IP. History cannot distinguish individual editors.
+3. After deploying, verify the current puzzle, the next scheduled date and the editor in Analytics. Keep the D1 history when rolling back code. Deploying an older build without scheduled IDs can invalidate the saved order.
 
 ### Gameplay API
 

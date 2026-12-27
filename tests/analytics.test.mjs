@@ -664,12 +664,19 @@ test("rejects duplicates, missing, foreign and released IDs, changed dates and s
   assert.equal((await loadSchedule(db,base)).revision,0);
 });
 
-test("editing needs both analytics login and verified Access identity", async () => {
+test("unauthenticated, expired, cross-origin and rate-limited saves cannot write", async t => {
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2027-03-16T12:00:00Z")});
   const cookie = (await dashboard(post({password}),env)).headers.get("Set-Cookie").split(";")[0];
-  for (const headers of [{},{cookie},{cookie,origin:"https://other.example"},{cookie,"Cf-Access-Jwt-Assertion":"fake"}]) {
-    const res = await dashboard(requestOrder(change,headers),{...env,ACCESS_TEAM:"test",ACCESS_AUD:"example",SCHEDULE_EDITORS:"a@example.com"},base);
-    assert.equal(res.status,403);
+  const {db} = fixture();
+  const settings = {...env,RESULTS:db};
+  for (const headers of [{},{cookie:"invalid"},{cookie,origin:"https://other.example"},{cookie,origin:"null"}]) {
+    assert.equal((await dashboard(requestOrder(change,headers),settings,base)).status,403);
   }
+  const blocked = {...settings,LOGIN_LIMIT:{limit:async()=>({success:false})}};
+  assert.equal((await dashboard(requestOrder(change,{cookie}),blocked,base)).status,429);
+  t.mock.timers.tick(4*3600000);
+  assert.equal((await dashboard(requestOrder(change,{cookie}),settings,base)).status,403);
+  assert.equal((await loadSchedule(db,base)).revision,0);
 });
 
 test("the reordered puzzle and its reveal unlock together at the Eastern cutoff", async t => {
@@ -688,29 +695,15 @@ test("the reordered puzzle and its reveal unlock together at the Eastern cutoff"
   assert.equal((await fetchPath("/clips/clip-2-unblurred.mp4")).status,404);
 });
 
-test("a verified editor can save through the dashboard while other signed-in users stay read-only", async t => {
-  const { generateKeyPair, exportJWK, SignJWT } = await import("jose");
-  const { publicKey, privateKey } = await generateKeyPair("RS256");
-  const jwk = await exportJWK(publicKey);
-  const issuer = "https://schedule-test.cloudflareaccess.com";
-  t.mock.method(globalThis,"fetch",async url => {
-    assert.equal(String(url),issuer+"/cdn-cgi/access/certs");
-    return Response.json({keys:[{...jwk,kid:"local"}]});
-  });
+test("the existing analytics session can preview and save a schedule without extra credentials", async () => {
   const {db,sql} = fixture();
-  const settings = {...env, RESULTS:db, ACCESS_TEAM:"schedule-test", ACCESS_AUD:"dashboard", SCHEDULE_EDITORS:"editor@example.org"};
+  const settings = {...env, RESULTS:db};
   const cookie = (await dashboard(post({password}),settings)).headers.get("Set-Cookie").split(";")[0];
-  const headersFor = async email => ({ cookie, "Cf-Access-Jwt-Assertion":await new SignJWT({email})
-    .setProtectedHeader({alg:"RS256",kid:"local"}).setIssuer(issuer).setAudience("dashboard")
-    .setExpirationTime("2m").sign(privateKey) });
-  const viewer = await headersFor("viewer@example.org");
-  const editor = await headersFor("editor@example.org");
-  const page = async headers => (await dashboard(new Request(origin+"/analytics",{headers}),settings,base)).text();
-  assert.doesNotMatch(await page(viewer),/id="edit-order"/);
-  assert.match(await page(editor),/id="edit-order"/);
-  assert.equal((await dashboard(requestOrder(change,viewer),settings,base)).status,403);
-  assert.equal((await dashboard(requestOrder(change,{...editor,origin:"https://other.example"}),settings,base)).status,403);
-  assert.equal((await dashboard(requestOrder(change,editor),settings,base)).status,200);
-  assert.equal(sql.prepare("SELECT editor FROM schedule_history").get().editor,"editor@example.org");
-  assert.equal((await dashboard(requestOrder(change,editor),settings,base)).status,409);
+  assert.doesNotMatch(await (await dashboard(get(),settings,base)).text(),/id="edit-order"/);
+  const page = await dashboard(get(cookie),settings,base);
+  assert.match(await page.text(),/id="edit-order"/);
+  assert.equal((await dashboard(requestOrder(change,{cookie}),settings,base)).status,200);
+  assert.equal(sql.prepare("SELECT editor FROM schedule_history").get().editor,"analytics");
+  assert.equal((await dashboard(requestOrder(change,{cookie}),settings,base)).status,409);
+  assert.deepEqual((await loadSchedule(db,base)).puzzles.map(p=>p.id),[1,4,2,3]);
 });
