@@ -596,16 +596,13 @@ test("Career reach counts each active browser once across all three buttons", as
   sql.close();
 });
 
-test("Play Another Puzzle deduplicates across days independently of Career", async () => {
+test("analytics omits Play Another Puzzle even with cached counts", async () => {
   const {db,sql} = fixture();
-  const now = Date.parse("2027-01-05T17:00:00Z");
-  assert.match(render(await report(db,now),[]), /<strong>—<\/strong> 0\/0/);
-  sql.exec("INSERT INTO play_another VALUES ('a',1),('b',0),('c',1); INSERT INTO career_visits VALUES ('d','card')");
-  const data = await report(db,now);
-  assert.deepEqual({...data.playAnother},{shown:3,clicked:2});
-  assert.match(render(data,[]), /66.7%<\/strong> 2\/3 unique players/);
-  sql.exec("DROP TABLE play_another");
-  assert.equal((await report(db,now)).playAnother,null);
+  const data = await report(db,Date.parse("2027-01-05T17:00:00Z"));
+  assert.ok(!("playAnother" in data));
+  const html = render({...data,playAnother:{shown:3,clicked:2}},[]);
+  assert.doesNotMatch(html,/Play Another Puzzle|unique players offered the button/i);
+  assert.match(html,/<h2>Ranked players/);
   sql.close();
 });
 
