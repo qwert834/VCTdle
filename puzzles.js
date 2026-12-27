@@ -32,6 +32,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 140,
+    matchId: "428012", round: 5,
+    date: "2027-01-08",
+    title: "An ace on Lotus",
+    event: "VCT 2025 Americas Kickoff",
+    player: { id: "729", name: "Zellsis", team: "Sentinels", region: "Americas", country: "United States", role: "Sentinel" },
+    agent: "Vyse", map: "Lotus", still: "stills/140.jpg",
+    prediction: "Diamond",
+    clip: { file: "clips/batch 2/clip-140.mp4", reveal: "clips/batch 2/clip-140-unblurred.mp4", start: 0, end: 10.7, censored: true },
+    summary: "Zellsis aced MIBR in round 5 for Sentinels on Lotus, VCT 2025 Americas Kickoff.",
+    stats: [["ACS", "199"], ["K:D", "0.97"], ["ADR", "129.9"], ["Most kills", "31"]],
+  },
+  {
     id: 139,
     matchId: "167356", round: 23,
     date: "2027-01-07",
