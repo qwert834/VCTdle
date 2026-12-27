@@ -44,7 +44,7 @@ A win waits for a recorded winner average. A defeat counts as +5 while the avera
 
 Your displayed **+/−** is the average of your puzzle scores. For rank, subtract **0.75 × completed puzzles ÷ released puzzles** from that average. Daily and archive wins and defeats all count. Finishing 10 of 15 puzzles earns a 0.50 bonus, so a displayed −1.20 ranks as −1.70. Each new release increases the denominator.
 
-**Better than** is the percentage of ranked browsers with a strictly higher, worse score. Nine equal percentile bands run from Iron through Radiant. Radiant players see their exact placement beside their rank. Tied scores share a placement. Standings refresh about every 15 minutes. The Worker uses the Eastern date when it receives a finish, so delayed submissions can differ from local history.
+**Better than** is the percentage of ranked browsers with a strictly higher, worse score. Nine equal percentile bands run from Iron through Radiant. Radiant players see their exact placement beside their rank. Tied scores go to whoever finished more puzzles on release day, then to whoever reached the score first. Standings refresh about every 15 minutes. The Worker uses the Eastern date when it receives a finish, so delayed submissions can differ from local history.
 
 **Played** counts daily and archive wins and defeats. **Daily Streak** and **Best Streak** track release-day wins. Solve on consecutive Eastern dates to build a streak. An archive win cannot repair a missed day.
 
@@ -151,7 +151,7 @@ A random browser ID lets the Worker count each browser once per puzzle. A player
 | `POST /api/start` | Records the first guess or skip for an unfinished game. First-turn wins count through the result. |
 | `POST /api/result` | Records the first finish, turn count, outcome and distinct pros guessed. |
 | `GET /api/difficulty/<puzzle-id>` | Returns finish totals and counts of finished games that guessed each pro. |
-| `GET /api/career` | Returns combined daily and archive winner averages, the bonus per completed puzzle and counts of ranked browsers by adjusted score. |
+| `GET /api/career` | Returns combined daily and archive winner averages, the bonus per completed puzzle, counts of ranked browsers by adjusted score, the Radiant order and browsers left out of the standings, with a hash in place of each player ID. |
 | `POST /api/share` | Counts a Share Result press once per browser per puzzle. |
 | `POST /api/arrival` | Counts a visit through a shared `?s` link once per browser. |
 | `POST /api/bullet-hell` | Counts a browser that plays Wingman's bullet hell once per Eastern day. |

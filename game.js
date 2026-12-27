@@ -419,6 +419,13 @@
     }
     return id;
   };
+  // How the standings name this browser, without giving away its id. Matches tagOf() in analytics.mjs.
+  async function playerTag() {
+    try {
+      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(playerId())));
+      return [...hash.subarray(0, 8)].map(b => b.toString(16).padStart(2, "0")).join("");
+    } catch { return ""; } // Only secure pages can hash.
+  }
   // The first guess or skip counts as a play, once, so we can see how many people don't finish.
   function sendStart() {
     const sent = `guess-the-pro:started:${puzzle.id}`;
@@ -891,6 +898,7 @@
     const icon = $("career-emblem");
     icon.src = placementIcon;
     $("career-comparison").hidden = true;
+    $("stats-title").classList.remove("out");
     const saves = rules.rankedSaves(allSaves);
     showPlacements(saves.size);
     if (!saves.size) return;
@@ -899,10 +907,11 @@
     try {
       await sending;
       if (request.signal.aborted) return;
-      const data = await careerStandings(saves, request.signal);
+      const [data, tag] = await Promise.all([careerStandings(saves, request.signal), playerTag()]);
       if (request.signal.aborted) return;
       const { means, standings, provisional } = data;
-      const rank = standings && rules.careerRank(saves, standings);
+      $("stats-title").classList.toggle("out", !!standings?.out?.includes(tag));
+      const rank = standings && rules.careerRank(saves, standings, tag);
       const summary = provisional ? rules.careerRank(saves, { means, groups: [] }) : rank;
       if (summary) {
         scoreTile.textContent = summary.score.toLocaleString(undefined, {

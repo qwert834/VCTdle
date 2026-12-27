@@ -1147,6 +1147,8 @@ dialog#stats {
 }
 @media (max-height: 480px) { #stats::before { display: none; } }
 #stats #stats-title { margin: 0; padding: 0.65em 0; border: 0; background: none; }
+#stats-title.out::after { content: ""; display: inline-block; width: 0.28em; height: 0.28em; margin-left: 0.4em; border-radius: 50%; vertical-align: middle; background: #fff; }
+[data-theme="light"] #stats-title.out::after { background: #000; }
 #stats form { position: absolute; top: 0.65em; right: 0.65em; margin: 0; align-items: center; gap: 0.5em; }
 #stats form button { font: 400 1.85em/1 var(--font-text); width: 1.45em; height: 1.45em; color: inherit; background: transparent; border: none; cursor: pointer; }
 #stats form button:hover { background: var(--row); }

@@ -3,9 +3,13 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { runInNewContext } from "node:vm";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dashboard, report, savedReport, careerRanks, visitSources, hourlyActivity } from "../analytics.mjs";
 import { render } from "../analytics-view.mjs";
 import worker from "../worker.js";
+import "../rules.js";
+
+const rules = globalThis.VCTRules;
 
 const origin = "https://vctdle.org";
 const password = crypto.randomUUID();
@@ -80,8 +84,89 @@ test("five archive games or mixed finishes earn a rank using the same averages a
     add.run(id,"loss",10,0,"2026-12-27 18:00:00");
   }
   const data = await (await careerRanks(get(),db,puzzles,now)).json();
-  assert.deepEqual(data, {means:{1:4,2:4,3:4,4:4,5:4},
+  const { top, ...rest } = data;
+  assert.deepEqual(rest.out,[]);
+  delete rest.out;
+  assert.equal(top.length,0); // three players leave nobody above eight ninths
+  assert.deepEqual(rest, {means:{1:4,2:4,3:4,4:4,5:4},
     bonusPerGame:0.15,groups:[{score:-2.75,players:1},{score:1.25,players:1},{score:5.25,players:1}]});
+  sql.close();
+});
+
+// 60 people who take a few guesses, so a first-guess solve is rare.
+function crowd(add, puzzles) {
+  for (let n=0;n<60;n++) for (const [i,{id}] of puzzles.entries()) add(id,"regular"+n,3+(n+i)%4,1,`2026-12-25 ${10+n%8}:0${i}:00`);
+}
+const releases = Array.from({length:8}, (_,i)=>({id:i+1,date:"2026-12-"+(17+i)}));
+const rankNow = Date.parse("2026-12-28T17:00:00Z");
+const standing = async (db, puzzles=releases) => (await careerRanks(get(),db,puzzles,rankNow)).json();
+const tagOf = id => createHash("sha256").update(id).digest("hex").slice(0,16);
+
+test("only fast, near-perfect first-guess runs leave the standings", async () => {
+  const run = async (guesses, seconds) => {
+    const {db,sql} = fixture();
+    const statement = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+    const add = (...row) => statement.run(...row);
+    crowd(add, releases);
+    guesses.forEach((g,i) => add(i+1,"someone",g,1,new Date(Date.parse("2026-12-26T18:00:00Z")+i*seconds*1000).toISOString().slice(0,19).replace("T"," ")));
+    const data = await standing(db);
+    const saved = sql.prepare("SELECT COUNT(*) AS n FROM results WHERE player='someone'").get().n;
+    sql.close();
+    assert.equal(saved,guesses.length); // Nothing is deleted.
+    const counted = data.groups.reduce((sum,g)=>sum+g.players,0);
+    assert.equal(data.top.some(([,,,tag])=>tag===tagOf("someone")),counted===61);
+    assert.deepEqual(data.out,counted===61 ? [] : [tagOf("someone")]);
+    assert.ok(!JSON.stringify(data).includes("someone"));
+    return counted===61;
+  };
+  assert.equal(await run([1,1,1,1,1,1,1,1],10),false);
+  assert.equal(await run([1,1,1,1,1],30),false);       // five puzzles are enough
+  assert.equal(await run([3,1,1,1,1,1,1,1],10),false); // one slow start does not hide it
+  assert.equal(await run([1,1,1,1,1,1,1,1],120),true); // took time to play
+  assert.equal(await run([1,1,1,1,1,2,3,4],10),true);  // too many misses
+});
+
+test("first-guess solves count by how hard the puzzle is", async () => {
+  const counted = async guesses => {
+    const {db,sql} = fixture();
+    const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+    // Everyone gets puzzles 1 to 4 first try. Nobody gets 5 to 8.
+    for (let n=0;n<60;n++) for (const [i,{id}] of releases.entries()) add.run(id,"regular"+n,i<4?1:4+n%3,1,`2026-12-25 ${10+n%8}:0${i}:00`);
+    guesses.forEach((g,i) => add.run(i+1,"someone",g,1,`2026-12-26 18:00:${10+i*5}`));
+    const {groups} = await standing(db);
+    sql.close();
+    return groups.reduce((sum,g)=>sum+g.players,0)===61;
+  };
+  assert.equal(await counted([1,1,1,1,1,1,1,1]),false);
+  assert.equal(await counted([3,3,3,3,1,1,1,1]),false); // missing easy ones is no cover
+  assert.equal(await counted([1,1,1,1,1,1,3,4]),true);  // half of the hard ones
+  assert.equal(await counted([1,1,1,1,1]),true);        // one hard puzzle is too little to judge
+});
+
+test("easy puzzles never make a first-guess run suspicious", async () => {
+  const {db,sql} = fixture();
+  const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  for (let n=0;n<40;n++) for (const [i,{id}] of releases.entries()) add.run(id,"p"+n,n%4?1:2,1,`2026-12-25 12:00:${10+i*5}`);
+  assert.equal((await standing(db)).groups.reduce((sum,g)=>sum+g.players,0),40);
+  sql.close();
+});
+
+test("Radiant ties go to release-day finishes, then to whoever got there first, and nobody shares a number", async () => {
+  const {db,sql} = fixture();
+  const statement = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  const add = (...row) => statement.run(...row);
+  crowd(add, releases);
+  const last = releases.at(-1);
+  for (const [name,time] of [["late","2026-12-26 20"],["early","2026-12-26 15"],["loyal","2026-12-26 22"]]) {
+    releases.forEach(({id},i) => add(id,name,2,1,name==="loyal"&&id===last.id ? last.date+" 18:00:00" : `${time}:${10+i*3}:00`));
+  }
+  const data = await standing(db);
+  assert.deepEqual(data.top.slice(0,3).map(row=>row[3]),["loyal","early","late"].map(tagOf));
+  const saves = daily => new Map(releases.map((p,i)=>[p,{finished:"Solved",guesses:[{},{}],...(i===7&&daily&&{dailyResult:"won"})}]));
+  const place = (name,daily) => rules.careerRank(saves(daily),data,tagOf(name)).placement;
+  assert.deepEqual([place("loyal",true),place("early"),place("late")],[1,2,3]);
+  assert.equal(place("left out"),4);        // sees where they would be
+  assert.equal(place("left out",true),2);
   sql.close();
 });
 

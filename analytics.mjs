@@ -66,7 +66,56 @@ const firstDay = "2026-12-21";
 // Slot 1 holds the private report. Slot 2 caches aggregate career standings.
 const RANK_INTERVAL = 15 * 60_000;
 const MAX_COMPLETION_BONUS = 0.75;
-const SCORING = "completion-" + MAX_COMPLETION_BONUS;
+const SCORING = "placements-2-" + MAX_COMPLETION_BONUS;
+
+// Someone who already knows the answers gets even the hard puzzles on the first guess, seconds apart. A puzzle is
+// hard when under a tenth of players solve it first try. All of these must hold, so a good player keeps their
+// rank: most of at least two hard puzzles first try, a run too unlikely to be luck, and a short usual gap in
+// seconds between finishes. It is worked out again each time, so anyone can come back.
+const SUSPECT = { hard: 0.1, least: 2, share: 0.65, chance: 1 / 5_000, gap: 40 };
+function suspicious(games, rates) {
+  games.sort((a, b) => a[2] - b[2]);
+  const gaps = games.slice(1).map((game, i) => game[2] - games[i][2]).sort((a, b) => a - b);
+  const middle = (gaps[(gaps.length - 1) >> 1] + gaps[gaps.length >> 1]) / 2;
+  if (middle > SUSPECT.gap) return false;
+  // odds[n] is the chance of n first-guess solves, from how often everyone gets each puzzle first try. Adding the
+  // hardest puzzles first and keeping the least likely run means missing easy ones is no cover.
+  let odds = [1], solved = 0, least = 1;
+  for (const [puzzle, first] of games.sort((a, b) => rates[a[0]] - rates[b[0]])) {
+    const rate = rates[puzzle];
+    odds = Array.from({ length: odds.length + 1 }, (_, n) => (odds[n] ?? 0) * (1 - rate) + (odds[n - 1] ?? 0) * rate);
+    solved += first;
+    least = Math.min(least, odds.slice(solved).reduce((sum, chance) => sum + chance, 0));
+  }
+  return least <= SUSPECT.chance;
+}
+
+// Names a browser in the public standings without giving away its id.
+async function tagOf(player) {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(player)));
+  return [...hash.subarray(0, 8)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Counts per score, and the Radiant players in order: best score, then most puzzles finished on release day,
+// then whoever got there first. The browser finds itself by its tag.
+async function placements(ranked) {
+  ranked.sort((a, b) => a.score - b.score || b.daily - a.daily || a.reached - b.reached || (a.player < b.player ? -1 : 1));
+  const groups = [], radiant = [];
+  for (const row of ranked) {
+    if (groups.at(-1)?.score === row.score) groups.at(-1).players++;
+    else groups.push({ score: row.score, players: 1 });
+  }
+  let beaten = ranked.length, start = 0;
+  for (const { players } of groups) {
+    beaten -= players;
+    if (Math.floor(9 * beaten / ranked.length) < 8) break;
+    radiant.push(...ranked.slice(start, start += players));
+  }
+  const top = await Promise.all(radiant.map(async ({ score, daily, reached, player }) =>
+    [score, daily, reached, await tagOf(player)]));
+  return { groups, top };
+}
+
 export async function careerRanks(request, db, puzzles, now = Date.now()) {
   if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
   const today = eastern.format(now);
@@ -78,31 +127,38 @@ export async function careerRanks(request, db, puzzles, now = Date.now()) {
     // Use the same denominator for every player, including puzzles with no results yet.
     const bonusPerGame = dates.length ? MAX_COMPLETION_BONUS / dates.length : 0;
     const [distribution] = await db.batch([db.prepare(`WITH plays AS MATERIALIZED (
-        SELECT puzzle, player, guesses, solved
-        FROM json_each(?) JOIN results ON puzzle = json_extract(value, '$.id')
+        SELECT puzzle, player, guesses, solved, unixepoch(finished) AS at, solved = 1 AND guesses = 1 AS first,
+          ${easternDay("finished")} = json_extract(value, '$.date') AS daily
+        FROM json_each(?1) JOIN results ON puzzle = json_extract(value, '$.id')
         WHERE ${easternDay("finished")} >= json_extract(value, '$.date')
       ), means AS (
-        SELECT puzzle, AVG(guesses) FILTER (WHERE solved = 1) AS mean FROM plays GROUP BY puzzle
-      ), scores AS (
-        SELECT ROUND(AVG(CASE WHEN solved = 1 THEN guesses - mean
-          ELSE MAX(5, COALESCE(guesses - mean, 5)) END) - ? * COUNT(*), 8) AS score
-        FROM plays JOIN means USING (puzzle)
-        GROUP BY player HAVING COUNT(*) >= 5
+        SELECT puzzle, AVG(guesses) FILTER (WHERE solved = 1) AS mean, (SUM(first) + 1.0) / (COUNT(*) + 2) AS rate
+        FROM plays GROUP BY puzzle
       )
-      SELECT puzzle, mean, NULL AS score, NULL AS players FROM means
+      SELECT puzzle, mean, rate, NULL AS player, NULL AS score, NULL AS daily, NULL AS reached, NULL AS games FROM means
       UNION ALL
-      SELECT NULL, NULL, score, COUNT(*) FROM scores GROUP BY score`).bind(JSON.stringify(dates), bonusPerGame)]);
-    const means = {}, groups = [];
-    for (const { puzzle, mean, score, players } of distribution.results) {
-      if (puzzle !== null) means[puzzle] = mean;
-      else groups.push({score, players});
+      SELECT NULL, NULL, NULL, player, ROUND(AVG(CASE WHEN solved = 1 THEN guesses - mean
+          ELSE MAX(5, COALESCE(guesses - mean, 5)) END) - ?2 * COUNT(*), 8), SUM(daily), MAX(at),
+        CASE WHEN SUM(rate < ?3) >= ?4 AND SUM(first AND rate < ?3) >= ?5 * SUM(rate < ?3) THEN json_group_array(json_array(puzzle, first, at)) END
+      FROM plays JOIN means USING (puzzle)
+      GROUP BY player HAVING COUNT(*) >= 5`).bind(JSON.stringify(dates), bonusPerGame,
+        SUSPECT.hard, SUSPECT.least, SUSPECT.share)]);
+    const means = {}, rates = {}, ranked = [], out = [];
+    for (const row of distribution.results) {
+      if (row.puzzle !== null) [means[row.puzzle], rates[row.puzzle]] = [row.mean, row.rate];
     }
-    data = { scoring: SCORING, today, means, groups, bonusPerGame };
+    for (const row of distribution.results) {
+      if (row.puzzle !== null) continue;
+      if (row.games && suspicious(JSON.parse(row.games), rates)) out.push(await tagOf(row.player));
+      else ranked.push(row);
+    }
+    const { groups, top } = await placements(ranked);
+    data = { scoring: SCORING, today, means, groups, top, out, bonusPerGame };
     expires = now + RANK_INTERVAL;
     await db.prepare("INSERT OR REPLACE INTO saved_report (id, made, report) VALUES (2, ?, ?)").bind(now, JSON.stringify(data)).run();
   }
   const ttl = eastern.format(expires) === today ? Math.floor((expires - now) / 1000) : 0;
-  return Response.json({ means: data.means, groups: data.groups, bonusPerGame: data.bonusPerGame }, { headers: {
+  return Response.json({ means: data.means, groups: data.groups, top: data.top, out: data.out, bonusPerGame: data.bonusPerGame }, { headers: {
     "Cache-Control": "public, max-age=" + ttl,
     "Access-Control-Allow-Origin": "*",
   } });

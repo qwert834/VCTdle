@@ -73,13 +73,14 @@ globalThis.VCTRules = (() => {
   }
 
   // Match the server's scoring and precision so floating point noise cannot break ties.
-  function careerRank(saves, { means, groups, bonusPerGame = 0 }) {
-    let sum = 0, games = 0;
+  function careerRank(saves, { means, groups, top, bonusPerGame = 0 }, tag) {
+    let sum = 0, games = 0, daily = 0;
     for (const [puzzle, game] of saves) {
       const contribution = careerScore(game, means[puzzle.id]);
       if (contribution === null) continue; // Includes wins awaiting their first cached mean.
       sum += contribution;
       games++;
+      if (game.dailyResult) daily++;
     }
     if (!games) return null;
     const score = Number((sum / games).toFixed(8));
@@ -94,6 +95,13 @@ globalThis.VCTRules = (() => {
     }
     if (!total) return { score };
     const level = Math.min(9, 1 + Math.floor(9 * beaten / total));
+    if (level === 9 && top) {
+      // Ties go to more puzzles finished on release day, then to whoever got there first. A score that is
+      // newer than the standings waits behind its ties until the next refresh.
+      const [, days, since] = top.find(([s, , , t]) => t === tag && s === rankScore) ?? [0, daily, Infinity];
+      ahead = top.filter(([s, d, at, t]) => t !== tag
+        && (s < rankScore || s === rankScore && (d > days || d === days && (at < since || at === since && t < tag)))).length;
+    }
     return { score, level, percent: 100 * beaten / total, ...(level === 9 && { placement: ahead + 1 }) };
   }
 
