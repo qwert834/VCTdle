@@ -46,6 +46,9 @@ window.INTEL = {
       logo: "https://owcdn.net/img/603bfd7bf3f54.png",
       place: "Bangkok, Thailand", coordinates: "13°45'N, 100°30'E",
     },
+    "VCT 2024 EMEA Stage 1": {
+      logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
+    },
     "VCT 2025 EMEA Stage 1": {
       logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
       place: "Berlin, Germany", coordinates: "52°31'N, 13°24'E",

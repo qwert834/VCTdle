@@ -32,6 +32,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 132,
+    matchId: "318926", round: 16,
+    date: "2027-01-02",
+    title: "An ace on Split",
+    event: "VCT 2024 EMEA Stage 1",
+    player: { id: "10161", name: "QutionerX", team: "BBL Esports", region: "EMEA", country: "Turkey", role: "Duelist" },
+    agent: "Raze", map: "Split", still: "stills/132.jpg",
+    prediction: "Ascendant",
+    clip: { file: "clips/batch 2/clip-132.mp4", reveal: "clips/batch 2/clip-132-unblurred.mp4", start: 0, end: 9, censored: true },
+    summary: "QutionerX aced Team Heretics in round 16 for BBL Esports on Split, VCT 2024 EMEA Stage 1.",
+    stats: [["ACS", "232"], ["K:D", "1.01"], ["ADR", "158.3"], ["Most kills", "31"]],
+  },
+  {
     id: 128,
     matchId: "644660", round: 20,
     date: "2026-12-30",
