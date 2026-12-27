@@ -525,26 +525,26 @@
       card.setAttribute("aria-label", card.title);
     });
     while (box.children.length > top.length) box.lastElementChild.remove();
-    fitRewardNames();
+    fitRewardText();
   }
 
-  function fitRewardNames() {
+  function fitRewardText() {
     if (!$("reward").open) return;
-    for (const name of document.querySelectorAll("#reward-name, #reward-picks strong")) {
+    for (const name of document.querySelectorAll("#reward-title, #reward-name, #reward-picks strong")) {
       name.style.fontSize = "";
       name.classList.remove("wrap-name");
       const width = name.clientWidth;
       if (width && name.scrollWidth > width) {
         const size = parseFloat(getComputedStyle(name).fontSize);
-        const minimum = name.id === "reward-name" ? 14 : 10;
+        const minimum = name.id === "reward-title" ? 0 : name.id === "reward-name" ? 14 : 10;
         const fitted = Math.floor(size * (width - 1) / name.scrollWidth);
         name.style.fontSize = Math.max(minimum, fitted) + "px";
         if (fitted < minimum) name.classList.add("wrap-name");
       }
     }
   }
-  new ResizeObserver(fitRewardNames).observe($("reward"));
-  document.fonts.addEventListener("loadingdone", fitRewardNames);
+  new ResizeObserver(fitRewardText).observe($("reward"));
+  document.fonts.addEventListener("loadingdone", fitRewardText);
   function rankRow() {
     const row = $("reward-ranks");
     if (!row.children.length) {
@@ -707,7 +707,8 @@
     // A puzzle without an id is matched by name, so leave the id out if players share that name.
     const named = players.filter(p => rules.names(p).includes(rules.normalize(answer.name)));
     const id = answer.id ?? (named.length === 1 ? solution.key.split("vlr:")[1] : undefined);
-    $("reward-verdict").textContent = gaveUp() ? "Gave up" : n === 1 ? "One Tap" : `Solved in ${n}`;
+    $("reward-title").textContent = gaveUp() ? "Gave up" : n === 1 ? "One Tap"
+      : n >= 5 ? `Spray Down: Solved in ${n}` : `Solved in ${n}`;
     $("reward-verdict").classList.toggle("gave-up", gaveUp());
     showFace($("reward-face"), solution.photo);
     $("reward-name").textContent = answer.name;
