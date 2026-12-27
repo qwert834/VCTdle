@@ -344,10 +344,20 @@
   const rankIcon = i => `${RANK_ICONS}/${Math.min(3 * i + 5, 27)}/largeicon.png`;
   const placementIcon = RANK_ICONS + "/0/largeicon.png";
 
-  function celebrateWin() {
+  async function celebrateWin() {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const dialog = $("reward");
-    const icons = [...$("reward-ranks").children];
+    // Only mada's Corrode ace uses the player card's VLR portrait.
+    let portrait;
+    if (puzzle.id === 131) {
+      portrait = $("reward-face").querySelector("img");
+      if (!portrait) return;
+      portrait.loading = "eager";
+      try { await portrait.decode(); } catch { return; }
+      if (!dialog.open || !dialog.contains(portrait)) return;
+    }
+    const icons = portrait ? [portrait] : [...$("reward-ranks").children];
+    const aspect = portrait ? portrait.naturalHeight / portrait.naturalWidth : 1;
     // Unrated puzzles have no difficulty row to draw from.
     if (!icons.length) {
       window.VCTDifficulty.MODEL.levels.forEach((_, i) => icons.push(el("img", { src: rankIcon(i) })));
@@ -390,7 +400,7 @@
         ctx.rotate(p.spin * t + p.phase);
         ctx.scale(1, 0.68 + 0.32 * Math.cos(7 * t + p.phase));
         ctx.globalAlpha = Math.max(0, Math.min(1, (2.9 - elapsed) * 2));
-        ctx.drawImage(p.icon, -p.size / 2, -p.size / 2, p.size, p.size);
+        ctx.drawImage(p.icon, -p.size / 2, -p.size * aspect / 2, p.size, p.size * aspect);
         ctx.restore();
       }
       requestAnimationFrame(draw);
