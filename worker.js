@@ -84,12 +84,18 @@ async function browserEvent(request, env, kind) {
   try { body = await request.json(); } catch { return json({ error: "Not JSON" }, 400); }
   const { player, source } = body ?? {};
   if (typeof player !== "string" || !PLAYER.test(player)) return json({ error: "Bad player" }, 400);
+  if (kind === "play-another" && !["shown", "clicked"].includes(source)) return json({ error: "Bad source" }, 400);
   if (kind === "career" && !["header", "card", "result"].includes(source)) return json({ error: "Bad source" }, 400);
   if (env.RESULT_LIMIT && !(await env.RESULT_LIMIT.limit({ key: kind + " " + connection(request) })).success) {
     return json({ error: "Too many games" }, 429);
   }
   if (kind === "career") {
     await env.RESULTS.prepare("INSERT OR IGNORE INTO career_visits (player, source) VALUES (?, ?)").bind(player, source).run();
+  } else if (kind === "play-another") {
+    // A click implies the button was shown, even if that request arrives later or fails.
+    await env.RESULTS.prepare(`INSERT INTO play_another (player, clicked) VALUES (?, ?)
+      ON CONFLICT(player) DO UPDATE SET clicked = 1 WHERE excluded.clicked > play_another.clicked`)
+      .bind(player, Number(source === "clicked")).run();
   } else {
     await env.RESULTS.prepare("INSERT OR IGNORE INTO bullet_hell (day, player) VALUES (?, ?)").bind(dayInNewYork(Date.now()), player).run();
   }
@@ -134,6 +140,7 @@ async function results(request, env, path) {
   if (Object.hasOwn(EVENTS, path)) return event(request, env, EVENTS[path]);
   if (path === "/api/bullet-hell") return browserEvent(request, env, "bullet-hell");
   if (path === "/api/career-visit") return browserEvent(request, env, "career");
+  if (path === "/api/play-another") return browserEvent(request, env, "play-another");
   if (path === "/api/result") {
     if (request.method !== "POST") return json({ error: "Use POST" }, 405);
     let body;

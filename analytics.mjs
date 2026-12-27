@@ -179,6 +179,7 @@ export async function report(db, now = Date.now(), puzzles = []) {
   // Who played Wingman's bullet hell: today, in the last 7 days and ever, and the first day anyone was counted
   const bulletHell = (await optional(`SELECT COUNT(DISTINCT player) AS total, COUNT(DISTINCT player) FILTER (WHERE day >= ?) AS weekly,
       COUNT(DISTINCT player) FILTER (WHERE day = ?) AS today, MIN(day) AS since FROM bullet_hell`, days[23], today))?.[0] ?? null;
+  const playAnother = (await optional("SELECT COUNT(*) AS shown, COALESCE(SUM(clicked),0) AS clicked FROM play_another"))?.[0] ?? null;
   // Everyone is counted once, on the last day they played.
   const since = (day, column) => visits.results.reduce((sum, row) => row.day >= day ? sum + row[column] : sum, 0);
   const totals = {
@@ -200,7 +201,7 @@ export async function report(db, now = Date.now(), puzzles = []) {
   }));
   for (const { day, fresh } of visits.results) if (weeks[weekOf(day)]) weeks[weekOf(day)].fresh += fresh;
   const hourly = Object.fromEntries(visits.results.map(r => [r.day, JSON.parse(r.buckets)]));
-  return { today, firstDay, hourly, asOf: now, totals, rows, weeks, games: games.results, shares, streaks, arrivals, bulletHell, career };
+  return { today, firstDay, hourly, asOf: now, totals, rows, weeks, games: games.results, shares, streaks, arrivals, bulletHell, career, playAnother };
 }
 
 export function hourlyActivity({ today, firstDay, hourly, asOf }, selected) {

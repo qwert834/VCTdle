@@ -450,13 +450,13 @@
   }
   $("bullet-hell").addEventListener("bh-start", sendBulletHell);
 
-  function sendCareerVisit(source) {
-    const sent = "guess-the-pro:career-visit:" + source;
+  function sendOnce(kind, source) {
+    const sent = "guess-the-pro:" + kind + ":" + source;
     if (load(sent, false)) return;
-    fetch("/api/career-visit", {
+    fetch("/api/" + kind, {
       method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
       body: JSON.stringify({ player: playerId(), source }),
-    }).then(response => { if (response.ok) save(sent, true); }).catch(() => { /* retry on next open */ });
+    }).then(response => { if (response.ok) save(sent, true); }).catch(() => { /* retry on next use */ });
   }
   let sending = Promise.resolve();
   function sendResult() {
@@ -695,6 +695,7 @@
       const link = puzzleLink(next, $("reward"));
       link.className = "pill";
       link.textContent = "Play another puzzle";
+      link.addEventListener("click", () => sendOnce("play-another", "clicked"));
       $("reward-another").replaceChildren(link);
     }
   }
@@ -721,6 +722,7 @@
     showRewardProgress();
     say("", "reward-note");
     $("reward").showModal();
+    if (!$("reward-another").hidden) sendOnce("play-another", "shown");
     showRewardPicks();
     updateClock();
     followResults();
@@ -1230,7 +1232,7 @@
         $("click-spike").hidden = button.matches(".spike-art") || $("spike").hidden || $("spike").matches(".gone");
       }
       $(button.dataset.opens).showModal();
-      if (button.dataset.careerSource) sendCareerVisit(button.dataset.careerSource);
+      if (button.dataset.careerSource) sendOnce("career-visit", button.dataset.careerSource);
     });
   }
   for (const dialog of document.querySelectorAll("dialog")) {

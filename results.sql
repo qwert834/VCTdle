@@ -53,6 +53,12 @@ CREATE TABLE IF NOT EXISTS bullet_hell (
   PRIMARY KEY (day, player)
 );
 
+-- Each browser offered Play Another Puzzle counts once, even across multiple days.
+CREATE TABLE IF NOT EXISTS play_another (
+  player TEXT PRIMARY KEY,
+  clicked INTEGER NOT NULL CHECK (clicked IN (0,1))
+) WITHOUT ROWID;
+
 -- Start the denominator when tracking is enabled, even before the first Career visit.
 CREATE TABLE IF NOT EXISTS analytics_since (
   metric TEXT PRIMARY KEY,

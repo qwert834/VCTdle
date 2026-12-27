@@ -135,7 +135,7 @@ function hourlyChart({ day, hours, nonce }, firstDay, today) {
     <tbody>${hours.map(h => `<tr><th scope="row">${h.label}</th><td>${count(h.users)}</td></tr>`).join("")}</tbody></table></details></section>`;
 }
 
-export function render({ today, firstDay, activity, totals, rows, weeks = [], games, shares, streaks, arrivals, sources, bulletHell, career }, puzzles, upcoming = [], photos = {}) {
+export function render({ today, firstDay, activity, totals, rows, weeks = [], games, shares, streaks, arrivals, sources, bulletHell, career, playAnother }, puzzles, upcoming = [], photos = {}) {
   const current = rows.at(-1) ?? { active: 0, fresh: 0 };
   const complete = rows.slice(0,-2);
   const sum = key => complete.reduce((n,r) => n + r[key],0);
@@ -259,6 +259,9 @@ ${!sources ? "<p>Cloudflare Web Analytics couldn't be read. Try again in a minut
 <section><h2>Shared links</h2>
 ${boxes([["Opened a shared link",arrivals ? number(arrivals.opened) : "—"],["Hadn't played before",arrivals ? number(arrivals.fresh) + share(arrivals.fresh,arrivals.opened) : "—"],["Then played",arrivals ? number(arrivals.played) + share(arrivals.played,arrivals.fresh) : "—"]])}
 <p>Each browser counts once, since ${date(SHARES_SINCE)}. "Then played" is how many new players sharing has brought in.</p></section>
+<section><h2>Play Another Puzzle</h2>
+${playAnother ? `<p><strong>${rate(playAnother.clicked,playAnother.shown)}</strong> ${number(playAnother.clicked)}/${number(playAnother.shown)} unique players offered the button clicked it · All time</p>`
+: "<p>Tracking unavailable.</p>"}</section>
 <section><h2>Career visits</h2>
 ${career?.since ? `<p><strong>${rate(career.visited,career.active)}</strong> ${number(career.visited)} of ${number(career.active)} unique players opened Career.</p>
 ${boxes([["Header medal",number(career.header)],["Player card medal",number(career.card)],["View Career",number(career.result)]])}

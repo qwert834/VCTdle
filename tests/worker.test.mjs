@@ -287,6 +287,22 @@ test("Career visits only store the first open per player and valid source", asyn
   sql.close();
 });
 
+test("Play Another Puzzle counts a browser once even if the click arrives first", async () => {
+  const sql = new DatabaseSync(":memory:");
+  sql.exec(await readFile(new URL("../results.sql", import.meta.url), "utf8"));
+  const site = { RESULTS: { prepare: query => ({ bind: (...values) => ({ run: async () => sql.prepare(query).run(...values) }) }) } };
+  const send = async (id, source) => (await worker.fetch(new Request("https://example.test/api/play-another", {
+    method:"POST", body:JSON.stringify({player:id.repeat(16),source}),
+  }), site)).status;
+  assert.equal(await send("x","invalid"),400);
+  for (const source of ["shown","shown","clicked","clicked"]) assert.equal(await send("a",source),200);
+  await send("b","clicked");
+  await send("b","shown");
+  await send("c","shown");
+  assert.deepEqual(sql.prepare("SELECT clicked FROM play_another ORDER BY player").all().map(r=>r.clicked),[1,1,0]);
+  sql.close();
+});
+
 test("bullet hell counts each browser once per Eastern day, with its own limit", async t => {
   const sql = new DatabaseSync(":memory:"), keys = [];
   sql.exec(await readFile(new URL("../results.sql", import.meta.url), "utf8"));
