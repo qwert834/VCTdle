@@ -1,6 +1,6 @@
 ---
 name: vctdle-clip
-description: Turn a raw VALORANT pro clip into a VCTdle puzzle. Covers blurring names, kill feeds, sponsors and region-coloured broadcast borders, checking the match facts, the first-frame still, the puzzles.js entry, moving release dates, uploading to R2, the private spreadsheet and publishing. Use when asked to add, blur, mask, schedule, reschedule or publish a clip or puzzle.
+description: Turn a raw VALORANT pro clip into a VCTdle puzzle. Covers blurring names, kill feeds, sponsors and region-coloured broadcast borders, crossfading over long waits when asked, checking the match facts, the first-frame still, the puzzles.js entry, moving release dates, uploading to R2, the private spreadsheet and publishing. Use when asked to add, blur, mask, schedule, reschedule or publish a clip or puzzle.
 ---
 
 # Add a clip to VCTdle
@@ -63,6 +63,21 @@ It writes the masked clip, the `-unblurred` reveal with the same timing, and the
 
 To redo only the camera and sponsor covers of a finished clip, render the masked clip itself with a `masks.json` that has just those boxes, and add `--no-reveal`. That can't bring back anything that was hidden. Keep the unblurred file as it is.
 
+### Crossfade over long waits, only when asked
+
+**Only do this when the user asks for it.** Otherwise leave the clip at its full length. When asked, cut out the parts where nothing happens for about 5 seconds or more, and join the two sides with a half-second crossfade. Nothing happening means no kill, fight, ability or play that leads to the next kill. Shorter waits stay in.
+
+1. Find the waits while going through the contact sheets. Keep every kill, about a second before each fight and about a second after each kill, so its feed row can be read.
+2. The fade uses the last 30 frames of one part and the first 30 of the next. Both must be free of action.
+3. Keep the clip's starting point unless the user asks to move it.
+4. Render the whole source first, then cut the result. Frames that get cut need no masks, but every frame that stays does, including those in a fade.
+
+```sh
+python mask.py cut out clip-NNN final --keep 0-374,885-1163
+```
+
+It cuts the masked and unblurred clips at the same frames, writes the still again and prints where each fade is. Use the files in `final` from here on. Tell the user what was cut and how long it was.
+
 ## 4. Check the blur
 
 This is the step that catches spoilers. Names have survived a first pass in single frames.
@@ -74,6 +89,7 @@ This is the step that catches spoilers. Names have survived a first pass in sing
 - If the user asks for subagents, give each one a range of frames. Have them report frame numbers and what is readable, then check those frames yourself.
 - Compare with the source at the same frames. Look for partial letters, coloured edges and a mask that arrives late or leaves early.
 - Check that both videos have the same frame count and length.
+- After a cut, look at every frame of each fade in the final masked clip. No name should show through, and no kill should be missing.
 - After any fix, render again and check the fixed frames again, with a few frames on each side.
 - In the feed, also check that no mask covers a portrait or weapon.
 - Show the user the masked clip before publishing. Say which parts you looked at frame by frame and which you sampled.
@@ -83,7 +99,7 @@ This is the step that catches spoilers. Names have survived a first pass in sing
 Another session may be using the main checkout. Run `git status` first. If it is on another branch or has changes, work in a separate worktree made from `origin/main`, and don't merge or pull in the main checkout.
 
 - Save the still as `stills/NNN.jpg` (1280 × 720).
-- Copy a recent `puzzles.js` entry with `clip.reveal` and `censored: true`. `end` is the clip length, rounded down.
+- Copy a recent `puzzles.js` entry with `clip.reveal` and `censored: true`. `end` is the length of the final clip, after any cut, rounded down to a tenth of a second.
 - If the date leaves days without a puzzle, tell the user which. The home page offers the latest clip on those days.
 - When dates move, change every affected entry. **Never change the ID or date of a puzzle that is already out**, because saves depend on them. Today counts as out. Use Eastern dates.
 - Fetch before pushing. If `origin/main` has moved, rebase and run the tests again.

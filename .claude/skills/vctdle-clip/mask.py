@@ -2,9 +2,12 @@
 
     python mask.py sheet  source.mp4 out.jpg --from 0 --to 120 --step 10 [--crop x,y,w,h] [--columns 3]
     python mask.py render source.mp4 masks.json out-dir clip-NNN
+    python mask.py cut    out-dir clip-NNN final-dir --keep 0-374,885-1163 [--fade 30]
 
 render writes clip-NNN.mp4 (masked), clip-NNN-unblurred.mp4 (same timing) and still-NNN.jpg.
 Add --no-reveal to leave out the unblurred one, such as when redoing covers of a masked clip.
+cut keeps only the listed frames (counted from 0, both ends included) of the masked and unblurred
+clips, and joins the parts with a crossfade in picture and sound. --fade is its length in frames.
 Needs: pip install opencv-python-headless numpy imageio-ffmpeg
 
 masks.json, with frame numbers counted from 0 and pixels of the source video:
@@ -400,6 +403,66 @@ def render(source, masks, folder, name, no_reveal=False):
     print(f"{count} frames, {float(count / fps):.2f} s")
 
 
+def cut(folder, name, out, keep, fade):
+    folder, out = Path(folder), Path(out)
+    if folder.resolve() == out.resolve():
+        raise SystemExit("The output would overwrite the source")
+    parts = [tuple(int(n) for n in part.split("-")) for part in keep.split(",")]
+    if len(parts) < 2 or fade < 1:
+        raise SystemExit("Give at least two parts to keep, and a fade of at least one frame")
+    if any(b[0] <= a[1] for a, b in zip(parts, parts[1:])):
+        raise SystemExit("The parts must be in order and not overlap")
+    for i, (first, last) in enumerate(parts):
+        if last - first + 1 <= fade * (1 if i in (0, len(parts) - 1) else 2):
+            raise SystemExit(f"Part {first}-{last} is too short for its fades")
+    expected = sum(last - first + 1 for first, last in parts) - fade * (len(parts) - 1)
+    out.mkdir(parents=True, exist_ok=True)
+    for file in (f"{name}.mp4", f"{name}-unblurred.mp4"):
+        source = folder / file
+        if not source.exists() and file.endswith("-unblurred.mp4"):
+            print("No unblurred clip to cut")
+            continue
+        width, height, fps = info(source)
+        total = sum(1 for _ in frames(source, width, height))
+        if parts[-1][1] >= total:
+            raise SystemExit(f"{file} ends at frame {total - 1}")
+        probe = subprocess.run([FFMPEG, "-i", str(source)], capture_output=True).stderr
+        sound, seconds = b"Audio:" in probe, float(fade / fps)
+        steps, length = [], 0
+        for i, (first, last) in enumerate(parts):
+            steps.append(f"[0:v]trim=start_frame={first}:end_frame={last + 1},setpts=N/({fps})/TB,fps={fps}[v{i}]")
+            if sound:
+                steps.append(f"[0:a]atrim={float(first / fps)}:{float((last + 1) / fps)},asetpts=PTS-STARTPTS[a{i}]")
+            if i:
+                before = "" if i == 1 else "x"
+                steps.append(f"[{before or 'v'}{i - 1}][v{i}]xfade=transition=fade:duration={seconds}:"
+                             f"offset={float((length - fade) / fps)}[x{i}]")
+                if sound:
+                    steps.append(f"[{'y' if before else 'a'}{i - 1}][a{i}]acrossfade=d={seconds}:c1=qsin:c2=qsin[y{i}]")
+                length -= fade
+            length += last - first + 1
+        end = len(parts) - 1
+        steps.append(f"[x{end}]format=yuv420p,setsar=1,"
+                     "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709[video]")
+        subprocess.run([FFMPEG, "-y", "-v", "error", "-i", str(source), "-filter_complex", ";".join(steps),
+                        "-map", "[video]", *(["-map", f"[y{end}]"] if sound else []), *ENCODE, str(out / file)],
+                       check=True)
+        count = 0
+        for frame in frames(out / file, width, height):
+            if count == 0 and file == f"{name}.mp4":
+                still = cv2.resize(frame, (1280, round(1280 * height / width)), interpolation=cv2.INTER_AREA)
+                cv2.imwrite(str(out / f"still-{name.removeprefix('clip-')}.jpg"), still,
+                            [cv2.IMWRITE_JPEG_QUALITY, 90])
+            count += 1
+        if count != expected:
+            raise SystemExit(f"{file} has {count} frames instead of {expected}")
+        print(f"{file}: {count} frames, {float(count / fps):.2f} s")
+    start = 0
+    for first, last in parts[:-1]:
+        start += last - first + 1 - fade
+        print(f"fade from frame {start} to {start + fade - 1}")
+
+
 def sheet(source, out, first, last, step, crop, columns):
     width, height, _ = info(source)
     x, y, w, h = crop or (0, 0, width, height)
@@ -426,6 +489,11 @@ if __name__ == "__main__":
     for argument in ("source", "masks", "folder", "name"):
         p.add_argument(argument)
     p.add_argument("--no-reveal", action="store_true")
+    p = commands.add_parser("cut")
+    for argument in ("folder", "name", "out"):
+        p.add_argument(argument)
+    p.add_argument("--keep", required=True)
+    p.add_argument("--fade", type=int, default=30)
     p = commands.add_parser("sheet")
     p.add_argument("source")
     p.add_argument("out")
