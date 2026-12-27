@@ -143,7 +143,7 @@ window.PUZZLES = [
     event: "VCT 2022 Masters Reykjavík",
     player: { id: "999", name: "Laz", team: "ZETA DIVISION", region: "Pacific", country: "Japan", role: "Sentinel" },
     agent: "Chamber", map: "Icebox", still: "stills/130.jpg",
-    prediction: "Ascendant",
+    prediction: "Diamond",
     clip: { file: "clips/batch 2/clip-130.mp4", reveal: "clips/batch 2/clip-130-unblurred.mp4", start: 0, end: 17.6, censored: true },
     summary: "Laz aced FNATIC in round 9 for ZETA DIVISION on Icebox, VCT 2022 Masters Reykjavík.",
     stats: [["ACS", "215"], ["K:D", "1.05"], ["ADR", "139.9"], ["Most kills", "29"]],
