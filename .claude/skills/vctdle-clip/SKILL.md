@@ -54,11 +54,14 @@ Write `masks.json` (format at the top of [mask.py](mask.py)) and render:
 python mask.py render source.mp4 masks.json out clip-NNN
 ```
 
-It writes the masked clip, the `-unblurred` reveal with the same timing, and the still. It takes about a minute for 10 seconds of 1080p60.
+It writes the masked clip, the `-unblurred` reveal with the same timing, and the still. It took 25 seconds for 10 seconds of 1080p60 with moving tags on 4 cores, and 16 without tags. More cores make it faster.
 
 - `boxes` are for text that stays put. Start them a few frames early and end them a few late.
 - `tags` are for names that move. Use a readable example of each name. `ignore` the minimap, feed and scoreboard. Add `boxes` for the frames it misses. Set `area` to the part of the picture where tags appear, to make the search faster.
+- Cover a camera or sponsor with one box over the whole thing, frame included. Boxes more than 80 pixels high and wide fade into the picture around them. Leave out of `sides` any edge with a feed row or other HUD within 12 pixels.
 - `border` is for a coloured frame. Set `from` to after it has slid in, and add `boxes` for the slide itself.
+
+To redo only the camera and sponsor covers of a finished clip, render the masked clip itself with a `masks.json` that has just those boxes, and add `--no-reveal`. That can't bring back anything that was hidden. Keep the unblurred file as it is.
 
 ## 4. Check the blur
 
