@@ -78,6 +78,10 @@ window.INTEL = {
       logo: "https://owcdn.net/img/603bfd7bf3f54.png",
       place: "Bangkok, Thailand", coordinates: "13°45'N, 100°30'E",
     },
+    "VCT 2025 Masters Toronto": {
+      logo: "https://owcdn.net/img/603bfd7bf3f54.png",
+      place: "Toronto, Canada", coordinates: "43°39'N, 79°23'W",
+    },
     "VCT 2024 EMEA Stage 1": {
       logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
     },

@@ -32,6 +32,32 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 158,
+    matchId: "490312", round: 15,
+    date: "2027-02-08",
+    title: "Four kills on Lotus",
+    event: "VCT 2025 Masters Toronto",
+    player: { id: "14125", name: "Spring", team: "Wolves Esports", region: "China", country: "Taiwan", role: "Controller" },
+    agent: "Viper", map: "Lotus", still: "stills/158.jpg",
+    clip: { file: "clips/batch 2/clip-158.mp4", reveal: "clips/batch 2/clip-158-unblurred.mp4", start: 0, end: 15.2, censored: true },
+    summary: "Spring got four kills in round 15 for Wolves Esports against Team Heretics on Lotus, VCT 2025 Masters Toronto.",
+    stats: [["ACS", "244"], ["K:D", "1.23"], ["ADR", "160.1"], ["Most kills", "26"]],
+    prediction: "Diamond",
+  },
+  {
+    id: 157,
+    matchId: "542204", round: 12,
+    date: "2027-02-07",
+    title: "An ace on Corrode",
+    event: "Valorant Champions 2025",
+    player: { id: "5957", name: "artzin", team: "MIBR", region: "Americas", country: "Brazil", role: "Initiator" },
+    agent: "KAY/O", map: "Corrode", still: "stills/157.jpg",
+    clip: { file: "clips/batch 2/clip-157.mp4", reveal: "clips/batch 2/clip-157-unblurred.mp4", start: 0, end: 9.8, censored: true },
+    summary: "artzin got an ace in round 12 for MIBR against Rex Regum Qeon on Corrode, Valorant Champions 2025.",
+    stats: [["ACS", "197"], ["K:D", "1.05"], ["ADR", "127.0"], ["Most kills", "24"]],
+    prediction: "Platinum",
+  },
+  {
     id: 91,
     matchId: "708422", round: 20,
     date: "2027-02-06",
