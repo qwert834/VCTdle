@@ -100,9 +100,7 @@
     let opening = false;
     const sound = button("", () => {
       if (!unmuteAllowed || (opening && slides && !video.muted)) return;
-      if (video.muted) video.volume = kept;
-      video.muted = !video.muted;
-      showVolume();
+      setMuted(!video.muted);
     });
     sound.onpointerdown = (event) => {
       opening = event.pointerType === "touch" && !speaker.contains(document.activeElement);
@@ -186,6 +184,19 @@
     showVolume();
     host.replaceChildren(shown, big, controls);
 
+    let firstReveal = true;
+    function unmuteOnFirstReveal() {
+      if (!firstReveal || !unmuteAllowed) return;
+      firstReveal = false;
+      setMuted(false);
+    }
+
+    function setMuted(muted) {
+      if (!muted && video.muted) video.volume = kept;
+      video.muted = muted;
+      showVolume();
+    }
+
     function showVolume() {
       speaker.hidden = !unmuteAllowed;
       level.hidden = !slides;
@@ -229,6 +240,7 @@
       video.pause();
       play.disabled = seek.disabled = true;
       video.src = next;
+      if (next === clip.reveal) unmuteOnFirstReveal();
     }
 
     // Fetched whole, so it can't stall halfway and works in browsers that need byte ranges.
@@ -442,6 +454,7 @@
           load(next, at, !video.paused);
           return;
         }
+        if (on) unmuteOnFirstReveal();
         ctx.clearRect(0, 0, frame.width, frame.height);
         draw(video.currentTime);
       },

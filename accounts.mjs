@@ -256,6 +256,9 @@ async function claim(account, player, db, puzzles) {
     `UPDATE OR IGNORE starts SET player = ?1 WHERE ${mine}`,
     `UPDATE OR IGNORE shares SET player = ?1 WHERE ${mine}`,
   ].map(sql => db.prepare(sql).bind(account.player, player, ids)));
+  // Leaving a browser out of the standings by hand still counts after it joins an account.
+  await db.prepare("INSERT OR IGNORE INTO career_exclusions (player) SELECT ? FROM career_exclusions WHERE player = ?")
+    .bind(account.player, player).run();
   return account.player;
 }
 

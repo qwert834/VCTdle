@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=178">
+  <link rel="stylesheet" href="style.css?v=181">
   <link rel="stylesheet" href="player.css?v=10">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -40,6 +40,32 @@
 <body>
   <!-- The start screen. game.js fills in the puzzle number and button, and hides it for archive links. -->
   <section id="home" class="home" aria-labelledby="home-title">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <radialGradient id="balloon-gloss" cx=".5" cy=".5" r=".51" fx=".43" fy=".54">
+          <stop stop-color="white" stop-opacity=".39"/>
+          <stop offset=".56" stop-color="white" stop-opacity=".22"/>
+          <stop offset=".9" stop-color="white" stop-opacity="0"/>
+          <stop offset="1" stop-color="white" stop-opacity=".45"/>
+        </radialGradient>
+        <filter id="balloon-soft"><feGaussianBlur stdDeviation="2.8"/></filter>
+        <filter id="balloon-edge"><feGaussianBlur stdDeviation=".48"/></filter>
+        <path id="balloon-shape" d="M50 120C35 120 2 84 2 52C2 24 21 2 50 2S98 24 98 52C98 84 65 120 50 120Z"/>
+        <symbol id="birthday-balloon" viewBox="0 0 100 260">
+          <path d="M50 124C48 170 42 202 57 260" fill="none" stroke="#a6a19b" stroke-opacity=".75" stroke-width=".85"/>
+          <path d="M47 119L49 125Q45 126 47 129H53Q55 126 51 125L53 119Z" fill="currentColor"/>
+          <use href="#balloon-shape" fill="currentColor" opacity=".84"/>
+          <use href="#balloon-shape" fill="url(#balloon-gloss)"/>
+          <g fill="#fffeca" filter="url(#balloon-soft)">
+            <rect x="33" y="37" width="13" height="18" rx="4" opacity=".64"/>
+            <rect x="55" y="33" width="15" height="18" rx="4" opacity=".36"/>
+          </g>
+          <path fill="white" opacity=".9" filter="url(#balloon-edge)" d="M14 33Q8 46 13 61Q11 47 14 33Z"/>
+          <path fill="white" opacity=".36" d="M94 56Q94 68 87 80Q92 69 94 56"/>
+        </symbol>
+      </defs>
+    </svg>
+    <template id="balloon-template"><svg viewBox="0 0 100 260"><use href="#birthday-balloon"/></svg></template>
     <div class="home-inner">
       <div class="home-brand"><img src="icons/logo-night.png" alt=""><h1 id="home-title">VCTdle</h1></div>
       <div class="home-board" aria-hidden="true">
@@ -51,7 +77,13 @@
       <div class="home-words">
         <div id="home-tagline"><p class="home-tag">Who made this play?</p>
         <p class="home-tag">Daily VCT clips</p></div>
-        <p class="home-credit">Developed by isotopichero and mylifeisamovie
+        <p class="home-credit"><span>Developed by <span id="isotopichero">isotopichero<svg viewBox="0 0 36 40" role="img" aria-label="Happy birthday, isotopichero!">
+            <path d="M9 25Q10 30 19 34T19 40M27 25Q25 30 19 34M18 19Q16 26 19 34" fill="none" stroke="#fff2ce" stroke-width="1.2"/>
+            <path fill="#48e8cd" d="M10 26C4 25-2 16 3 11S16 10 16 17Q16 23 10 26L12 28H9Z"/>
+            <path fill="#ff7187" d="M26 26C21 24 18 15 24 11S36 12 34 18Q32 24 26 26L27 29L24 28Z"/>
+            <path fill="#ffda78" d="M18 20C9 17 6 1 18 1S27 17 18 20L20 22H16Z"/>
+            <path d="M14 8Q14 6 16 5M5 16L6 14M28 13L30 14" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"/>
+          </svg></span> and mylifeisamovie</span>
           <span class="home-info-wrap">
             <a class="home-info" href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener" aria-label="About us, and our Ko-fi" aria-describedby="home-tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.2" fill="currentColor" stroke="none"/></svg></a>
             <span class="home-tip" id="home-tip" role="tooltip">Two students in university<br><span>Support us on Ko-fi!</span></span>
@@ -68,7 +100,7 @@
   <button type="button" class="mascot" data-opens="bh-lock" aria-label="Play Wingman's bullet hell"><img src="icons/mascot.png?v=2" width="328" height="416" alt=""><img src="icons/mascot-hover.png?v=2" width="328" height="416" alt=""></button>
   <header class="top">
     <div class="brand">
-      <a class="site-name" href="index.html">VCTdle</a>
+      <a class="site-name" href="index.html"><span>VCTdle</span></a>
     </div>
     <nav aria-label="Game">
       <button type="button" class="pill" id="theme" role="switch" aria-checked="true" aria-label="Night mode" title="Light or night mode">
@@ -498,9 +530,9 @@
   <script src="intel.js?v=7"></script>
   <script src="rules.js?v=26"></script>
   <script src="difficulty.js?v=3"></script>
-  <script src="player.js?v=11"></script>
+  <script src="player.js?v=12"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=108"></script>
+  <script src="game.js?v=112"></script>
   <script src="account.js?v=1"></script>
   <script src="bullethell.js?v=96"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->

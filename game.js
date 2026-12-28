@@ -39,21 +39,78 @@
     return;
   }
   const isDaily = puzzle.date === today;
+  // Fade's look: on the whole site for these three days, and later on their puzzles in the archive
+  const nightfall = [today, puzzle.date].some(day => day >= "2027-01-22" && day <= "2027-01-24");
   const { players, guessable, solution } = rules.roster(window.PLAYERS, puzzle.player);
   const answer = puzzle.player;
 
   /* ---------- Start screen ---------- */
 
+  function birthdayCredit(home) {
+    const credit = $("isotopichero");
+    const button = el("button", { type: "button", className: "birthday" });
+    button.setAttribute("aria-label", "isotopichero — release birthday balloons");
+    for (const letter of credit.textContent.trim()) {
+      const span = el("span", { textContent: letter });
+      span.style.animationDelay = button.childElementCount * 75 + "ms";
+      button.append(span);
+    }
+    button.append(credit.querySelector("svg"));
+    credit.replaceChildren(button);
+
+    const colors = ["#99c413", "#ffae08", "#1484ca", "#ff0b19"];
+    const template = $("balloon-template").content.firstElementChild;
+    button.addEventListener("click", () => {
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const count = Math.min(42, Math.max(14, Math.round(innerWidth / 44)));
+      const layer = el("div", { className: "birthday-balloons" });
+      layer.setAttribute("aria-hidden", "true");
+      button.disabled = true;
+      home.append(layer);
+      for (let i = 0; i < count; i++) {
+        const balloon = template.cloneNode(true);
+        const foreground = i === 0 && !reduced;
+        const depth = foreground ? 1 : Math.random() * 0.75;
+        balloon.style.left = foreground ? "60%" : (i + Math.random()) * 100 / count + "%";
+        balloon.style.color = colors[i % colors.length];
+        balloon.style.width = foreground ? "min(82vmin, 700px)" : (0.42 + depth * 1.28) + "em";
+        balloon.style.zIndex = Math.round(depth * 100);
+        layer.append(balloon);
+        const sway = foreground ? 3 : Math.random() * 10 - 5;
+        // Nearer balloons overtake the smaller ones as they rise.
+        const flight = balloon.animate(reduced ? [{ opacity: 1 }, { opacity: 0 }] : [
+          { transform: `translate(-50%, 0) rotate(${-sway}deg)` },
+          { transform: `translate(calc(-50% + ${sway * 3}px), calc(-33dvh - 33%)) rotate(${sway}deg)` },
+          { transform: `translate(calc(-50% - ${sway * 2}px), calc(-67dvh - 67%)) rotate(${-sway}deg)` },
+          { transform: `translate(-50%, calc(-100dvh - 110%)) rotate(${sway}deg)` },
+        ], {
+          duration: reduced ? 1200 : foreground ? 2300 : 2650 - depth * 700 + Math.random() * 300,
+          delay: reduced ? 0 : foreground ? 800 : Math.random() * 1700,
+          fill: "forwards",
+        });
+        flight.onfinish = () => {
+          balloon.remove();
+          if (!layer.childElementCount) {
+            layer.remove();
+            button.disabled = false;
+          }
+        };
+      }
+    });
+  }
+
   // It shows each time the site opens; archive links (#N) go straight to the game. On a day without
   // a new puzzle it opens the latest one. index.html also hides it for #N, so it can't flash first.
   function showHome() {
     const home = $("home");
+    if (nightfall) home.classList.add("nightfall");
     if (location.hash) {
       home.hidden = true;
       if (over()) openReward();
       else startIntel();
       return;
     }
+    if (today.endsWith("-01-20")) birthdayCredit(home);
     const started = game.guesses.length > 0;
     // Partway through, the tagline becomes your progress. Skips count, as they do everywhere else.
     if (started && !over()) {
@@ -348,9 +405,13 @@
   async function celebrateWin() {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const dialog = $("reward");
-    // Only mada's Corrode ace uses the player card's VLR portrait.
+    // Special celebrations follow the clip even if its release date changes.
     let portrait;
-    if (puzzle.id === 131) {
+    if (puzzle.id === 151) { // stax kissing his mouse
+      portrait = el("img", { src: "icons/confetti-151.png" });
+      try { await portrait.decode(); } catch { return; }
+      if (!dialog.open) return;
+    } else if (puzzle.id === 131) { // mada's Corrode ace
       portrait = $("reward-face").querySelector("img");
       if (!portrait) return;
       portrait.loading = "eager";
@@ -600,7 +661,8 @@
     iconShown.hidden = !predicted;
     if (predicted) iconShown.src = rankIcon(predicted.level - 1);
     $("guess-name").textContent = predicted ? predicted.label : "Not rated yet";
-    $("guess-why").textContent = predicted?.label === "Radiant" ? "I saw this in a dacoit video once" : "";
+    $("guess-why").textContent = puzzle.date === "2027-01-20" ? "this is my favorite clip :)"
+      : predicted?.label === "Radiant" ? "I saw this in a dacoit video once" : "";
   }
 
   const liveRanks = new Map();
@@ -1154,10 +1216,12 @@
     renderClues();
   }
 
-  // Every reveal plays Clove's animation. cover is the second at which it hides the whole picture,
-  // when the clip underneath is swapped. pace is how fast it plays from each second on: the throw
-  // and the burst are slowed down so that the start and the end last longer.
-  const REVEAL = { file: "reveals/clove.mp4", cover: 1.37, pace: [[0, 0.6], [0.45, 1], [1.1, 0.5]] };
+  // Every reveal plays Clove's animation, or Fade's during her look. cover is the second at which it
+  // hides the whole picture, when the clip underneath is swapped. pace is how fast it plays from each
+  // second on: Clove's throw and burst are slowed down so that the start and the end last longer.
+  const REVEAL = nightfall
+    ? { file: "reveals/fade.mp4", cover: 2.42 }
+    : { file: "reveals/clove.mp4", cover: 1.37, pace: [[0, 0.6], [0.45, 1], [1.1, 0.5]] };
 
   // Once the answer is out, the clip switches to the one with the names showing. Right after the
   // game it also comes into view and plays from the start.
@@ -1219,7 +1283,8 @@
     if (n > rows.length) rows.unshift(`… ${n - rows.length} earlier ${n - rows.length === 1 ? "turn" : "turns"}`);
     const link = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname)
       ? [] : [location.origin + location.pathname + "?s#" + puzzle.number];
-    return [`VCTdle #${puzzle.number}`, ...rows, ...link].join("\n");
+    const title = `VCTdle #${puzzle.number}` + (solved() && n === 1 ? " - One Tap" : "");
+    return [title, ...rows, ...link].join("\n");
   }
 
   async function share(where) {

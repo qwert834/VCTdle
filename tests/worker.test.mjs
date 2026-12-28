@@ -57,23 +57,17 @@ test("only clips come from the bucket", async () => {
   assert.equal(await (await ask("/index.html")).text(), "site");
 });
 
-test("unblurred clips are only served once their puzzle is out", async () => {
-  const puzzles = [
-    { date: "2999-01-01", clip: { file: "clips/clip-003.mp4", reveal: "clips/batch 1/clip-003-unblurred.mp4" } },
-    { date: "2020-01-02", clip: { file: "clips/clip-002.mp4" } },
-    { date: "2020-01-01", clip: { file: "clips/clip-001.mp4", reveal: "clips/batch 1/clip-001-unblurred.mp4" } },
-  ];
-  const asked = [];
-  const bucket = {
-    SCHEDULE: { firstDay: "2020-01-01", puzzles },
-    CLIPS: { get: async name => (asked.push(name), { ...details, body: bytes }) },
-  };
-  const status = async path => (await worker.fetch(new Request("https://example.test" + path), bucket)).status;
-  assert.equal(await status("/clips/batch%201/clip-001-unblurred.mp4"), 200);
-  assert.equal(await status("/clips/batch%201/clip-003-unblurred.mp4"), 404); // not out yet
-  assert.equal(await status("/clips/batch%201/clip-004-unblurred.mp4"), 404); // not scheduled
-  assert.equal(await status("/clips/clip-001-unblurred.mp4"), 404);
-  assert.deepEqual(asked, ["batch 1/clip-001-unblurred.mp4"]);
+test("unblurred clips stream directly from R2 without a schedule", async () => {
+  const key = "batch 1/clip-003-unblurred.mp4";
+  const bucket = { CLIPS: {
+    get: async (name, options) => name === key ? env.CLIPS.get("clip-001.mp4", options) : null,
+    head: async name => name === key ? details : null,
+  } };
+  const get = options => worker.fetch(new Request("https://example.test/clips/" + key, options), bucket);
+  assert.equal((await get()).status, 200);
+  assert.equal((await get({ method: "HEAD" })).status, 200);
+  assert.equal((await get({ headers: { Range: "bytes=0-1" } })).status, 206);
+  assert.equal((await ask("/clips/clip-004-unblurred.mp4")).status, 404);
 });
 
 test("the game only gets the puzzles that are out", async t => {
@@ -257,7 +251,7 @@ test("a game played in the minute before midnight counts, on the puzzle's own da
 
   t.mock.timers.setTime(Date.parse("2026-12-23T04:58:59Z")); // over a minute before midnight in New York
   for (const path of ["start", "result", "share", "arrival"]) assert.equal(await send(path, 2, "a"), 404);
-  assert.equal(await clip(2), 404);
+  assert.equal(await clip(2), 200);
 
   t.mock.timers.setTime(Date.parse("2026-12-23T04:59:10Z"));
   for (const path of ["start", "result", "share", "arrival"]) assert.equal(await send(path, 2, "b"), 200);

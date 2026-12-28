@@ -186,7 +186,7 @@ h1, h2 { text-transform: uppercase; }
 .top nav svg, #reward .actions svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; }
 .top .donate img { width: 31px; height: 26px; object-fit: contain; }
 .brand { display: flex; align-items: center; }
-.site-name { display: flex; align-items: center; gap: 6px; padding-right: 12px; color: inherit; font-size: 1.5rem; text-decoration: none; white-space: nowrap; }
+.site-name { display: flex; align-items: center; gap: 6px; padding-right: 12px; color: inherit; font-size: 32px; line-height: 1; text-decoration: none; white-space: nowrap; }
 /* The spike by the question, for the holidays. It pulses white every two seconds, and pointing
    at it or tapping it shows the time left on the player card's clock. game.js runs it. */
 .spike { display: grid; flex: none; place-items: center; padding: 0 2px; border: 0; background: none; cursor: pointer; user-select: none; touch-action: manipulation; /* fast taps don't zoom */ }
@@ -270,7 +270,7 @@ h1, h2 { text-transform: uppercase; }
 }
 @media (max-width: 500px) {
   .top .pill { padding-inline: 9px; }
-  .site-name { gap: 5px; font-size: 1.375rem; }
+  .site-name { gap: 5px; }
 }
 /* The switch between light and night mode: a track with the sun on the left and the moon on the right,
    and a square knob that slides over the mode that is on, orange for light and purple for night. */
@@ -317,7 +317,7 @@ h1, h2 { text-transform: uppercase; }
   .top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding-bottom: 2px; }
   .top nav { display: contents; }
   .brand { grid-column: 1 / 4; }
-  .site-name { min-height: 54px; gap: 5px; font-size: 1.5rem; }
+  .site-name { min-height: 54px; gap: 5px; }
   .site-name::before { width: 44px; background: var(--logo) center / 30px no-repeat; }
   .top #theme { grid-column: 4; justify-self: end; align-self: center; padding-inline: 2px; }
   /* The account button makes five, while it shows */
@@ -345,7 +345,7 @@ main {
   .top .pill { padding-inline: min(22px, 2.4vw); font-size: 1.0625rem; }
   .top #theme { padding-inline: 14px; }
   .switch { --h: 32px; }
-  .site-name { gap: 8px; font-size: 2.375rem; }
+  .site-name { gap: 8px; font-size: 49px; }
   .site-name::before { width: 66px; background-size: 46px; }
 }
 
@@ -1081,6 +1081,35 @@ body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the p
 .home-words::before { content: ""; display: block; width: 64px; height: 4px; margin-bottom: 14px; background: #4be9c3; }
 .home-tag { margin: 0; font: 400 clamp(26px, 7.5vw, 32px)/1.08 var(--font-display, Anton); text-transform: uppercase; }
 .home-credit { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-weight: 500; font-size: 14px; color: rgb(255 255 255 / 0.45); }
+.home-credit > span:first-child { text-wrap: balance; }
+#isotopichero > svg { display: none; }
+.home-credit .birthday {
+  padding: 0; border: 0; background: none; color: #ffda78; cursor: pointer;
+  font: inherit; font-weight: 700; white-space: nowrap;
+}
+.home-credit .birthday:disabled { cursor: default; }
+.birthday span { display: inline-block; transform-origin: center bottom; }
+.birthday svg { width: 1.45em; height: auto; vertical-align: -0.32em; margin-left: 0.18em; }
+.birthday-balloons {
+  position: fixed; inset: 0; overflow: hidden; z-index: 2; pointer-events: none;
+  font-size: clamp(68px, 17vmin, 158px);
+}
+.birthday-balloons svg {
+  position: absolute; top: 100%; height: auto; transform-origin: 50% 22%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .birthday-balloons svg { top: auto; bottom: 0; transform: translate(-50%, 54%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .birthday span { animation: birthday-wave 4s ease-in-out infinite; }
+  @keyframes birthday-wave {
+    0%, 14%, 100% { transform: none; }
+    6% { transform: translateY(-0.12em) scale(1.2, 1.42); }
+    10% { transform: scale(0.96, 0.92); }
+  }
+  .birthday svg { transform-origin: bottom center; animation: balloon-sway 2.4s ease-in-out infinite alternate; }
+  @keyframes balloon-sway { from { transform: rotate(-6deg); } to { transform: rotate(6deg) translateY(-0.09em); } }
+}
 .home-info { display: grid; place-items: center; width: 22px; height: 22px; color: inherit; }
 .home-info svg { width: 16px; height: 16px; }
 .home-info:hover { color: #f4f7f9; }
@@ -1129,6 +1158,60 @@ body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the p
   .home-tip { font-size: 0.8em; }
 }
 @media (prefers-reduced-motion: reduce) { .home { transition: none; } }
+
+/* January 22–24. The display face covers the fixed title and tagline only. */
+@font-face {
+  font-family: VCTdleNight;
+  src: url(fonts/VCTdleNight.woff2) format("woff2");
+  font-display: swap;
+}
+.home.nightfall { overflow-x: hidden; background: #161526; color: #dce8ed; }
+[data-theme="night"] body:has(.home.nightfall)::before {
+  inset: 0;
+  filter: none;
+  background: linear-gradient(rgb(13 12 33 / var(--dim, .28)), rgb(13 12 33 / var(--dim, .54))),
+    url(icons/home/nightfall.jpg) center / cover;
+}
+.nightfall::before { inset: 0; background: url(icons/home/nightfall.jpg) center / cover; filter: none; }
+.nightfall::after {
+  border: 0;
+  background: radial-gradient(ellipse max(310px, 30vw) 70% at center, #0d0c21b8, #110c2066 68%, transparent);
+}
+.nightfall .home-brand h1, .nightfall .home-tag:not(:only-child),
+body:has(.home.nightfall) .site-name span {
+  font-family: VCTdleNight, Anton, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .075em;
+}
+.nightfall .home-brand h1, .nightfall .home-tag,
+body:has(.home.nightfall) .site-name span {
+  width: fit-content;
+  color: #deebef;
+  background: linear-gradient(136deg, #c13e64, #d9e7eb 12%, #d9e7eb 38%, #b34166 44%, #d9e7eb 51%,
+    #d9e7eb 77%, #cd6981 83%, #deebef 89%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(-1px 0 1px #fa315b9c);
+}
+[data-theme="light"] body:has(.home.nightfall) .site-name span {
+  background-image: linear-gradient(136deg, #ad2148, #201b32 15% 36%, #ad2148 44%, #201b32 54% 75%, #ad2148 84%, #201b32 92%);
+}
+.nightfall .home-tag:last-child { background-position: 50%; background-size: 140% 100%; }
+.nightfall .home-words::before { background: linear-gradient(90deg, #e13260, #d9e7eb 42%, #d46182); }
+.nightfall .home-heads, .nightfall .home-today, .nightfall .home-credit {
+  color: #d5e1e8;
+  text-shadow: 0 1px 4px #100b19;
+}
+.nightfall .home-heads { letter-spacing: .09em; }
+@media (max-width: 360px) {
+  .nightfall .home-heads { font-size: 2.6vw; letter-spacing: .03em; }
+}
+.nightfall .home-today { letter-spacing: .18em; }
+.nightfall .home-play {
+  background: linear-gradient(114deg, #bb5878, #d9e7eb 14% 84%, #cc6782);
+  color: #201425; font-family: DINish, sans-serif; font-weight: 700;
+  font-size: min(4vw, 1.16em); letter-spacing: .14em;
+}
 
 
 /* Career keeps the daily totals visible while the puzzle history scrolls. */
@@ -1312,6 +1395,10 @@ dialog#stats {
 #board-list img { width: 28px; height: 28px; object-fit: contain; }
 #board-list strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-place, #board-list small { color: var(--muted); }
+@media (max-width: 420px) {
+  #board-list li { grid-template-columns: 1.4em 24px minmax(0, 1fr) auto; }
+  #board-list small { display: none; }
+}
 .board-score { font-variant-numeric: tabular-nums; }
 #board-list small { text-align: right; }
 #stats > .pill[data-opens="leaderboard"] { margin-top: 8px; }

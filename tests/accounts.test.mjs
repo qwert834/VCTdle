@@ -290,6 +290,21 @@ test("the leaderboard only shows players who chose to be on it, in Career's orde
   assert.equal((await careerRanks(new Request(origin + "/api/career"), env.RESULTS, puzzles)).status, 200); // Career works without accounts.sql
 });
 
+test("a browser left out of the standings by hand stays out after joining an account", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
+  const { env, sql } = fixture(t);
+  sql.prepare("INSERT INTO career_exclusions (player) VALUES (?)").run(browser("b"));
+  const who = visitor(env);
+  await who.signIn("discord", "1");
+  await who.sync({ player: browser("a"), games: puzzles.map(p => ({ puzzle: p.id, game: win(p.id, 1) })) });
+  await who.post("/api/account", { name: "Sneaky", board: true });
+  const names = async () => (await (await who.send("/api/leaderboard")).json()).players.map(p => p.name);
+  assert.deepEqual(await names(), ["Sneaky"]);
+  await who.sync({ player: browser("b") });
+  sql.exec("DELETE FROM saved_report");
+  assert.deepEqual(await names(), []);
+});
+
 test("deleting an account removes everything that identifies someone and keeps the totals", async t => {
   const { env, sql } = fixture(t);
   const a = visitor(env);

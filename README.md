@@ -119,7 +119,7 @@ The blurred clip, the unblurred one and the first frame are saved in `Videos/VCT
 
 ### Edit upcoming puzzles
 
-Use **Analytics → Upcoming puzzles → Edit order & ranks**. Drag a handle or use the arrows to move a puzzle. Dates and puzzle numbers stay in place. Pick a predicted rank from Iron to Radiant. The prediction follows the play when you move it. You can change a rank without changing any dates. Review the highlighted rows, then choose **Save changes** or **Discard changes**. Saving updates the schedule immediately without a deployment or spreadsheet edit.
+Use **Analytics → Upcoming puzzles → Edit order & ranks**. Drag a handle or use the arrows to move a puzzle. To trade the dates of two puzzles, choose **Swap** on one and then on the other. Dates and puzzle numbers stay in place. Pick a predicted rank from Iron to Radiant. The prediction follows the play when you move it. You can change a rank without changing any dates. Review the order, then choose **Save changes** or **Discard changes**. Saving updates the schedule immediately without a deployment or spreadsheet edit.
 
 **Schedule history** previews the order and ranks from the last ten saves and the original schedule. Save a preview to undo a change. Only puzzles that are still movable can change dates. If another editor saves, a date locks or the available slots change, reload before trying again.
 
@@ -177,8 +177,8 @@ node --test
 
 Pushes to `main` trigger the `vctdle` Cloudflare Workers build. [wrangler.jsonc](wrangler.jsonc) runs [build.mjs](build.mjs), which copies public assets to `dist/` and generates `schedule.mjs` for [site.mjs](site.mjs). Keep the full schedule out of static assets.
 
-- **Schedule** — The Worker serves a filtered `/puzzles.js` with a one-minute allowance for clock differences. Results and reveals follow the same allowance. The browser checks the release date again.
-- **R2** — `CLIPS` binds the private `vctdle-clips` bucket. The Worker supports byte ranges for seeking. Masked clips are accessible by URL. Reveals require a released puzzle that references the unblurred file. Check both versions on release day.
+- **Schedule** — The Worker serves a filtered `/puzzles.js` with a one-minute allowance for clock differences. Results follow the same allowance. The browser checks the release date again.
+- **R2** — `CLIPS` binds the private `vctdle-clips` bucket. The Worker supports byte ranges for seeking. Both masked and unblurred clips are public by URL as soon as they are uploaded. Anyone who guesses a numbered URL can see a future answer before release.
 - **D1** — `RESULTS` binds `vctdle-results`. [results.sql](results.sql) defines the schema. It also rebuilds `totals` from recorded results. The Worker caches the private dashboard in `saved_report` row 1 and Career standings in row 2.
 - **Web Analytics** — Cloudflare tracks site visits separately from gameplay. Update the privacy notice in [index.html](index.html) when data collection changes.
 

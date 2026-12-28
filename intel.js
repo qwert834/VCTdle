@@ -22,6 +22,10 @@ window.INTEL = {
     "VCT 2021 Stage 1 Masters": {
       logo: "https://owcdn.net/img/603bfd7bf3f54.png",
     },
+    "VCT 2021 Masters Reykjavík": {
+      logo: "https://owcdn.net/img/603bfd7bf3f54.png",
+      place: "Reykjavík, Iceland", coordinates: "64°08'N, 21°56'W",
+    },
     "VCT 2021 Masters Berlin": {
       logo: "https://owcdn.net/img/603bfd7bf3f54.png",
       place: "Berlin, Germany", coordinates: "52°31'N, 13°24'E",
@@ -29,6 +33,14 @@ window.INTEL = {
     "VCT 2022 Masters Reykjavík": {
       logo: "https://owcdn.net/img/603bfd7bf3f54.png",
       place: "Reykjavík, Iceland", coordinates: "64°08'N, 21°56'W",
+    },
+    // Every region held its own, so there is no place to show.
+    "VCT 2022 Stage 2 Challengers": {
+      logo: "https://owcdn.net/img/603bfd7bf3f54.png",
+    },
+    "Valorant Champions 2022": {
+      logo: "https://owcdn.net/img/63067806d167d.png",
+      place: "Istanbul, Turkey", coordinates: "41°01'N, 28°58'E",
     },
     "VCT 2023 LOCK//IN São Paulo": {
       logo: "https://owcdn.net/img/638e35b162881.png",
@@ -120,6 +132,9 @@ window.INTEL = {
     },
     "VCT 2026 Pacific Stage 1": {
       logo: "https://owcdn.net/img/640f5ae002674.png",
+    },
+    "VCT 2026 Americas Stage 1": {
+      logo: "https://owcdn.net/img/640f5ab71dfbb.png",
     },
     "VCT 2026 Americas Stage 2": {
       logo: "https://owcdn.net/img/640f5ab71dfbb.png",

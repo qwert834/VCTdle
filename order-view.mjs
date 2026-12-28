@@ -13,7 +13,6 @@ export const orderStyle = `
 .editing .handle{display:block}
 .editing .cards{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .editing .card{display:flex;align-items:center;background:#0e1820;border:1px solid #344654;border-left:3px solid #536778;min-height:74px;gap:12px;padding:8px}
-.editing .card.changed{border-left-color:#52e2ca;background:#112c30}
 .editing .card.moving{outline:2px solid #52e2ca;background:#204549}
 .editing .card .still,.editing .card .body> :is(p,nav,.stats),.editing .who small{display:none}
 .editing .card .body{display:flex;align-items:center;flex:1;padding:0;gap:12px;min-width:0}
@@ -24,6 +23,10 @@ export const orderStyle = `
 .editing .who strong{font-size:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .editing .moves{display:flex;gap:4px}
 #upcoming .moves button{font-size:21px;width:44px;padding:0}
+#upcoming .moves .swap{font-size:15px;width:76px}
+#upcoming .moves .swap[aria-pressed=true]{background:#52e2ca;color:#0b1218;border-color:transparent;font-weight:bold}
+#upcoming.swapping .card:not(.picked) .swap{border-color:#52e2ca}
+.editing .card.picked{outline:2px solid #52e2ca}
 #upcoming .handle{cursor:grab;touch-action:none;user-select:none;font-size:24px;color:#9bb4c4;padding:8px;letter-spacing:-4px;width:40px;text-align:center}
 @media(max-width:800px){
 #upcoming.editing .prediction{width:100%;max-width:145px;min-width:0;margin:3px 0 0;padding:5px;font-size:14px;min-height:36px}
@@ -34,6 +37,8 @@ export const orderStyle = `
 .editing .card .rank,.editing .who img{display:none}
 .editing .who{max-width:100%}
 .editing .who strong{font-size:18px}
+.editing .moves{flex-wrap:wrap;width:92px;flex-shrink:0}
+#upcoming .moves .swap{width:100%;min-height:36px;padding:4px}
 #upcoming .tools select{flex-basis:100%}
 #upcoming .tools button{flex:auto;font-size:14px;padding:8px}
 }
@@ -72,24 +77,31 @@ const initOrder = String.raw`function initOrder({ history, revision, slots, rank
     card.querySelector(".rank").replaceWith(icon);
   }
   const order = () => Array.from(list.children, c => ids[original.indexOf(c)]);
-  let busy = false, moving = null;
+  let busy = false, moving = null, picked = null;
+  const nameOf = card => card.querySelector("strong").textContent;
   function refresh(message) {
     let changed = 0;
+    root.classList.toggle("swapping", !!picked);
     Array.from(list.children).forEach((c,i) => {
       c.querySelector(".line small").textContent = labels[i];
       const id = ids[original.indexOf(c)];
       const select = selectors.get(id);
       select.disabled = busy;
       const dirty = c !== original[i] || (select.value || null) !== history[0].predictions[id];
-      c.classList.toggle("changed", dirty);
       if (dirty) changed++;
       const buttons = c.querySelectorAll("button");
       buttons[0].disabled = busy || !i;
       buttons[1].disabled = busy || i === ids.length-1;
+      buttons[2].disabled = busy || ids.length < 2;
+      buttons[2].textContent = c === picked ? "Cancel" : "Swap";
+      buttons[2].setAttribute("aria-pressed", c === picked);
+      buttons[2].setAttribute("aria-label", c === picked ? "Cancel swapping " + nameOf(c) :
+        "Swap " + nameOf(c) + " with " + (picked ? nameOf(picked) : "another puzzle"));
+      c.classList.toggle("picked", c === picked);
     });
     save.disabled = busy || !changed;
     discard.disabled = previous.disabled = busy;
-    status.textContent = message || (changed ? changed + (changed === 1 ? " puzzle changed" : " puzzles changed") + " · Preview only until saved." : "Drag to reorder or choose a predicted rank.");
+    status.textContent = message || (picked ? "Choose Swap on another puzzle to trade dates with " + nameOf(picked) + "." : changed ? changed + (changed === 1 ? " puzzle changed" : " puzzles changed") + " · Preview only until saved." : "Drag to reorder, swap two puzzles or choose a predicted rank.");
   }
   function move(card, index) {
     const from = Array.from(list.children).indexOf(card);
@@ -99,6 +111,21 @@ const initOrder = String.raw`function initOrder({ history, revision, slots, rank
     else target.before(card);
     previous.value = "";
     refresh();
+  }
+  // The first press picks a puzzle and the second trades places with it. Pressing the same one again cancels.
+  function swap(card) {
+    if (busy || moving) return;
+    const other = picked;
+    picked = other ? null : card;
+    if (!other || other === card) return refresh();
+    const place = document.createComment("");
+    other.replaceWith(place);
+    card.replaceWith(other);
+    place.replaceWith(card);
+    previous.value = "";
+    refresh();
+    status.textContent = "Swapped " + nameOf(other) + " and " + nameOf(card) + ". " + status.textContent;
+    other.querySelector(".swap").focus({preventScroll:true});
   }
   original.forEach((card,i) => {
     const name = card.querySelector("strong").textContent;
@@ -132,17 +159,24 @@ const initOrder = String.raw`function initOrder({ history, revision, slots, rank
       btn.setAttribute("aria-label","Move " + name + (step < 0 ? " earlier" : " later"));
       btn.onclick = () => {
         if (moving) return;
+        picked = null;
         move(card, Array.from(list.children).indexOf(card) + step);
         (btn.disabled ? moves.querySelector("button:enabled") : btn)?.focus({preventScroll:true});
         card.scrollIntoView({block:"center",behavior:"instant"});
       };
       moves.append(btn);
     }
+    const trade = document.createElement("button");
+    trade.className = "swap";
+    trade.onclick = () => swap(card);
+    moves.append(trade);
     card.append(moves);
     handle.onpointerdown = e => {
       if (busy || moving || e.button !== 0) return;
       e.preventDefault();
       moving = card;
+      picked = null;
+      refresh();
       card.classList.add("moving");
       // Capture on the stationary list so moving the card cannot lose capture.
       list.setPointerCapture(e.pointerId);
@@ -168,6 +202,7 @@ const initOrder = String.raw`function initOrder({ history, revision, slots, rank
   });
   history.forEach((entry,i) => previous.add(new Option(entry.label,i)));
   function restore(entry) {
+    picked = null;
     list.replaceChildren(...entry.order.map(id => original[ids.indexOf(id)]));
     selectors.forEach((select,id) => {
       select.value = entry.predictions[id] || history[0].predictions[id] || "";
@@ -179,6 +214,11 @@ const initOrder = String.raw`function initOrder({ history, revision, slots, rank
     if (previous.value === "") return;
     restore(history[previous.value]);
   };
+  root.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || !picked) return;
+    picked = null;
+    refresh();
+  });
   edit.onclick = () => {
     root.classList.add("editing");
     tools.hidden = false;
@@ -195,6 +235,7 @@ const initOrder = String.raw`function initOrder({ history, revision, slots, rank
   };
   save.onclick = async () => {
     if (busy || moving) return;
+    picked = null;
     busy = true;
     refresh("Saving…");
     try {

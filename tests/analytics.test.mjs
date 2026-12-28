@@ -676,20 +676,20 @@ test("unauthenticated, expired, cross-origin and rate-limited saves cannot write
   assert.equal((await loadSchedule(db,base)).revision,0);
 });
 
-test("the reordered puzzle and its reveal unlock together at the Eastern cutoff", async t => {
+test("the Eastern cutoff gates reordered puzzles but not their video files", async t => {
   const {db} = fixture();
   assert.equal((await save(db,change)).status,200);
   const SCHEDULE = await loadSchedule(db,base);
   const fetchPath = path => worker.fetch(new Request(origin+path), {SCHEDULE,CLIPS:{get:async()=>({body:"ok",size:2})}});
   t.mock.timers.enable({apis:["Date"],now:Date.parse("2099-02-01T04:58:59Z")});
   assert.doesNotMatch(await (await fetchPath("/puzzles.js")).text(),/Pro 3/);
-  assert.equal((await fetchPath("/clips/clip-4-unblurred.mp4")).status,404);
+  assert.equal((await fetchPath("/clips/clip-4-unblurred.mp4")).status,200);
   t.mock.timers.tick(1000);
   const released = await (await fetchPath("/puzzles.js")).text();
   assert.match(released,/Pro 3/);
   assert.doesNotMatch(released,/Pro 1/);
   assert.equal((await fetchPath("/clips/clip-4-unblurred.mp4")).status,200);
-  assert.equal((await fetchPath("/clips/clip-2-unblurred.mp4")).status,404);
+  assert.equal((await fetchPath("/clips/clip-2-unblurred.mp4")).status,200);
 });
 
 test("the existing analytics session can preview and save a schedule without extra credentials", async () => {
@@ -741,4 +741,26 @@ test("legacy null predictions use the initial rank and new saves require a manua
   assert.equal((await loadSchedule(db,schedule)).puzzles[0].prediction,"Radiant");
   assert.equal((await update(2,null)).status,400);
   assert.equal((await loadSchedule(db,schedule)).puzzles[0].prediction,"Radiant");
+});
+
+test("manual exclusions survive refresh and leave puzzle results intact", async () => {
+  const {db,sql} = fixture();
+  const dates = Array.from({length:5},(_,i)=>({id:i,date:"2026-12-"+(21+i)}));
+  const now = Date.parse("2026-12-26T22:00:00Z");
+  const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  for (const {id,date} of dates) {
+    for (let i=0; i<10; i++) add.run(id,"player"+i,i ? 3 : 1,1,date+" 12:00:00");
+  }
+  sql.exec("INSERT INTO career_exclusions(player) VALUES ('player0')");
+  const ranks = async time => (await careerRanks(get(),db,dates,time)).json();
+  for (const time of [now,now+900000]) {
+    const data = await ranks(time);
+    assert.deepEqual(data.out,[tagOf("player0")]);
+    assert.equal(data.top.length,0);
+    assert.equal(data.groups[0].players,9);
+    assert.equal(data.means[0],2.8);
+  }
+  sql.exec("DELETE FROM career_exclusions WHERE player='player0'");
+  assert.equal((await ranks(now+1800000)).top[0][3],tagOf("player0"));
+  sql.close();
 });

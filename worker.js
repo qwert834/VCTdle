@@ -1,7 +1,7 @@
 // Serves the clips from the private R2 bucket, the puzzles that are out as /puzzles.js, and players'
 // results under /api/. Cloudflare serves every other file by itself.
 // Phones and seeking need byte ranges, which Cloudflare's own file hosting doesn't support.
-const CLIP = /^\/clips\/((?:batch \d+\/)?clip-\d+(-unblurred)?\.mp4)$/;
+const CLIP = /^\/clips\/((?:batch \d+\/)?clip-\d+(?:-unblurred)?\.mp4)$/;
 
 function clipName(url) {
   try {
@@ -16,7 +16,7 @@ const dayInNewYork = time => new Intl.DateTimeFormat("en-CA", { timeZone: "Ameri
 // The full schedule has the answers of puzzles that aren't out yet, so it is never published as a file.
 // site.mjs hands it over as env.SCHEDULE, and the game only gets the puzzles up to today (Eastern Time).
 // Open pages reload at midnight by their own clock, which may be a little fast: hence the minute early.
-// Results and unblurred clips go by the same day, or a game finished in that minute would be refused.
+// Results use the same cutoff so a game finished in that minute is accepted.
 const EARLY = 60_000;
 export const releaseDay = () => dayInNewYork(Date.now() + EARLY);
 function releasedPuzzles(request, { SCHEDULE: { firstDay, puzzles } }) {
@@ -30,12 +30,6 @@ function releasedPuzzles(request, { SCHEDULE: { firstDay, puzzles } }) {
   return new Response(request.method === "HEAD" ? null : script, {
     headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" },
   });
-}
-
-// An unblurred clip gives the answer away, so it is only served once its puzzle is out (Eastern Time).
-function isReleased(name, { SCHEDULE }) {
-  const today = releaseDay();
-  return SCHEDULE.puzzles.some(({ date, clip }) => clip.reveal === `clips/${name}` && date <= today);
 }
 
 /* ---------- Players' results, for the difficulty on the player card ---------- */
@@ -184,14 +178,10 @@ export default {
     const path = new URL(request.url).pathname;
     if (path.startsWith("/api/")) return results(request, env, path);
     if (path === "/puzzles.js") return releasedPuzzles(request, env);
-    const [, name, unblurred] = clipName(request.url);
+    const [, name] = clipName(request.url);
     if (!name) return env.ASSETS.fetch(request);
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
-    }
-
-    if (unblurred && !isReleased(name, env)) {
-      return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
     }
 
     const ranged = request.method === "GET" && request.headers.has("Range");

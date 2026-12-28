@@ -1,5 +1,5 @@
 // What Cloudflare runs: worker.js with the full puzzle schedule, which build.mjs writes to schedule.mjs.
-// Keeping it in the code instead of in dist means nobody can download the answers of upcoming puzzles.
+// Keeping it out of dist prevents direct downloads of the upcoming schedule.
 import worker, { releaseDay } from "./worker.js";
 import SCHEDULE from "./schedule.mjs";
 import { dashboard, careerRanks } from "./analytics.mjs";
@@ -24,7 +24,7 @@ export default {
     const path = new URL(request.url).pathname;
     if (path === "/analytics") return dashboard(request, env, SCHEDULE);
     const needsDates = ["/puzzles.js", "/api/career", "/api/start", "/api/share", "/api/arrival", "/api/result"].includes(path)
-      || path.startsWith("/clips/") || isAccountPath(path);
+      || isAccountPath(path);
     if (!needsDates) return worker.fetch(request, env);
     let schedule;
     try { schedule = await publicSchedule(env.RESULTS); }
