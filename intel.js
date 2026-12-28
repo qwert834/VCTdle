@@ -85,6 +85,10 @@ window.INTEL = {
       logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
       place: "Berlin, Germany", coordinates: "52°31'N, 13°24'E",
     },
+    "VCT 2026 Masters Santiago": {
+      logo: "https://owcdn.net/img/692fc18a04f4a.png",
+      place: "Santiago, Chile", coordinates: "33°27'S, 70°40'W",
+    },
     "VCT 2026 Masters London": {
       logo: "https://owcdn.net/img/692fc18a04f4a.png",
       place: "London, United Kingdom", coordinates: "51°30'N, 0°08'W",

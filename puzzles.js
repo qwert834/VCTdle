@@ -32,6 +32,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 26,
+    matchId: "626540", round: 24,
+    date: "2027-01-19",
+    title: "A clutch on Split",
+    event: "VCT 2026 Masters Santiago",
+    player: { id: "24344", name: "Loita", team: "BBL Esports", region: "EMEA", country: "Turkey", role: "Controller" },
+    agent: "Omen", map: "Split", still: "stills/26.jpg",
+    prediction: "Platinum",
+    clip: { file: "clips/clip-026.mp4", reveal: "clips/batch 1/clip-026-unblurred.mp4", start: 0, end: 6.1, censored: true },
+    summary: "Loita won a 1v2 in round 24 to force overtime for BBL Esports against NRG on Split, VCT 2026 Masters Santiago.",
+    stats: [["ACS", "192"], ["K:D", "1.00"], ["ADR", "125.8"], ["Most kills", "27"]],
+  },
+  {
     id: 17,
     matchId: "595647", round: 19,
     date: "2027-01-18",
