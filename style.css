@@ -1077,6 +1077,35 @@ body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the p
 .home-words::before { content: ""; display: block; width: 64px; height: 4px; margin-bottom: 14px; background: #4be9c3; }
 .home-tag { margin: 0; font: 400 clamp(26px, 7.5vw, 32px)/1.08 var(--font-display, Anton); text-transform: uppercase; }
 .home-credit { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-weight: 500; font-size: 14px; color: rgb(255 255 255 / 0.45); }
+.home-credit > span:first-child { text-wrap: balance; }
+#isotopichero > svg { display: none; }
+.home-credit .birthday {
+  padding: 0; border: 0; background: none; color: #ffda78; cursor: pointer;
+  font: inherit; font-weight: 700; white-space: nowrap;
+}
+.home-credit .birthday:disabled { cursor: default; }
+.birthday span { display: inline-block; transform-origin: center bottom; }
+.birthday svg { width: 1.45em; height: auto; vertical-align: -0.32em; margin-left: 0.18em; }
+.birthday-balloons {
+  position: fixed; inset: 0; overflow: hidden; z-index: 2; pointer-events: none;
+  font-size: clamp(68px, 17vmin, 158px);
+}
+.birthday-balloons svg {
+  position: absolute; top: 100%; height: auto; transform-origin: 50% 22%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .birthday-balloons svg { top: auto; bottom: 0; transform: translate(-50%, 54%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .birthday span { animation: birthday-wave 4s ease-in-out infinite; }
+  @keyframes birthday-wave {
+    0%, 14%, 100% { transform: none; }
+    6% { transform: translateY(-0.12em) scale(1.2, 1.42); }
+    10% { transform: scale(0.96, 0.92); }
+  }
+  .birthday svg { transform-origin: bottom center; animation: balloon-sway 2.4s ease-in-out infinite alternate; }
+  @keyframes balloon-sway { from { transform: rotate(-6deg); } to { transform: rotate(6deg) translateY(-0.09em); } }
+}
 .home-info { display: grid; place-items: center; width: 22px; height: 22px; color: inherit; }
 .home-info svg { width: 16px; height: 16px; }
 .home-info:hover { color: #f4f7f9; }
