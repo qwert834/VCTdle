@@ -32,6 +32,18 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 23,
+    matchId: "684610", round: 15,
+    date: "2027-01-27",
+    title: "An ace on Lotus",
+    event: "VCT 2026 Masters London",
+    player: { id: "9780", name: "Jamppi", team: "Team Vitality", region: "EMEA", country: "Finland", role: "Initiator" },
+    agent: "Fade", map: "Lotus", still: "stills/23.jpg",
+    clip: { file: "clips/clip-023.mp4", reveal: "clips/batch 1/clip-023-unblurred.mp4", start: 0, end: 22.4, censored: true },
+    summary: "Jamppi aced Dragon Ranger Gaming in round 15 for Team Vitality on Lotus, VCT 2026 Masters London.",
+    stats: [["ACS", "171"], ["K:D", "0.87"], ["ADR", "109.0"], ["Most kills", "23"]],
+  },
+  {
     id: 67,
     matchId: "708423", round: 22,
     date: "2027-01-26",
