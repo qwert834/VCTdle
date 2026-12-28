@@ -8,7 +8,8 @@ export const orderStyle = `
 .tools>div{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #upcoming select{flex:1;min-width:140px;width:0}
 .tools output{color:#9cded6;display:block;margin-top:6px;font-size:14px}
-.cards .moves,.cards .handle{display:none}
+.cards .moves,.cards .handle,.cards .prediction{display:none}
+#upcoming.editing .prediction{display:block;flex:none;width:145px;margin-left:auto}
 .editing .handle{display:block}
 .editing .cards{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .editing .card{display:flex;align-items:center;background:#0e1820;border:1px solid #344654;border-left:3px solid #536778;min-height:74px;gap:12px;padding:8px}
@@ -24,7 +25,8 @@ export const orderStyle = `
 .editing .moves{display:flex;gap:4px}
 #upcoming .moves button{font-size:21px;width:44px;padding:0}
 #upcoming .handle{cursor:grab;touch-action:none;user-select:none;font-size:24px;color:#9bb4c4;padding:8px;letter-spacing:-4px;width:40px;text-align:center}
-@media(max-width:690px){
+@media(max-width:800px){
+#upcoming.editing .prediction{width:100%;max-width:145px;min-width:0;margin:3px 0 0;padding:5px;font-size:14px;min-height:36px}
 .editing .card{gap:4px;padding:6px 3px}
 .editing .card .body{flex-direction:column;align-items:start;gap:0}
 .editing .card .line{width:auto}
@@ -40,16 +42,15 @@ export const orderStyle = `
 export function orderTools(editor, nonce) {
   const config = JSON.stringify(editor).replaceAll("<","\\u003c");
   return `<div class="tools" hidden>
-    <div><button class="primary" id="save-order" disabled>Save order</button>
+    <div><button class="primary" id="save-order" disabled>Save changes</button>
     <button id="discard-order">Discard changes</button>
-    <select id="previous" aria-label="Preview a previous order"><option value="">Order history</option></select></div>
+    <select id="previous" aria-label="Preview a previous schedule"><option value="">Schedule history</option></select></div>
     <output aria-live="polite"></output>
   </div>
   <script nonce="${nonce}">(${initOrder})(${config})</script>`;
 }
 
-// Runs in the dashboard, with only the movable IDs and date slots.
-const initOrder = String.raw`function initOrder({ history, revision, slots }) {
+const initOrder = String.raw`function initOrder({ history, revision, slots, ranks, iconBase }) {
   const root = document.querySelector("#upcoming");
   const list = root.querySelector(".cards");
   const tools = root.querySelector(".tools");
@@ -60,21 +61,35 @@ const initOrder = String.raw`function initOrder({ history, revision, slots }) {
   const original = Array.from(list.children);
   const labels = original.map(c => c.querySelector(".line small").textContent);
   const ids = history[0].order;
+  const selectors = new Map();
+  function showRank(card, value) {
+    const icon = document.createElement(value ? "img" : "span");
+    icon.className = "rank";
+    if (value) {
+      icon.src = iconBase + "/" + Math.min(3*ranks.indexOf(value)+5,27) + "/largeicon.png";
+      icon.alt = icon.title = value;
+    } else icon.textContent = "Auto";
+    card.querySelector(".rank").replaceWith(icon);
+  }
   const order = () => Array.from(list.children, c => ids[original.indexOf(c)]);
   let busy = false, moving = null;
   function refresh(message) {
     let changed = 0;
     Array.from(list.children).forEach((c,i) => {
       c.querySelector(".line small").textContent = labels[i];
-      c.classList.toggle("changed", c !== original[i]);
-      if (c !== original[i]) changed++;
+      const id = ids[original.indexOf(c)];
+      const select = selectors.get(id);
+      select.disabled = busy;
+      const dirty = c !== original[i] || (select.value || null) !== history[0].predictions[id];
+      c.classList.toggle("changed", dirty);
+      if (dirty) changed++;
       const buttons = c.querySelectorAll("button");
       buttons[0].disabled = busy || !i;
       buttons[1].disabled = busy || i === ids.length-1;
     });
     save.disabled = busy || !changed;
     discard.disabled = previous.disabled = busy;
-    status.textContent = message || (changed ? changed + " dates changed · Preview only until saved." : "Drag the handles or use the arrows. Dates stay in place.");
+    status.textContent = message || (changed ? changed + (changed === 1 ? " puzzle changed" : " puzzles changed") + " · Preview only until saved." : "Drag to reorder or choose a predicted rank. Auto uses the game's estimate.");
   }
   function move(card, index) {
     const from = Array.from(list.children).indexOf(card);
@@ -85,8 +100,21 @@ const initOrder = String.raw`function initOrder({ history, revision, slots }) {
     previous.value = "";
     refresh();
   }
-  original.forEach(card => {
+  original.forEach((card,i) => {
     const name = card.querySelector("strong").textContent;
+    const select = document.createElement("select");
+    select.className = "prediction";
+    select.setAttribute("aria-label","Predicted rank for " + name);
+    select.add(new Option("Auto",""));
+    ranks.forEach(rank => select.add(new Option(rank,rank)));
+    select.value = history[0].predictions[ids[i]] || "";
+    select.onchange = () => {
+      previous.value = "";
+      showRank(card,select.value);
+      refresh();
+    };
+    selectors.set(ids[i],select);
+    card.querySelector(".body").append(select);
     const handle = document.createElement("div");
     handle.className = "handle";
     handle.textContent = "⠿";
@@ -135,10 +163,17 @@ const initOrder = String.raw`function initOrder({ history, revision, slots }) {
     };
   });
   history.forEach((entry,i) => previous.add(new Option(entry.label,i)));
+  function restore(entry) {
+    list.replaceChildren(...entry.order.map(id => original[ids.indexOf(id)]));
+    selectors.forEach((select,id) => {
+      select.value = entry.predictions[id] || "";
+      showRank(original[ids.indexOf(id)],select.value);
+    });
+    refresh();
+  }
   previous.onchange = () => {
     if (previous.value === "") return;
-    list.replaceChildren(...history[previous.value].order.map(id => original[ids.indexOf(id)]));
-    refresh();
+    restore(history[previous.value]);
   };
   edit.onclick = () => {
     root.classList.add("editing");
@@ -147,9 +182,8 @@ const initOrder = String.raw`function initOrder({ history, revision, slots }) {
     refresh();
   };
   discard.onclick = () => {
-    list.replaceChildren(...original);
-    previous.value = "0";
-    refresh();
+    previous.value = "";
+    restore(history[0]);
     root.classList.remove("editing");
     tools.hidden = true;
     edit.hidden = false;
@@ -160,8 +194,9 @@ const initOrder = String.raw`function initOrder({ history, revision, slots }) {
     busy = true;
     refresh("Saving…");
     try {
+      const predictions = Object.fromEntries(Array.from(selectors, ([id,select]) => [id,select.value || null]));
       const response = await fetch("/analytics", {method:"POST", redirect:"error",
-        headers:{"Content-Type":"application/json"}, body:JSON.stringify({revision, slots, order:order()})});
+        headers:{"Content-Type":"application/json"}, body:JSON.stringify({revision, slots, order:order(), predictions})});
       if (!response.ok) throw new Error(({403:"Sign in to analytics again.",409:"Schedule changed. Reload to get the latest order.",429:"Too many attempts. Try again in a minute."})[response.status] || "Could not save. Reload to check the order.");
       const result = await response.json();
       status.textContent = result.message;

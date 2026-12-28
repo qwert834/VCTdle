@@ -704,3 +704,38 @@ test("the existing analytics session can preview and save a schedule without ext
   assert.equal((await dashboard(requestOrder(change,{cookie}),settings,base)).status,409);
   assert.deepEqual((await loadSchedule(db,base)).puzzles.map(p=>p.id),[1,4,2,3]);
 });
+
+test("rank-only changes survive a reorder, a locked release and previewing schedule history", async () => {
+  const {db,sql} = fixture();
+  sql.prepare("INSERT INTO schedule_history(revision,editor,assignments) VALUES (1,'analytics',?)")
+    .run(JSON.stringify(base.puzzles.map(p=>[p.id,p.date])));
+  const same = {...change,revision:1,order:[2,3,4],predictions:{4:"Gold"}};
+  assert.equal((await save(db,same)).status,200);
+  assert.equal((await save(db,{...change,revision:2})).status,200);
+  const {puzzles,editor} = await editorData(db,base,"2020-01-01");
+  assert.equal(puzzles[1].id,4);
+  assert.equal(puzzles[1].prediction,"Gold");
+  assert.deepEqual(editor.history.map(h=>h.predictions[4]),["Gold","Gold",null,null]);
+  const remaining = {revision:3,slots:change.slots.slice(1),order:[2,3],predictions:{2:"Iron"}};
+  assert.equal((await save(db,remaining,change.slots[0])).status,200);
+  assert.equal((await loadSchedule(db,base)).puzzles[1].prediction,"Gold");
+});
+
+test("only listed ranks or Auto are accepted for upcoming IDs", async () => {
+  const {db} = fixture();
+  for (const predictions of [{1:"Gold"},{77:"Gold"},{2:"gold"},{2:42},{2:""},null,[]]) {
+    assert.equal((await save(db,{...change,predictions})).status,400);
+  }
+  assert.equal((await loadSchedule(db,base)).revision,0);
+});
+
+test("one remaining puzzle supports a manual rank and reverting to Auto", async () => {
+  const {db} = fixture();
+  const schedule = {puzzles:[{...base.puzzles[3],prediction:"Silver"}]};
+  const update = (revision,rank) => saveOrder(requestOrder({revision,slots:[change.slots[2]],order:[4],
+    predictions:{4:rank}}),db,schedule,"analytics","2020-01-01",boundary);
+  assert.equal((await update(0,"Radiant")).status,200);
+  assert.equal((await loadSchedule(db,schedule)).puzzles[0].prediction,"Radiant");
+  assert.equal((await update(1,null)).status,200);
+  assert.equal((await loadSchedule(db,schedule)).puzzles[0].prediction,null);
+});

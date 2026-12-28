@@ -1,4 +1,5 @@
 import { orderStyle, orderTools } from "./order-view.mjs";
+import { RANKS } from "./ordering.mjs";
 const number = n => n.toLocaleString("en-US");
 const rate = (n,d) => d ? (100 * n / d).toFixed(1) + "%" : "—";
 // The share of the players who were returning, to go next to their number
@@ -34,11 +35,10 @@ const remote = url => /^https:\/\/owcdn\.net\/[\w./-]+$/.test(url ?? "") ? url :
 const day = d => new Date(d).toLocaleDateString("en-US", {weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
 
 // The rank icons the game shows (rankIcon in game.js), in the order of the levels in difficulty.js.
-const RANKS = ["Iron","Bronze","Silver","Gold","Platinum","Diamond","Ascendant","Immortal","Radiant"];
 const RANK_ICONS = "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04";
 function rank(label) {
   const i = RANKS.indexOf(label);
-  if (i < 0) return `<span class="rank">${escape(label ?? "No prediction")}</span>`;
+  if (i < 0) return `<span class="rank">${escape(label ?? "Auto")}</span>`;
   return `<img class="rank" src="${RANK_ICONS}/${Math.min(3*i+5,27)}/largeicon.png" alt="${label}" title="${label}">`;
 }
 
@@ -159,7 +159,7 @@ export function render({ editor, today, firstDay, activity, totals, rows, weeks 
   const complete = rows.slice(0,-2);
   const sum = key => complete.reduce((n,r) => n + r[key],0);
   const movable = editor ? upcoming.filter(p => p.date > editor.locked) : upcoming;
-  const canEdit = editor && movable.length > 1;
+  const canEdit = editor && movable.length > 0;
   const cards = [
     ["Active today", current.active, current.active - current.fresh],
     ["Last 7 days", totals.weekly, totals.weeklyReturning],
@@ -301,10 +301,10 @@ ${boxes([["Today",bulletHell ? number(bulletHell.today) : "—"],["Last 7 days",
 ${puzzles.length > 3 ? `<details class="archive-toggle"><summary aria-controls="puzzle-performance"><span class="expand">Show all ${puzzles.length} puzzles</span><span class="collapse">Show latest 3 puzzles</span></summary></details>` : ""}
 <p>Totals include all recorded plays, including archive plays. Turns include skips. Shared counts players who pressed Share Result, since ${date(SHARES_SINCE)}. The percentage is out of finishes, for puzzles released from that day on.</p></section>
 <section id="upcoming"><div class="line"><h2>Upcoming puzzles</h2>
-${canEdit ? '<button id="edit-order">Edit order</button>' : ""}</div>
+${canEdit ? '<button id="edit-order">Edit order &amp; ranks</button>' : ""}</div>
 ${editor ? upcoming.filter(p => p.date <= editor.locked).map(p => "<p>Locked for release · " + day(p.date) + " · " + escape(p.player.name) + "</p>").join("") : ""}
 ${movable.length ? `<div class="cards">${movable.map(p => card(p, photos)).join("")}</div>` : "<p>Nothing else scheduled after today.</p>"}
-${canEdit ? orderTools(editor,activity.nonce) : ""}
+${canEdit ? orderTools({...editor, ranks:RANKS, iconBase:RANK_ICONS},activity.nonce) : ""}
 <p>Answers for puzzles that aren't out yet. Only signed-in visitors see this section.</p></section>
 <p>Players are distinct browser IDs with a recorded start or finish. Browsers and devices count separately. Visits without a guess or skip and repeat attempts without a new record are excluded.</p>
 </main></html>`;

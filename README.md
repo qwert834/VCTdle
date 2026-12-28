@@ -87,15 +87,15 @@ The blurred clip, the unblurred one and the first frame are saved in `Videos/VCT
 5. Fill in the match details, player, summary, stats, still path and a `prediction` from Iron to Radiant. Prefix the R2 keys with `clips/` in `clip.file` and `clip.reveal`. Times are seconds from the start of the MP4. Set `censored: true` only if the file already masks every identifying detail. See the file header for mask and timing options.
 6. Check agent, map and event names against [intel.js](intel.js). Keep the specific league in the schedule so the game can generate the regional clue.
 
-### Reorder upcoming puzzles
+### Edit upcoming puzzles
 
-Use **Analytics → Upcoming puzzles → Edit order**. Drag a handle or use the arrows to move a puzzle. Dates and puzzle numbers stay in place. Review the highlighted rows, then choose **Save order** or **Discard changes**. Saving updates the schedule immediately without a deployment or spreadsheet edit.
+Use **Analytics → Upcoming puzzles → Edit order & ranks**. Drag a handle or use the arrows to move a puzzle. Dates and puzzle numbers stay in place. Pick a predicted rank from Iron to Radiant or choose **Auto** for the game’s estimate. The prediction follows the play when you move it. You can change a rank without changing any dates. Review the highlighted rows, then choose **Save changes** or **Discard changes**. Saving updates the schedule immediately without a deployment or spreadsheet edit.
 
-**Order history** previews the last ten saves and the original order. Save a preview to undo a change. Only puzzles that are still movable can change dates. If another editor saves, a date locks or the available slots change, reload before trying again.
+**Schedule history** previews the order and ranks from the last ten saves and the original schedule. Save a preview to undo a change. Only puzzles that are still movable can change dates. If another editor saves, a date locks or the available slots change, reload before trying again.
 
 The Worker locks tomorrow's puzzle at **11:59 PM Eastern**, when its data first becomes available. The game switches at midnight Eastern, including across daylight saving changes. Open tabs refresh automatically.
 
-Keep adding new puzzle content in `puzzles.js` with a new ID and a free future date. Keep existing IDs and date slots intact. D1 stores date assignments, a shared analytics label and UTC time in `schedule_history`. An empty table starts with the deployed order. New IDs use their initial slots until reordered. The dashboard reads the latest order directly. Public requests reuse the released list within a Worker instance until the next release boundary.
+Keep adding new puzzle content in `puzzles.js` with a new ID and a free future date. Keep existing IDs and date slots intact. D1 stores date assignments, rank predictions, a shared analytics label and UTC time in `schedule_history`. An empty table starts with the deployed order. New IDs use their initial slots until reordered. The dashboard reads the latest order directly. Public requests reuse the released list within a Worker instance until the next release boundary.
 
 To test editing, run `node build.mjs` and `node tools/preview-order.mjs`, then open [the local editor](http://127.0.0.1:18132/analytics#upcoming). The preview runs on loopback without authentication and stores changes in memory until it stops. Never expose this preview publicly.
 
