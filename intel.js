@@ -50,6 +50,10 @@ window.INTEL = {
       logo: "https://owcdn.net/img/63067806d167d.png",
       place: "Los Angeles, United States", coordinates: "34°03'N, 118°15'W",
     },
+    "VCT 2025 Americas Stage 1": {
+      logo: "https://owcdn.net/img/640f5ab71dfbb.png",
+      place: "Los Angeles, United States", coordinates: "34°03'N, 118°15'W",
+    },
     "VCT 2024 Americas Stage 1": {
       logo: "https://owcdn.net/img/640f5ab71dfbb.png",
       place: "Los Angeles, United States", coordinates: "34°03'N, 118°15'W",
@@ -105,6 +109,10 @@ window.INTEL = {
     },
     "VCT 2025 Americas Stage 2": {
       logo: "https://owcdn.net/img/640f5ab71dfbb.png",
+    },
+    "VCT 2026 Pacific Kickoff": {
+      logo: "https://owcdn.net/img/640f5ae002674.png",
+      place: "Seoul, South Korea", coordinates: "37°34'N, 126°59'E",
     },
     "VCT 2026 Pacific Stage 1": {
       logo: "https://owcdn.net/img/640f5ae002674.png",
