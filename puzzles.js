@@ -32,6 +32,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 154,
+    matchId: "660380", round: 11,
+    date: "2027-01-28",
+    title: "Four kills on Haven",
+    event: "VCT 2026 Americas Stage 1",
+    player: { id: "3885", name: "valyn", team: "G2 Esports", region: "Americas", country: "United States", role: "Controller" },
+    agent: "Astra", map: "Haven", still: "stills/154.jpg",
+    clip: { file: "clips/batch 2/clip-154.mp4", reveal: "clips/batch 2/clip-154-unblurred.mp4", start: 0, end: 14.2, censored: true },
+    summary: "valyn got four kills in round 11 for G2 Esports against NRG on Haven, VCT 2026 Americas Stage 1.",
+    stats: [["ACS", "198"], ["K:D", "1.11"], ["ADR", "126.9"], ["Most kills", "22"]],
+    prediction: "Platinum",
+  },
+  {
     id: 23,
     matchId: "684610", round: 15,
     date: "2027-01-27",

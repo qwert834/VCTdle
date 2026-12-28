@@ -129,6 +129,9 @@ window.INTEL = {
     "VCT 2026 Pacific Stage 1": {
       logo: "https://owcdn.net/img/640f5ae002674.png",
     },
+    "VCT 2026 Americas Stage 1": {
+      logo: "https://owcdn.net/img/640f5ab71dfbb.png",
+    },
     "VCT 2026 Americas Stage 2": {
       logo: "https://owcdn.net/img/640f5ab71dfbb.png",
     },
