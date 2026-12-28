@@ -402,9 +402,13 @@
   async function celebrateWin() {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const dialog = $("reward");
-    // Only mada's Corrode ace uses the player card's VLR portrait.
+    // Special celebrations follow the clip even if its release date changes.
     let portrait;
-    if (puzzle.id === 131) {
+    if (puzzle.id === 151) { // stax kissing his mouse
+      portrait = el("img", { src: "icons/confetti-151.png" });
+      try { await portrait.decode(); } catch { return; }
+      if (!dialog.open) return;
+    } else if (puzzle.id === 131) { // mada's Corrode ace
       portrait = $("reward-face").querySelector("img");
       if (!portrait) return;
       portrait.loading = "eager";
