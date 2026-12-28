@@ -38,7 +38,7 @@ const day = d => new Date(d).toLocaleDateString("en-US", {weekday:"short",month:
 const RANK_ICONS = "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04";
 function rank(label) {
   const i = RANKS.indexOf(label);
-  if (i < 0) return `<span class="rank">${escape(label ?? "Auto")}</span>`;
+  if (i < 0) return `<span class="rank">${escape(label ?? "Unrated")}</span>`;
   return `<img class="rank" src="${RANK_ICONS}/${Math.min(3*i+5,27)}/largeicon.png" alt="${label}" title="${label}">`;
 }
 

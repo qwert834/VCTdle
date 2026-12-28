@@ -89,7 +89,7 @@ The blurred clip, the unblurred one and the first frame are saved in `Videos/VCT
 
 ### Edit upcoming puzzles
 
-Use **Analytics → Upcoming puzzles → Edit order & ranks**. Drag a handle or use the arrows to move a puzzle. Dates and puzzle numbers stay in place. Pick a predicted rank from Iron to Radiant or choose **Auto** for the game’s estimate. The prediction follows the play when you move it. You can change a rank without changing any dates. Review the highlighted rows, then choose **Save changes** or **Discard changes**. Saving updates the schedule immediately without a deployment or spreadsheet edit.
+Use **Analytics → Upcoming puzzles → Edit order & ranks**. Drag a handle or use the arrows to move a puzzle. Dates and puzzle numbers stay in place. Pick a predicted rank from Iron to Radiant. The prediction follows the play when you move it. You can change a rank without changing any dates. Review the highlighted rows, then choose **Save changes** or **Discard changes**. Saving updates the schedule immediately without a deployment or spreadsheet edit.
 
 **Schedule history** previews the order and ranks from the last ten saves and the original schedule. Save a preview to undo a change. Only puzzles that are still movable can change dates. If another editor saves, a date locks or the available slots change, reload before trying again.
 
@@ -112,7 +112,7 @@ Review the diff, run the [checks](#checks) and merge the schedule and stills int
 | Agent wheel and clues | [wheel.js](wheel.js), [agent portraits](icons/agents.jpg), [intel.js](intel.js) |
 | Playback, masks and reveals | [player.js](player.js), [player.css](player.css), [reveals/](reveals/) |
 | Blur tool | [tools/blur/](tools/blur/), [mask.py](.claude/skills/vctdle-clip/mask.py) |
-| Puzzle difficulty | [difficulty.js](difficulty.js), [popularity.js](popularity.js) |
+| Puzzle difficulty | [difficulty.js](difficulty.js) |
 | Results, standings and dashboard | [worker.js](worker.js), [analytics.mjs](analytics.mjs), [analytics-view.mjs](analytics-view.mjs), [results.sql](results.sql) |
 | Wingman in the corner and its bullet hell | [bullethell.js](bullethell.js), [style.css](style.css), [icons/](icons/) |
 
@@ -126,7 +126,7 @@ To refresh, add events in chronological order using the schedule's event labels.
 
 ### Puzzle difficulty
 
-Career and the player card use the scheduled prediction or a popularity estimate until **20 finishes**. Both then use live difficulty based on solve rate and average turns on wins, including archive results. Career checks completed rows as they come into view. The player card refreshes every 10 seconds while visible and shows the number of finishes from 100 onward. These thresholds apply to puzzle difficulty only.
+Career and the player card use the scheduled prediction until **20 finishes**. Puzzles without a prediction stay unrated until then. Both then use live difficulty based on solve rate and average turns on wins, including archive results. Career checks completed rows as they come into view. The player card refreshes every 10 seconds while visible and shows the number of finishes from 100 onward. These thresholds apply to puzzle difficulty only.
 
 ### Checks
 

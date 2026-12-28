@@ -4,7 +4,7 @@
 
 The sheet's "Our prediction" column holds a rank for each clip. Each puzzle in puzzles.js whose
 clip file matches a row gets that rank as prediction: "Gold". A blank cell removes the puzzle's
-prediction, so the game works one out from popularity.js. Clips that aren't in puzzles.js yet are
+prediction, leaving it unrated until 20 finishes. Clips that aren't in puzzles.js yet are
 listed and skipped: run this again once they're added. Needs openpyxl (pip3 install openpyxl).
 """
 import re

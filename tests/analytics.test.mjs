@@ -721,7 +721,7 @@ test("rank-only changes survive a reorder, a locked release and previewing sched
   assert.equal((await loadSchedule(db,base)).puzzles[1].prediction,"Gold");
 });
 
-test("only listed ranks or Auto are accepted for upcoming IDs", async () => {
+test("only listed ranks are accepted for upcoming IDs", async () => {
   const {db} = fixture();
   for (const predictions of [{1:"Gold"},{77:"Gold"},{2:"gold"},{2:42},{2:""},null,[]]) {
     assert.equal((await save(db,{...change,predictions})).status,400);
@@ -729,13 +729,16 @@ test("only listed ranks or Auto are accepted for upcoming IDs", async () => {
   assert.equal((await loadSchedule(db,base)).revision,0);
 });
 
-test("one remaining puzzle supports a manual rank and reverting to Auto", async () => {
+test("legacy null predictions use the initial rank and new saves require a manual rank", async () => {
   const {db} = fixture();
   const schedule = {puzzles:[{...base.puzzles[3],prediction:"Silver"}]};
   const update = (revision,rank) => saveOrder(requestOrder({revision,slots:[change.slots[2]],order:[4],
     predictions:{4:rank}}),db,schedule,"analytics","2020-01-01",boundary);
-  assert.equal((await update(0,"Radiant")).status,200);
+  await db.prepare("INSERT INTO schedule_history(revision,editor,assignments) VALUES (1,'analytics',?)")
+    .bind(JSON.stringify([[4,change.slots[2],null]])).run();
+  assert.equal((await loadSchedule(db,schedule)).puzzles[0].prediction,"Silver");
+  assert.equal((await update(1,"Radiant")).status,200);
   assert.equal((await loadSchedule(db,schedule)).puzzles[0].prediction,"Radiant");
-  assert.equal((await update(1,null)).status,200);
-  assert.equal((await loadSchedule(db,schedule)).puzzles[0].prediction,null);
+  assert.equal((await update(2,null)).status,400);
+  assert.equal((await loadSchedule(db,schedule)).puzzles[0].prediction,"Radiant");
 });

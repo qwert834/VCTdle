@@ -68,7 +68,7 @@ const initOrder = String.raw`function initOrder({ history, revision, slots, rank
     if (value) {
       icon.src = iconBase + "/" + Math.min(3*ranks.indexOf(value)+5,27) + "/largeicon.png";
       icon.alt = icon.title = value;
-    } else icon.textContent = "Auto";
+    } else icon.textContent = "Unrated";
     card.querySelector(".rank").replaceWith(icon);
   }
   const order = () => Array.from(list.children, c => ids[original.indexOf(c)]);
@@ -89,7 +89,7 @@ const initOrder = String.raw`function initOrder({ history, revision, slots, rank
     });
     save.disabled = busy || !changed;
     discard.disabled = previous.disabled = busy;
-    status.textContent = message || (changed ? changed + (changed === 1 ? " puzzle changed" : " puzzles changed") + " · Preview only until saved." : "Drag to reorder or choose a predicted rank. Auto uses the game's estimate.");
+    status.textContent = message || (changed ? changed + (changed === 1 ? " puzzle changed" : " puzzles changed") + " · Preview only until saved." : "Drag to reorder or choose a predicted rank.");
   }
   function move(card, index) {
     const from = Array.from(list.children).indexOf(card);
@@ -105,7 +105,11 @@ const initOrder = String.raw`function initOrder({ history, revision, slots, rank
     const select = document.createElement("select");
     select.className = "prediction";
     select.setAttribute("aria-label","Predicted rank for " + name);
-    select.add(new Option("Auto",""));
+    if (!history[0].predictions[ids[i]]) {
+      const placeholder = new Option("Choose rank","");
+      placeholder.disabled = true;
+      select.add(placeholder);
+    }
     ranks.forEach(rank => select.add(new Option(rank,rank)));
     select.value = history[0].predictions[ids[i]] || "";
     select.onchange = () => {
@@ -166,7 +170,7 @@ const initOrder = String.raw`function initOrder({ history, revision, slots, rank
   function restore(entry) {
     list.replaceChildren(...entry.order.map(id => original[ids.indexOf(id)]));
     selectors.forEach((select,id) => {
-      select.value = entry.predictions[id] || "";
+      select.value = entry.predictions[id] || history[0].predictions[id] || "";
       showRank(original[ids.indexOf(id)],select.value);
     });
     refresh();
@@ -194,7 +198,7 @@ const initOrder = String.raw`function initOrder({ history, revision, slots, rank
     busy = true;
     refresh("Saving…");
     try {
-      const predictions = Object.fromEntries(Array.from(selectors, ([id,select]) => [id,select.value || null]));
+      const predictions = Object.fromEntries(Array.from(selectors, ([id,select]) => [id,select.value]).filter(([,rank]) => rank));
       const response = await fetch("/analytics", {method:"POST", redirect:"error",
         headers:{"Content-Type":"application/json"}, body:JSON.stringify({revision, slots, order:order(), predictions})});
       if (!response.ok) throw new Error(({403:"Sign in to analytics again.",409:"Schedule changed. Reload to get the latest order.",429:"Too many attempts. Try again in a minute."})[response.status] || "Could not save. Reload to check the order.");

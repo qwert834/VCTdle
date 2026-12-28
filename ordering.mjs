@@ -6,11 +6,11 @@ const prediction = p => RANKS.includes(p.prediction) ? p.prediction : null;
 // Each snapshot permutes existing slots. New puzzle IDs keep their initial dates.
 export function resolveSchedule(base, row) {
   // Older snapshots contain [id,date]. A third field overrides the initial
-  // prediction for that play, with null selecting automatic difficulty.
+  // prediction. Legacy null values fall back to the original puzzle rank.
   const dates = new Map();
   for (const [id,date,rank] of row ? JSON.parse(row.assignments) : []) {
     if (rank !== undefined && rank !== null && !RANKS.includes(rank)) throw new Error("Invalid prediction");
-    dates.set(id, rank === undefined ? {date} : {date, prediction:rank});
+    dates.set(id, rank == null ? {date} : {date, prediction:rank});
   }
   const puzzles = base.puzzles.map(p => dates.has(p.id) ? { ...p, ...dates.get(p.id) } : p).sort(byDate);
   const slots = new Set(base.puzzles.map(p => p.date));
@@ -64,13 +64,12 @@ export async function saveOrder(request, db, base, editor, locked, boundary) {
   if (!predictions || typeof predictions !== "object" || Array.isArray(predictions))
     return reply("Invalid predictions.",400);
   for (const [id,rank] of Object.entries(predictions)) {
-    if (!ranks.has(id) || (rank !== null && !RANKS.includes(rank))) return reply("Invalid prediction.",400);
+    if (!ranks.has(id) || !RANKS.includes(rank)) return reply("Invalid prediction.",400);
     ranks.set(id,rank);
   }
   if (future.every((p,i) => order[i] === p.id && ranks.get(String(p.id)) === prediction(p)))
     return reply("No changes.",400);
-  const initial = new Map(base.puzzles.map(p => [p.id,prediction(p)]));
-  const entry = (id,date,rank) => rank === null && !initial.get(id) ? [id,date] : [id,date,rank];
+  const entry = (id,date,rank) => rank === null ? [id,date] : [id,date,rank];
   const entries = current.puzzles.filter(p => p.date <= locked).map(p => entry(p.id,p.date,prediction(p)));
   order.forEach((id,i) => entries.push(entry(id,slots[i],ranks.get(String(id)))));
   // Check both revision and the release cutoff inside the same SQLite statement.

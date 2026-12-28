@@ -25,7 +25,7 @@
 //          Four fit in a row. The headshot and profile link come from the player's id.
 // prediction  Optional: the rank we think the puzzle is, shown in the player card's Our predicted difficulty,
 //          like prediction: "Gold". Iron (easiest), Bronze, Silver, Gold, Platinum, Diamond,
-//          Ascendant, Immortal or Radiant (hardest). Without one, it's worked out from popularity.js.
+//          Ascendant, Immortal or Radiant (hardest). Without one, the play stays unrated until 20 finishes.
 
 // The archive lists every day back to this one. Days without a puzzle are greyed out.
 window.FIRST_DAY = "2026-12-13";

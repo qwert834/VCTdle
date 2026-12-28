@@ -584,7 +584,7 @@
   }
 
 
-  // A rank picked by hand in puzzles.js, like prediction: "Gold". null if none, or not a rank's name.
+  // A rank picked by hand in the schedule, like prediction: "Gold". null if none, or not a rank's name.
   function pickedRank(label) {
     if (!label) return null;
     const levels = window.VCTDifficulty?.MODEL.levels ?? [];
@@ -735,7 +735,7 @@
     $("reward-event").textContent = puzzle.event;
     $("reward-profile").href = "https://www.vlr.gg" + (id ? "/player/" + id : "");
     showNumbers("reward-numbers", stats);
-    showPrediction(puzzleRank(puzzle, id));
+    showPrediction(pickedRank(puzzle.prediction));
     showResults(null);
     showRewardProgress();
     say("", "reward-note");
@@ -747,12 +747,6 @@
   }
 
   const art = (kind, id, file) => `https://media.valorant-api.com/${kind}/${id}/${file}.png`;
-
-  function puzzleRank(p, id) {
-    return pickedRank(p.prediction) ?? window.VCTDifficulty?.rate({
-      posts: window.POPULARITY?.clips?.[p.id], followers: window.POPULARITY?.players?.[id],
-    });
-  }
 
   // Only load totals for finished rows as they come into view.
   const historyRanks = new IntersectionObserver(entries => {
@@ -784,7 +778,7 @@
     const face = el("span", { className: "face" });
     const agent = p.agent?.toLowerCase().replace(/[^a-z0-9]/g, "");
     const player = completed && (byKey.get("vlr:" + p.player.id) ?? p.player);
-    const rank = completed && (liveRanks.get(String(p.id)) ?? puzzleRank(p, p.player.id));
+    const rank = completed && (liveRanks.get(String(p.id)) ?? pickedRank(p.prediction));
     showFace(face, completed ? player.photo : agent && `https://www.vlr.gg/img/vlr/game/agents/${agent}.png`);
     face.title = completed ? player.name : p.agent || "";
     const agentId = window.INTEL?.agents?.[p.agent];
