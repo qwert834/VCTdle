@@ -101,6 +101,7 @@
   // a new puzzle it opens the latest one. index.html also hides it for #N, so it can't flash first.
   function showHome() {
     const home = $("home");
+    if (today >= "2027-01-22" && today <= "2027-01-24") home.classList.add("nightfall");
     if (location.hash) {
       home.hidden = true;
       if (over()) openReward();

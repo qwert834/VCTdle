@@ -676,20 +676,20 @@ test("unauthenticated, expired, cross-origin and rate-limited saves cannot write
   assert.equal((await loadSchedule(db,base)).revision,0);
 });
 
-test("the reordered puzzle and its reveal unlock together at the Eastern cutoff", async t => {
+test("the Eastern cutoff gates reordered puzzles but not their video files", async t => {
   const {db} = fixture();
   assert.equal((await save(db,change)).status,200);
   const SCHEDULE = await loadSchedule(db,base);
   const fetchPath = path => worker.fetch(new Request(origin+path), {SCHEDULE,CLIPS:{get:async()=>({body:"ok",size:2})}});
   t.mock.timers.enable({apis:["Date"],now:Date.parse("2099-02-01T04:58:59Z")});
   assert.doesNotMatch(await (await fetchPath("/puzzles.js")).text(),/Pro 3/);
-  assert.equal((await fetchPath("/clips/clip-4-unblurred.mp4")).status,404);
+  assert.equal((await fetchPath("/clips/clip-4-unblurred.mp4")).status,200);
   t.mock.timers.tick(1000);
   const released = await (await fetchPath("/puzzles.js")).text();
   assert.match(released,/Pro 3/);
   assert.doesNotMatch(released,/Pro 1/);
   assert.equal((await fetchPath("/clips/clip-4-unblurred.mp4")).status,200);
-  assert.equal((await fetchPath("/clips/clip-2-unblurred.mp4")).status,404);
+  assert.equal((await fetchPath("/clips/clip-2-unblurred.mp4")).status,200);
 });
 
 test("the existing analytics session can preview and save a schedule without extra credentials", async () => {
