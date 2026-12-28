@@ -32,6 +32,30 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 67,
+    matchId: "708423", round: 22,
+    date: "2027-01-26",
+    title: "A clutch on Haven",
+    event: "Esports World Cup 2026",
+    player: { id: "45494", name: "Proxh", team: "Gentle Mates", region: "EMEA", country: "Turkey", role: "Controller" },
+    agent: "Omen", map: "Haven", still: "stills/67.jpg",
+    clip: { file: "clips/clip-067.mp4", reveal: "clips/batch 1/clip-067-unblurred.mp4", start: 0, end: 24.1, censored: true },
+    summary: "Proxh won a 1v4 in round 22 for Gentle Mates against NRG on Haven, Esports World Cup 2026.",
+    stats: [["ACS", "173"], ["K:D", "1.01"], ["ADR", "108.7"], ["Most kills", "26"]],
+  },
+  {
+    id: 39,
+    matchId: "594769", round: 3,
+    date: "2027-01-25",
+    title: "A clutch on Abyss",
+    event: "VCT 2026 EMEA Kickoff",
+    player: { id: "24628", name: "wayne", team: "Team Liquid", region: "EMEA", country: "Singapore", role: "Controller" },
+    agent: "Omen", map: "Abyss", still: "stills/39.jpg",
+    clip: { file: "clips/clip-039.mp4", reveal: "clips/batch 1/clip-039-unblurred.mp4", start: 0, end: 11.7, censored: true },
+    summary: "wayne won a 1v4 in round 3 for Team Liquid against FNATIC on Abyss, VCT 2026 EMEA Kickoff.",
+    stats: [["ACS", "190"], ["K:D", "1.06"], ["ADR", "124.7"], ["Most kills", "22"]],
+  },
+  {
     id: 153,
     matchId: "542211", round: 19,
     date: "2027-01-24",
