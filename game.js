@@ -39,6 +39,8 @@
     return;
   }
   const isDaily = puzzle.date === today;
+  // Fade's look: on the whole site for these three days, and later on their puzzles in the archive
+  const nightfall = [today, puzzle.date].some(day => day >= "2027-01-22" && day <= "2027-01-24");
   const { players, guessable, solution } = rules.roster(window.PLAYERS, puzzle.player);
   const answer = puzzle.player;
 
@@ -101,7 +103,7 @@
   // a new puzzle it opens the latest one. index.html also hides it for #N, so it can't flash first.
   function showHome() {
     const home = $("home");
-    if (today >= "2027-01-22" && today <= "2027-01-24") home.classList.add("nightfall");
+    if (nightfall) home.classList.add("nightfall");
     if (location.hash) {
       home.hidden = true;
       if (over()) openReward();
@@ -1213,10 +1215,12 @@
     renderClues();
   }
 
-  // Every reveal plays Clove's animation. cover is the second at which it hides the whole picture,
-  // when the clip underneath is swapped. pace is how fast it plays from each second on: the throw
-  // and the burst are slowed down so that the start and the end last longer.
-  const REVEAL = { file: "reveals/clove.mp4", cover: 1.37, pace: [[0, 0.6], [0.45, 1], [1.1, 0.5]] };
+  // Every reveal plays Clove's animation, or Fade's during her look. cover is the second at which it
+  // hides the whole picture, when the clip underneath is swapped. pace is how fast it plays from each
+  // second on: Clove's throw and burst are slowed down so that the start and the end last longer.
+  const REVEAL = nightfall
+    ? { file: "reveals/fade.mp4", cover: 2.42 }
+    : { file: "reveals/clove.mp4", cover: 1.37, pace: [[0, 0.6], [0.45, 1], [1.1, 0.5]] };
 
   // Once the answer is out, the clip switches to the one with the names showing. Right after the
   // game it also comes into view and plays from the start.
