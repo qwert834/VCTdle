@@ -46,11 +46,11 @@ const json = (body, status = 200, cache = "no-store") =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": cache } });
 
 // A guessed pro, as the game names them: "vlr:" and their VLR id, or their name in lower case
-const PICK = /^(vlr:\d{1,9}|[\p{L}\p{N} ._'-]{1,40})$/u;
+export const PICK = /^(vlr:\d{1,9}|[\p{L}\p{N} ._'-]{1,40})$/u;
 
 // When to save that a puzzle was played, in UTC like D1's datetime('now'), or null if it isn't out yet.
 // In the minute before its day starts, the time is moved into that day, because Career and streaks go by the date.
-function playedAt(puzzle, { SCHEDULE }) {
+export function playedAt(puzzle, { SCHEDULE }) {
   const date = SCHEDULE.puzzles.find(({ id }) => id === puzzle)?.date;
   if (!date || date > releaseDay()) return null;
   const now = Date.now();
@@ -59,7 +59,7 @@ function playedAt(puzzle, { SCHEDULE }) {
 
 // Who to count a result against: the IP address, or for IPv6 its first half, because one connection
 // has all the addresses that share it. It's only used to count and never saved.
-function connection(request) {
+export function connection(request) {
   const ip = request.headers.get("CF-Connecting-IP") ?? "";
   if (!ip.includes(":")) return ip;
   const [start, end] = ip.split("::").map(part => part.split(":").filter(Boolean));
@@ -68,7 +68,7 @@ function connection(request) {
 }
 
 // A random id the browser made up
-const PLAYER = /^[a-z0-9]{16,40}$/;
+export const PLAYER = /^[a-z0-9]{16,40}$/;
 
 // Someone made their first guess or skip ("start"), shared their result ("share"), or opened the
 // link in a shared result ("arrival"). Each browser counts once per puzzle, and once ever for arrivals.
@@ -135,6 +135,13 @@ const SAVE = [
   "INSERT OR IGNORE INTO results (puzzle, player, guesses, solved, finished) VALUES (?, ?, ?, ?, ?)",
 ];
 
+export async function saveResult(db, { puzzle, player, guesses, solved, picks, at }) {
+  const game = [puzzle, player, guesses, solved ? 1 : 0];
+  const pros = JSON.stringify([...new Set(picks)]);
+  const [total, guessed, result] = SAVE.map(sql => db.prepare(sql));
+  await db.batch([total.bind(...game, pros), guessed.bind(puzzle, player, pros), result.bind(...game, at)]);
+}
+
 async function results(request, env, path) {
   if (!env.RESULTS) return json({ error: "No results here" }, 404);
   if (Object.hasOwn(EVENTS, path)) return event(request, env, EVENTS[path]);
@@ -158,10 +165,7 @@ async function results(request, env, path) {
     if (env.RESULT_LIMIT && !(await env.RESULT_LIMIT.limit({ key: connection(request) })).success) {
       return json({ error: "Too many results" }, 429);
     }
-    const game = [puzzle, player, guesses, solved ? 1 : 0];
-    const pros = JSON.stringify([...new Set(picks)]);
-    const [total, guessed, result] = SAVE.map(sql => env.RESULTS.prepare(sql));
-    await env.RESULTS.batch([total.bind(...game, pros), guessed.bind(puzzle, player, pros), result.bind(...game, at)]);
+    await saveResult(env.RESULTS, { puzzle, player, guesses, solved, picks, at });
     return json({ saved: true });
   }
   const id = path.match(/^\/api\/difficulty\/(\d+)$/)?.[1];

@@ -68,7 +68,7 @@ const firstDay = "2026-12-21";
 // Slot 1 holds the private report. Slot 2 caches aggregate career standings.
 const RANK_INTERVAL = 15 * 60_000;
 const MAX_COMPLETION_BONUS = 0.75;
-const SCORING = "placements-2-" + MAX_COMPLETION_BONUS;
+const SCORING = "placements-3-" + MAX_COMPLETION_BONUS;
 
 // Someone who already knows the answers gets even the hard puzzles on the first guess, seconds apart. A puzzle is
 // hard when under a tenth of players solve it first try. All of these must hold, so a good player keeps their
@@ -118,7 +118,23 @@ async function placements(ranked) {
   return { groups, top };
 }
 
-async function careerSnapshot(db, puzzles, now) {
+// Where the players with an account stand, for the leaderboard: account, place, rank from 1 to 9, average score as
+// Career shows it, and puzzles finished. This stays on the server, because not everyone wants their name shown.
+async function accountPlaces(db, ranked, groups, bonusPerGame) {
+  let owners;
+  try { owners = new Map((await db.prepare("SELECT id, player FROM accounts WHERE board = 1").all()).results.map(row => [row.player, row.id])); }
+  catch { return []; } // accounts.sql hasn't been run
+  const levels = new Map();
+  let beaten = ranked.length;
+  for (const { score, players } of groups) {
+    beaten -= players;
+    levels.set(score, Math.min(9, 1 + Math.floor(9 * beaten / ranked.length)));
+  }
+  return ranked.flatMap(({ player, score, played }, i) => owners.has(player)
+    ? [[owners.get(player), i + 1, levels.get(score), Number((score + bonusPerGame * played).toFixed(4)), played]] : []);
+}
+
+export async function careerSnapshot(db, puzzles, now) {
   const today = eastern.format(now);
   const saved = await db.prepare("SELECT made, report FROM saved_report WHERE id = 2").first();
   let data = saved && JSON.parse(saved.report);
@@ -136,10 +152,10 @@ async function careerSnapshot(db, puzzles, now) {
         SELECT puzzle, AVG(guesses) FILTER (WHERE solved = 1) AS mean, (SUM(first) + 1.0) / (COUNT(*) + 2) AS rate
         FROM plays GROUP BY puzzle
       )
-      SELECT puzzle, mean, rate, NULL AS player, NULL AS score, NULL AS daily, NULL AS reached, NULL AS games FROM means
+      SELECT puzzle, mean, rate, NULL AS player, NULL AS score, NULL AS daily, NULL AS reached, NULL AS played, NULL AS games FROM means
       UNION ALL
       SELECT NULL, NULL, NULL, player, ROUND(AVG(CASE WHEN solved = 1 THEN guesses - mean
-          ELSE MAX(5, COALESCE(guesses - mean, 5)) END) - ?2 * COUNT(*), 8), SUM(daily), MAX(at),
+          ELSE MAX(5, COALESCE(guesses - mean, 5)) END) - ?2 * COUNT(*), 8), SUM(daily), MAX(at), COUNT(*),
         CASE WHEN SUM(rate < ?3) >= ?4 AND SUM(first AND rate < ?3) >= ?5 * SUM(rate < ?3) THEN json_group_array(json_array(puzzle, first, at)) END
       FROM plays JOIN means USING (puzzle)
       GROUP BY player HAVING COUNT(*) >= 5`).bind(JSON.stringify(dates), bonusPerGame,
@@ -154,7 +170,8 @@ async function careerSnapshot(db, puzzles, now) {
       else ranked.push(row);
     }
     const { groups, top } = await placements(ranked);
-    data = { scoring: SCORING, today, means, groups, top, out, bonusPerGame };
+    const accounts = await accountPlaces(db, ranked, groups, bonusPerGame);
+    data = { scoring: SCORING, today, means, groups, top, out, bonusPerGame, accounts };
     expires = now + RANK_INTERVAL;
     await db.prepare("INSERT OR REPLACE INTO saved_report (id, made, report) VALUES (2, ?, ?)").bind(now, JSON.stringify(data)).run();
   }

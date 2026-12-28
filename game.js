@@ -114,9 +114,10 @@
       || players.find(p => rules.names(p).includes(rules.normalize(g.name))) || g;
     return rules.resume({ ...saved, guesses: saved.guesses.map(g => g && current(g)) }, solution);
   }
-  const saveGame = () => save(gameKey(puzzle), {
-    ...game, guesses: game.guesses.map(g => g && { key: g.key, name: g.name }),
-  });
+  const saveGame = () => {
+    save(gameKey(puzzle), { ...game, guesses: game.guesses.map(g => g && { key: g.key, name: g.name }) });
+    document.dispatchEvent(new CustomEvent("vct-saved", { detail: { puzzle: puzzle.id } })); // for account.js
+  };
   let game = openGame();
   const solved = () => game.finished === "Solved";
   const gaveUp = () => game.finished === "Gave up";

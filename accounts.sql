@@ -1,0 +1,38 @@
+-- Optional accounts, in the D1 database vctdle-results. Safe to run again:
+--   npx wrangler d1 execute vctdle-results --remote --file accounts.sql
+-- player is the id the account's results are saved under in results.sql. claimed turns to 1 once a browser's
+-- own id has been taken over. board: 0 is off the leaderboard, 1 is on it, -1 was removed by us and stays off.
+CREATE TABLE IF NOT EXISTS accounts (
+  id TEXT PRIMARY KEY,
+  player TEXT NOT NULL UNIQUE,
+  claimed INTEGER NOT NULL DEFAULT 0,
+  name TEXT COLLATE NOCASE UNIQUE,
+  board INTEGER NOT NULL DEFAULT 0 CHECK (board IN (-1, 0, 1)),
+  created TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- The Discord and Google users that can sign in to an account. subject is the id the provider gives them.
+CREATE TABLE IF NOT EXISTS identities (
+  provider TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  account TEXT NOT NULL,
+  PRIMARY KEY (provider, subject)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS identities_account ON identities (account);
+
+-- id is a hash of the cookie, so reading this table doesn't let anyone sign in. expires is in Unix seconds.
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY,
+  account TEXT NOT NULL,
+  expires INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS sessions_account ON sessions (account);
+CREATE INDEX IF NOT EXISTS sessions_expires ON sessions (expires);
+
+-- Each account's saved game per puzzle, as the browser saves it.
+CREATE TABLE IF NOT EXISTS account_games (
+  account TEXT NOT NULL,
+  puzzle INTEGER NOT NULL,
+  game TEXT NOT NULL CHECK (json_valid(game)),
+  PRIMARY KEY (account, puzzle)
+) WITHOUT ROWID;

@@ -1,0 +1,377 @@
+// Optional accounts: signing in with Discord or Google, saved games on every device, and the leaderboard.
+// The tables are in accounts.sql. Without a provider's two secrets that provider isn't offered, and without
+// any the game hides accounts altogether.
+import { connection, playedAt, saveResult, PLAYER, PICK } from "./worker.js";
+import { careerSnapshot } from "./analytics.mjs";
+import "./rules.js";
+
+const { mergeGames, normalize } = globalThis.VCTRules;
+
+// We only ask who someone is, and only keep the id. Not their name, email or picture.
+export const PROVIDERS = {
+  discord: {
+    authorize: "https://discord.com/oauth2/authorize", token: "https://discord.com/api/oauth2/token",
+    user: "https://discord.com/api/users/@me", scope: "identify", subject: user => user.id,
+  },
+  google: {
+    authorize: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token",
+    user: "https://openidconnect.googleapis.com/v1/userinfo", scope: "openid", subject: user => user.sub,
+  },
+};
+const keysOf = (env, provider) => {
+  const name = provider.toUpperCase();
+  const id = env[name + "_CLIENT_ID"], secret = env[name + "_CLIENT_SECRET"];
+  return id && secret ? { id, secret } : null;
+};
+const offered = env => Object.keys(PROVIDERS).filter(provider => keysOf(env, provider));
+
+const SESSION = "__Host-vctdle-session", FLOW = "__Host-vctdle-signin";
+const SESSION_AGE = 180 * 24 * 60 * 60, FLOW_AGE = 10 * 60;
+const MAX_BODY = 1024 * 1024;
+const MAX_GUESSES = 1000;
+// Each result takes three queries, and a request can only make so many. The rest follow on later visits.
+const RESULTS_PER_SYNC = 8;
+
+const json = (body, status = 200, headers = {}) =>
+  Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
+const cookie = (name, value, age) => `${name}=${value}; Max-Age=${age}; Path=/; HttpOnly; Secure; SameSite=Lax`;
+const readCookie = (request, name) => (request.headers.get("Cookie") || "").split(";").map(s => s.trim())
+  .find(s => s.startsWith(name + "="))?.slice(name.length + 1);
+const base64url = bytes => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+const random = (size = 32) => base64url(crypto.getRandomValues(new Uint8Array(size)));
+const sha256 = async text => base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
+const randomPlayer = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, "0")).join("");
+const seconds = () => Math.floor(Date.now() / 1000);
+
+async function allowed(env, key) {
+  return !env.ACCOUNT_LIMIT || (await env.ACCOUNT_LIMIT.limit({ key })).success;
+}
+
+async function readBody(request) {
+  const bytes = new Uint8Array(MAX_BODY);
+  let length = 0;
+  if (request.body) for await (const chunk of request.body) {
+    if (length + chunk.length > MAX_BODY) return null;
+    bytes.set(chunk, length);
+    length += chunk.length;
+  }
+  try {
+    const body = JSON.parse(new TextDecoder().decode(bytes.subarray(0, length)));
+    return body && typeof body === "object" ? body : null;
+  } catch { return null; }
+}
+
+async function signedIn(request, db) {
+  const token = readCookie(request, SESSION);
+  if (!token || !/^[\w-]{43}$/.test(token)) return null;
+  return db.prepare(`SELECT accounts.* FROM sessions JOIN accounts ON accounts.id = sessions.account
+    WHERE sessions.id = ? AND sessions.expires > ?`).bind(await sha256(token), seconds()).first();
+}
+
+/* ---------- Signing in ---------- */
+
+const back = (outcome, puzzle, cookies = []) => {
+  const headers = new Headers({ Location: `/?account=${outcome}${puzzle ? "#" + puzzle : ""}`, "Cache-Control": "no-store" });
+  for (const value of cookies) headers.append("Set-Cookie", value);
+  return new Response(null, { status: 302, headers });
+};
+
+async function start(request, env, provider) {
+  const url = new URL(request.url);
+  const { authorize, scope } = PROVIDERS[provider];
+  const puzzle = /^\d{1,6}$/.exec(url.searchParams.get("puzzle") ?? "")?.[0] ?? "";
+  const mode = url.searchParams.has("link") ? "link" : "in";
+  const state = random(), verifier = random();
+  const to = new URL(authorize);
+  to.search = new URLSearchParams({
+    response_type: "code", client_id: keysOf(env, provider).id, scope, state,
+    redirect_uri: `${url.origin}/api/auth/${provider}/callback`,
+    code_challenge: await sha256(verifier), code_challenge_method: "S256",
+  });
+  return new Response(null, { status: 302, headers: {
+    Location: to.href, "Cache-Control": "no-store",
+    // Ties the answer to this browser, so nobody can sign someone else in to their own account.
+    "Set-Cookie": cookie(FLOW, [provider, mode, state, verifier, puzzle].join("."), FLOW_AGE),
+  } });
+}
+
+// Who the provider says this is. The access token is used once, here, and never saved.
+async function subjectOf(provider, { id, secret }, code, verifier, redirect) {
+  const { token, user, subject } = PROVIDERS[provider];
+  const signal = AbortSignal.timeout(10_000);
+  const granted = await fetch(token, {
+    method: "POST", signal, headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams({
+      grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirect, client_id: id, client_secret: secret,
+    }),
+  });
+  if (!granted.ok) throw new Error(`${provider} token: HTTP ${granted.status}`);
+  const { access_token } = await granted.json();
+  const found = await fetch(user, { signal, headers: {
+    Authorization: "Bearer " + access_token, "User-Agent": "VCTdle (https://vctdle.org, 1.0)",
+  } });
+  if (!found.ok) throw new Error(`${provider} user: HTTP ${found.status}`);
+  const value = subject(await found.json());
+  if (typeof value !== "string" || !/^[\w-]{1,255}$/.test(value)) throw new Error(`${provider} user: no id`);
+  return value;
+}
+
+async function finish(request, env, provider) {
+  const url = new URL(request.url), db = env.RESULTS;
+  const [from, mode, state, verifier, puzzle] = (readCookie(request, FLOW) ?? "").split(".");
+  const done = (outcome, cookies = []) => back(outcome, /^\d{1,6}$/.test(puzzle) ? puzzle : "", [cookie(FLOW, "", 0), ...cookies]);
+  if (from !== provider || !state || url.searchParams.get("state") !== state) return done("failed");
+  if (url.searchParams.get("error") === "access_denied") return done("cancelled");
+  const code = url.searchParams.get("code");
+  if (!code) return done("failed");
+  let subject;
+  try {
+    subject = await subjectOf(provider, keysOf(env, provider), code, verifier, `${url.origin}/api/auth/${provider}/callback`);
+  } catch (error) {
+    console.error("Sign-in: " + error.message);
+    return done("failed");
+  }
+  const accountOf = async () => (await db.prepare("SELECT account FROM identities WHERE provider = ? AND subject = ?")
+    .bind(provider, subject).first())?.account;
+  let account = await accountOf();
+
+  if (mode === "link") {
+    const mine = await signedIn(request, db);
+    if (!mine) return done("failed");
+    if (account && account !== mine.id) return done("taken");
+    await db.prepare("INSERT OR IGNORE INTO identities (provider, subject, account) VALUES (?, ?, ?)")
+      .bind(provider, subject, mine.id).run();
+    return done(await accountOf() === mine.id ? "linked" : "taken");
+  }
+
+  if (!account) {
+    const id = random(16);
+    // If two tabs sign in for the first time at once, the first identity stands and the other account isn't made.
+    await db.batch([
+      db.prepare("INSERT OR IGNORE INTO identities (provider, subject, account) VALUES (?, ?, ?)").bind(provider, subject, id),
+      db.prepare("INSERT INTO accounts (id, player) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM identities WHERE account = ?1)")
+        .bind(id, randomPlayer()),
+    ]);
+    account = await accountOf();
+  }
+  const token = random();
+  await db.batch([
+    db.prepare("DELETE FROM sessions WHERE expires <= ?").bind(seconds()),
+    db.prepare("INSERT INTO sessions (id, account, expires) VALUES (?, ?, ?)").bind(await sha256(token), account, seconds() + SESSION_AGE),
+  ]);
+  return done("in", [cookie(SESSION, token, SESSION_AGE)]);
+}
+
+async function signOut(request, db) {
+  const token = readCookie(request, SESSION);
+  if (token) await db.prepare("DELETE FROM sessions WHERE id = ?").bind(await sha256(token)).run();
+  return json({ signedIn: false }, 200, { "Set-Cookie": cookie(SESSION, "", 0) });
+}
+
+/* ---------- The account ---------- */
+
+async function describe(account, env) {
+  const { results } = await env.RESULTS.prepare("SELECT provider FROM identities WHERE account = ? ORDER BY provider").bind(account.id).all();
+  return {
+    providers: offered(env), signedIn: true, id: account.id, name: account.name, board: account.board === 1,
+    removed: account.board === -1, linked: results.map(row => row.provider),
+  };
+}
+
+const NAME = /^[\p{L}\p{N}](?:[\p{L}\p{N}]|[ ._-](?=[\p{L}\p{N}])){1,18}[\p{L}\p{N}]$/u;
+const RESERVED = /vctdle|riot ?games|^(admin|moderator|valorant|isotopichero|mylifeisamovie)$/i;
+
+async function update(account, body, env) {
+  const { name, board } = body;
+  if (typeof board !== "boolean") return json({ error: "Bad request" }, 400);
+  if (board && account.board === -1) return json({ error: "Your name was removed from the leaderboard. Contact us if you think that's a mistake." }, 403);
+  let clean = account.name;
+  if (name !== undefined) {
+    clean = typeof name === "string" ? name.normalize("NFKC").trim() : "";
+    if (!NAME.test(clean)) return json({ error: "Use 3 to 20 letters or numbers. Single spaces, dots, dashes and underscores can go in between." }, 400);
+    if (RESERVED.test(clean)) return json({ error: "That name is reserved. Pick another one." }, 400);
+  }
+  if (board && !clean) return json({ error: "Pick a name first." }, 400);
+  try {
+    await env.RESULTS.prepare("UPDATE accounts SET name = ?, board = CASE board WHEN -1 THEN -1 ELSE ? END WHERE id = ?")
+      .bind(clean, Number(board), account.id).run();
+  } catch (error) {
+    if (/UNIQUE/i.test(String(error?.message))) return json({ error: "Someone already has that name." }, 409);
+    throw error;
+  }
+  return json(await describe({ ...account, name: clean, board: account.board === -1 ? -1 : Number(board) }, env));
+}
+
+// Finished games stay in the totals, like any browser's, but nothing connects them to a person any more.
+async function remove(account, db) {
+  await db.batch(["account_games", "sessions", "identities"].map(table =>
+    db.prepare(`DELETE FROM ${table} WHERE account = ?`).bind(account.id))
+    .concat(db.prepare("DELETE FROM accounts WHERE id = ?").bind(account.id)));
+  return json({ deleted: true }, 200, { "Set-Cookie": cookie(SESSION, "", 0) });
+}
+
+/* ---------- Saved games ---------- */
+
+const answerKey = ({ player }) => player.id != null ? "vlr:" + player.id : normalize(player.name);
+
+// Rebuilds a game from the browser with only the fields we know. Whether it was solved is worked out here from
+// the guesses, never taken from the browser. Returns null for anything that isn't a game.
+export function checkGame(game, puzzle) {
+  if (!game || !Array.isArray(game.guesses) || game.guesses.length > MAX_GUESSES) return null;
+  const guesses = [];
+  for (const guess of game.guesses) {
+    if (guess === null) { guesses.push(null); continue; }
+    if (typeof guess?.key !== "string" || !PICK.test(guess.key) || typeof guess.name !== "string" || guess.name.length > 80) return null;
+    guesses.push({ key: guess.key, name: guess.name });
+  }
+  const key = answerKey(puzzle), name = normalize(puzzle.player.name);
+  const at = guesses.findIndex(guess => guess && (guess.key === key || !guess.key.startsWith("vlr:") && normalize(guess.name) === name));
+  if (at >= 0 && at < guesses.length - 1) return null; // nobody can guess on after the answer
+  const solved = at >= 0;
+  if (!solved && (game.finished === "Solved" || game.dailyResult === "won")) return null;
+  if (!guesses.length && game.finished !== "Gave up") return null;
+  return {
+    guesses, ...(solved ? { finished: "Solved" } : game.finished === "Gave up" && { finished: "Gave up" }),
+    ...(["won", "lost"].includes(game.dailyResult) && { dailyResult: game.dailyResult }),
+  };
+}
+
+// A browser's results from before it signed in become the account's. Knowing a browser's random id is the proof
+// that it's yours: the standings only show a hash. If both finished a puzzle, the account's own result stands.
+async function claim(account, player, db, puzzles) {
+  if (player === account.player || await db.prepare("SELECT 1 AS taken FROM accounts WHERE player = ?").bind(player).first()) return account.player;
+  if (!account.claimed) {
+    // A new account simply takes over the browser's id, so its rank carries straight on.
+    const taken = await db.prepare("UPDATE OR IGNORE accounts SET player = ?, claimed = 1 WHERE id = ? AND claimed = 0 RETURNING player")
+      .bind(player, account.id).first();
+    if (taken) return taken.player;
+    account = await db.prepare("SELECT * FROM accounts WHERE id = ?").bind(account.id).first();
+  }
+  const ids = JSON.stringify(puzzles.map(p => p.id));
+  const mine = "player = ?2 AND puzzle IN (SELECT value FROM json_each(?3))";
+  await db.batch([
+    `UPDATE OR IGNORE picks SET player = ?1 WHERE ${mine}
+      AND NOT EXISTS (SELECT 1 FROM results WHERE results.puzzle = picks.puzzle AND results.player = ?1)`,
+    `UPDATE OR IGNORE results SET player = ?1 WHERE ${mine}`,
+    `UPDATE OR IGNORE starts SET player = ?1 WHERE ${mine}`,
+    `UPDATE OR IGNORE shares SET player = ?1 WHERE ${mine}`,
+  ].map(sql => db.prepare(sql).bind(account.player, player, ids)));
+  return account.player;
+}
+
+const readGames = async (account, db) => new Map((await db.prepare("SELECT puzzle, game FROM account_games WHERE account = ?")
+  .bind(account.id).all()).results.map(row => [row.puzzle, JSON.parse(row.game)]));
+
+// Finished games that never reached the results, for example because the browser was offline.
+async function recordResults(player, games, env) {
+  const finished = [...games].filter(([, game]) => game.finished && game.guesses.length && game.guesses.length <= 100);
+  if (!finished.length) return;
+  const { results } = await env.RESULTS.prepare("SELECT puzzle FROM results WHERE player = ? AND puzzle IN (SELECT value FROM json_each(?))")
+    .bind(player, JSON.stringify(finished.map(([puzzle]) => puzzle))).all();
+  const known = new Set(results.map(row => row.puzzle));
+  for (const [puzzle, game] of finished.filter(([id]) => !known.has(id)).slice(0, RESULTS_PER_SYNC)) {
+    const at = playedAt(puzzle, env);
+    if (at) await saveResult(env.RESULTS, { puzzle, player, guesses: game.guesses.length, solved: game.finished === "Solved",
+      picks: game.guesses.filter(Boolean).map(guess => guess.key), at });
+  }
+}
+
+// Saves the games a browser sends, and answers with what the account has for them. all asks for every game.
+async function sync(account, body, env) {
+  const { games = [], player, all = false } = body, db = env.RESULTS, { puzzles } = env.SCHEDULE;
+  if (!Array.isArray(games) || games.length > puzzles.length || player !== undefined && !PLAYER.test(player)) return json({ error: "Bad games" }, 400);
+  const id = player ? await claim(account, player, db, puzzles) : account.player;
+  const byId = new Map(puzzles.map(p => [p.id, p]));
+  const stored = await readGames(account, db);
+  const changed = [], sent = new Set();
+  for (const entry of games) {
+    const puzzle = byId.get(entry?.puzzle);
+    const game = puzzle && checkGame(entry.game, puzzle);
+    if (!game) continue; // The rest still count. The browser keeps its own copy of this one.
+    const before = stored.get(puzzle.id), merged = mergeGames(before, game);
+    sent.add(puzzle.id);
+    if (merged === before) continue;
+    stored.set(puzzle.id, merged);
+    changed.push({ puzzle: puzzle.id, game: merged });
+  }
+  if (changed.length) {
+    await db.prepare(`INSERT INTO account_games (account, puzzle, game)
+      SELECT ?1, json_extract(value, '$.puzzle'), json_extract(value, '$.game') FROM json_each(?2) WHERE true
+      ON CONFLICT (account, puzzle) DO UPDATE SET game = excluded.game`).bind(account.id, JSON.stringify(changed)).run();
+  }
+  const answer = [...stored].filter(([puzzle]) => all || sent.has(puzzle));
+  await recordResults(id, answer, env);
+  return json({ player: id, games: answer.map(([puzzle, game]) => ({ puzzle, game })) });
+}
+
+// An account's results only come from someone signed in to it, and have to match the puzzle's answer. Returns a
+// response to refuse a result, or nothing to let it through. Guests' results are not affected.
+export async function refuseResult(request, env) {
+  if (request.method !== "POST" || !offered(env).length) return;
+  const body = await readBody(request.clone());
+  if (typeof body?.player !== "string" || !PLAYER.test(body.player)) return; // worker.js answers these
+  const owner = await env.RESULTS.prepare("SELECT id FROM accounts WHERE player = ?").bind(body.player).first();
+  if (!owner) return;
+  if ((await signedIn(request, env.RESULTS))?.id !== owner.id) return json({ error: "Sign in again" }, 403);
+  const puzzle = env.SCHEDULE.puzzles.find(p => p.id === body.puzzle);
+  if (puzzle && Array.isArray(body.picks) && body.picks.includes(answerKey(puzzle)) !== body.solved) return json({ error: "Bad result" }, 400);
+}
+
+/* ---------- The leaderboard ---------- */
+
+const BOARD_SIZE = 100;
+// Career's standings, for the players who chose a name. Scores refresh with Career, about every 15 minutes. Names
+// are read each time, so leaving the board takes effect at once.
+async function leaderboard(request, env) {
+  if (request.method !== "GET") return json({ error: "Use GET" }, 405);
+  const [{ data }, { results }] = await Promise.all([
+    careerSnapshot(env.RESULTS, env.SCHEDULE.puzzles, Date.now()),
+    env.RESULTS.prepare("SELECT id, name FROM accounts WHERE board = 1 AND name IS NOT NULL").all(),
+  ]);
+  const names = new Map(results.map(row => [row.id, row.name]));
+  const players = data.accounts.filter(([id]) => names.has(id)).map(([id, place, level, score, played]) =>
+    ({ name: names.get(id), place, level, score, played }));
+  return json({ total: players.length, players: players.slice(0, BOARD_SIZE) });
+}
+
+/* ---------- Routes ---------- */
+
+export const isAccountPath = path => path === "/api/leaderboard" || path === "/api/account"
+  || path.startsWith("/api/account/") || path.startsWith("/api/auth/");
+
+export async function accounts(request, env) {
+  const url = new URL(request.url), path = url.pathname, db = env.RESULTS;
+  if (!offered(env).length) return path === "/api/account" && request.method === "GET"
+    ? json({ providers: [], signedIn: false }) : json({ error: "Not found" }, 404);
+  try {
+    if (path === "/api/leaderboard") return await leaderboard(request, env);
+
+    const [, provider, callback] = path.match(/^\/api\/auth\/(discord|google)(\/callback)?$/) ?? [];
+    if (provider) {
+      if (request.method !== "GET") return json({ error: "Use GET" }, 405);
+      if (!keysOf(env, provider)) return json({ error: "Not found" }, 404);
+      if (!await allowed(env, "auth " + connection(request))) return back("busy");
+      return callback ? await finish(request, env, provider) : await start(request, env, provider);
+    }
+
+    if (path === "/api/account" && request.method === "GET") {
+      const account = await signedIn(request, db);
+      return json(account ? await describe(account, env) : { providers: offered(env), signedIn: false });
+    }
+    if (!["/api/account", "/api/account/sync", "/api/account/delete", "/api/auth/logout"].includes(path)) return json({ error: "Not found" }, 404);
+    if (request.method !== "POST") return json({ error: "Use POST" }, 405);
+    // The cookie is SameSite=Lax too, but only our own pages may change anything.
+    if (request.headers.get("Origin") !== url.origin) return json({ error: "Access denied" }, 403);
+    if (path === "/api/auth/logout") return await signOut(request, db);
+    const account = await signedIn(request, db);
+    if (!account) return json({ error: "Sign in again" }, 401);
+    if (!await allowed(env, "account " + account.id)) return json({ error: "Too many requests. Try again in a minute." }, 429);
+    if (path === "/api/account/delete") return await remove(account, db);
+    const body = await readBody(request);
+    if (!body) return json({ error: "Bad request" }, 400);
+    return path === "/api/account/sync" ? await sync(account, body, env) : await update(account, body, env);
+  } catch (error) {
+    console.error("Accounts: " + error.message);
+    return path.endsWith("/callback") ? back("failed") : json({ error: "Accounts are unavailable. Try again later." }, 503);
+  }
+}

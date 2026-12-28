@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=2"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=177">
+  <link rel="stylesheet" href="style.css?v=178">
   <link rel="stylesheet" href="player.css?v=10">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -97,6 +97,9 @@
                    M12 11.5a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 1 0 0-12.5z
                    M12 14.5l3.25 3.25L12 21l-3.25-3.25z"/>
         </svg>
+      </button>
+      <button type="button" class="pill" id="account-open" data-opens="account" aria-label="Account" title="Account" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4.5"/><path d="M3 22c0-5 4-8 9-8s9 3 9 8"/></svg>
       </button>
       <a class="pill donate" href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener" aria-label="Donate" title="Donate on Ko-fi">
         <img src="icons/kofi.png" alt="">
@@ -244,7 +247,7 @@
     <h3>Can I play past days?</h3>
     <p>Yes, open the Archive. Archive games count toward your rank. Only today's puzzle counts toward your streak.</p>
     <h3>Where are my stats saved?</h3>
-    <p>Only in this browser. Clearing your browser data or switching devices starts you fresh.</p>
+    <p>In this browser. If you sign in, they're saved to your account too, so you can clear your browser data or switch devices.</p>
     <h3>Is VCTdle made by Riot Games?</h3>
     <p>No. It's a fan project, not endorsed or sponsored by Riot Games.</p>
     <h3>How can I support it?</h3>
@@ -275,14 +278,18 @@
 
   <dialog id="privacy" class="page" aria-labelledby="privacy-title">
     <h2 id="privacy-title" tabindex="-1" autofocus>Privacy Policy</h2>
-    <p class="updated">Last updated December 25, 2026</p>
-    <p>VCTdle has no accounts and no ads, and we don't track who you are. Here is everything that touches your data.</p>
+    <p class="updated">Last updated December 27, 2026</p>
+    <p>VCTdle has no ads, and you can play without an account. Here is everything that touches your data.</p>
     <h3>What the game saves</h3>
     <p>Your guesses, streak, stats, clip volume and whether you picked light or night mode are saved in your browser's local storage, on your device. Only which puzzles you start, the result of each finished game, whether you share it, whether you came from a shared link, which buttons you use to open Career, whether you are shown or press Play Another Puzzle, whether you play Wingman's bullet hell and basic visit counts are sent, as described below. Clear your browser's site data to delete them.</p>
     <h3>Results we keep</h3>
     <p>When you make your first guess or skip, the game tells us which puzzle you started. When you finish a puzzle, it sends us which puzzle it was, how many guesses it took, whether you solved it and which pros you guessed. When you press Share Result, it tells us which puzzle you shared, but not where you share it. The link in a shared result is marked, so when you first open one, the game tells us that and which puzzle it was for, but not who shared it. The first time you open Career with each button, the game tells us which button you used. The game reports the first time the player card offers Play Another Puzzle and the first time you press it. When you play Wingman's bullet hell, it tells us once a day that you played, but not your score. All of these come with a random code your browser makes up so each game counts once. We use them to show how hard each puzzle is and how many people guessed each pro, and to see how many people finish, share, keep a streak, open Career, come back on later days, find us through a shared link or play the bullet hell. They include no name, account or IP address, and nothing links them to you. To stop spam, we limit how many of these can come from one IP address each minute, but we don't save the address.</p>
+    <h3>Accounts</h3>
+    <p>Signing in is optional. When you sign in with Discord or Google, they tell us an ID for you, and that ID is all we keep from them. We don't ask for your email, and we don't keep your name or picture. With your account we save your games (your guesses and results), the random code described above, when you joined and, if you choose one, a public name.</p>
+    <p>The leaderboard shows your public name, rank, average score and number of puzzles played, only if you turn it on. You can turn it off at any time.</p>
+    <p>You can delete your account from the Account window. That deletes your saved games, your public name and the ID from Discord or Google. Results you already sent stay in the puzzle totals under the random code, with nothing that connects them to you. Discord's and Google's own privacy policies cover what they do when you sign in.</p>
     <h3>Cookies and analytics</h3>
-    <p>We don't use cookies or advertising trackers. We use Cloudflare Web Analytics to count visits. It tells us totals such as how many visits we get, which site they came from, the country, the type of device, the browser and how fast the page loads. It doesn't use cookies, and we can't see who you are from it. An ad blocker may turn it off, and the game still works.</p>
+    <p>We don't use advertising trackers. If you sign in, we set one cookie that keeps you signed in for up to 180 days, and one that lasts up to 10 minutes while you sign in. Without an account we don't set any. We use Cloudflare Web Analytics to count visits. It tells us totals such as how many visits we get, which site they came from, the country, the type of device, the browser and how fast the page loads. It doesn't use cookies, and we can't see who you are from it. An ad blocker may turn it off, and the game still works.</p>
     <h3>Hosting</h3>
     <p>The site and its clips are served by Cloudflare. Like any web host, Cloudflare handles your IP address and basic request details to deliver the page and protect it from abuse. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare's privacy policy</a>.</p>
     <h3>Images from other sites</h3>
@@ -290,7 +297,7 @@
     <h3>Donations</h3>
     <p>Donations go through Ko-fi. We never see your payment details. Ko-fi's <a href="https://more.ko-fi.com/privacy" target="_blank" rel="noopener">privacy policy</a> covers anything you share with them.</p>
     <h3>Children</h3>
-    <p>VCTdle doesn't collect personal information from anyone, including children.</p>
+    <p>Accounts are for people 13 and older. If you think a younger child has made one, email us and we'll delete it.</p>
     <h3>Riot Games</h3>
     <p>VCTdle was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>
     <h3>Changes and contact</h3>
@@ -321,6 +328,7 @@
       <p id="career-comparison" hidden>Better than <strong id="career-percentile"></strong> of players</p>
     </section>
     <ul id="numbers" class="numbers" aria-label="Career stats"></ul>
+    <button type="button" class="pill" data-opens="leaderboard" data-accounts hidden>Leaderboard</button>
     <div class="career-tools">
       <h3>Puzzle history</h3>
       <select id="career-filter" aria-label="Filter puzzle history">
@@ -333,6 +341,59 @@
     </div>
     <ol id="career-list"></ol>
     <p id="career-empty" role="status" hidden>No puzzles match this filter.</p>
+  </dialog>
+
+  <!-- account.js fills these in. Both stay hidden while signing in isn't set up. -->
+  <dialog id="account" class="page" aria-labelledby="account-title">
+    <h2 id="account-title" tabindex="-1" autofocus>Account</h2>
+    <p id="account-note" role="status"></p>
+    <div id="account-out">
+      <p id="account-expired" hidden>You've been signed out. Sign in again to keep saving your games to your account.</p>
+      <p>Sign in to keep your games, streak and rank on every device. You can also join the leaderboard. Playing without an account works the same as before.</p>
+      <div id="account-providers"></div>
+      <p class="updated">We only keep an ID from Discord or Google, not your email or name. See the Privacy Policy. Accounts are for people 13 and older.</p>
+    </div>
+    <div id="account-choose" hidden>
+      <p id="account-choose-text"></p>
+      <p>If you keep them separate, they come back when you sign out.</p>
+      <div class="actions">
+        <button type="button" class="pill filled" id="account-add">Add to my account</button>
+        <button type="button" class="pill" id="account-separate">Keep separate</button>
+      </div>
+    </div>
+    <div id="account-in" hidden>
+      <p id="account-state" role="status"></p>
+      <h3>Leaderboard</h3>
+      <form id="account-form" autocomplete="off">
+        <label for="account-name">Public name</label>
+        <input id="account-name" type="text" minlength="3" maxlength="20" spellcheck="false">
+        <label class="account-check"><input id="account-board" type="checkbox"> Show my name, rank and score on the leaderboard</label>
+        <button class="pill filled">Save</button>
+        <button type="button" class="pill" data-opens="leaderboard">View leaderboard</button>
+      </form>
+      <h3>Sign-in</h3>
+      <ul id="account-linked"></ul>
+      <div class="actions">
+        <button type="button" class="pill" id="account-sign-out">Sign out</button>
+        <button type="button" class="pill" id="account-delete">Delete account</button>
+      </div>
+      <div id="account-confirm" hidden>
+        <p>Delete your account? Your saved games, name and sign-in are deleted for good. The games in this browser stay here.</p>
+        <div class="actions">
+          <button type="button" class="pill" id="account-keep">Keep it</button>
+          <button type="button" class="pill danger" id="account-delete-yes">Delete account</button>
+        </div>
+      </div>
+    </div>
+    <form method="dialog"><button class="pill filled">Close</button></form>
+  </dialog>
+
+  <dialog id="leaderboard" class="page" aria-labelledby="leaderboard-title">
+    <h2 id="leaderboard-title" tabindex="-1" autofocus>Leaderboard</h2>
+    <p>Career rank among players who chose to show their name. Finish 5 puzzles to appear. Lower +/− is better.</p>
+    <p id="board-note" role="status"></p>
+    <ol id="board-list"></ol>
+    <form method="dialog"><button type="button" class="pill" data-opens="account">Account</button><button class="pill filled">Close</button></form>
   </dialog>
 
   <dialog id="reward" aria-labelledby="reward-verdict reward-name">
@@ -435,11 +496,12 @@
   <script src="players.js?v=6"></script>
   <script src="puzzles.js"></script>
   <script src="intel.js?v=7"></script>
-  <script src="rules.js?v=25"></script>
+  <script src="rules.js?v=26"></script>
   <script src="difficulty.js?v=3"></script>
   <script src="player.js?v=11"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=107"></script>
+  <script src="game.js?v=108"></script>
+  <script src="account.js?v=1"></script>
   <script src="bullethell.js?v=96"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>

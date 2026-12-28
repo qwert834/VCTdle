@@ -105,6 +105,16 @@ globalThis.VCTRules = (() => {
     return { score, level, percent: 100 * beaten / total, ...(level === 9 && { placement: ahead + 1 }) };
   }
 
+  // Which of two saves of the same puzzle to keep: a finished one, then one finished on release day, then the one
+  // that got further. The first one stands if neither is ahead. The page and the server both use this.
+  function mergeGames(first, second) {
+    if (!first || !second) return first || second;
+    const rank = game => [Number(!!resume(game).finished), Number(!!game.dailyResult)];
+    const [a, b] = [first, second].map(rank);
+    for (const i of a.keys()) if (a[i] !== b[i]) return a[i] > b[i] ? first : second;
+    return !a[0] && second.guesses.length > first.guesses.length ? second : first;
+  }
+
   function takeTurn(game, guess, solution, daily) {
     if (game.finished) return game;
     const next = { ...game, guesses: [...game.guesses, guess] };
@@ -286,5 +296,5 @@ globalThis.VCTRules = (() => {
     return totals;
   }
 
-  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, careerResult, PLACEMENTS, careerOutcome, rankedSaves, nextArchive, careerScore, careerRank, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, otherPicks, stats };
+  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, mergeGames, takeTurn, giveUp, careerResult, PLACEMENTS, careerOutcome, rankedSaves, nextArchive, careerScore, careerRank, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, otherPicks, stats };
 })();

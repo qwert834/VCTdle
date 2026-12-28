@@ -2,9 +2,9 @@
 
 [Play VCTdle](https://vctdle.org/) · [Puzzle #1](https://vctdle.org/#1) · [Contact the team](mailto:VCTdle2007@gmail.com)
 
-Guess which pro made a VALORANT Champions Tour play. Puzzles unlock at **midnight Eastern time** (`America/New_York`). On days without a new puzzle, the home page offers the latest release. Play on desktop or mobile without an account.
+Guess which pro made a VALORANT Champions Tour play. Puzzles unlock at **midnight Eastern time** (`America/New_York`). On days without a new puzzle, the home page offers the latest release. Play on desktop or mobile. An account is optional.
 
-[How to play](#how-to-play) · [Career](#career) · [Local preview](#local-preview) · [Publish a puzzle](#publish-a-puzzle) · [Development](#development) · [Deployment](#deployment) · [Analytics](#analytics)
+[How to play](#how-to-play) · [Career](#career) · [Accounts](#accounts) · [Local preview](#local-preview) · [Publish a puzzle](#publish-a-puzzle) · [Development](#development) · [Deployment](#deployment) · [Analytics](#analytics)
 
 ## How to play
 
@@ -26,7 +26,7 @@ After a finish, the player card shows the answer, event stats, difficulty and ti
 
 ## Career
 
-Open the **medal** in the header or on the player card, or select **View Career** after a game. The **calendar** opens the date-based archive. Both let you revisit released puzzles. Progress and streaks are saved in the current browser.
+Open the **medal** in the header or on the player card, or select **View Career** after a game. The **calendar** opens the date-based archive. Both let you revisit released puzzles. Progress and streaks are saved in the current browser, and in your account if you sign in.
 
 **Puzzle History** lists the newest release first. Select a row to play, resume or review it. The filter includes Unplayed, In Progress, Victory and Defeat. Unfinished rows show the agent and a placement icon. Finished rows show the player and puzzle difficulty. **FF** marks a surrender, and **Archive** marks a finish outside the release day.
 
@@ -49,6 +49,36 @@ Your displayed **+/−** is the average of your puzzle scores. For rank, subtrac
 **Played** counts daily and archive wins and defeats. **Daily Streak** and **Best Streak** track release-day wins. Solve on consecutive Eastern dates to build a streak. An archive win cannot repair a missed day.
 
 Every completed puzzle counts toward rank, including games played before a previous rank reset.
+
+## Accounts
+
+Signing in with Discord or Google is optional. It keeps games, streaks and rank the same on every device, and lets a player join the **leaderboard** under a name they choose.
+
+- **What we keep** is the ID Discord or Google gives us, the games, a random player ID, the date the account was made and the chosen name. We don't ask for an email address, and never save a provider's name, picture or token.
+- **First sign-in** takes over the browser's games, results and rank. If the account already has games, the player chooses whether to add this browser's or keep them separate until they sign out.
+- **Two saves of one puzzle** keep the finished one, then the one finished on release day, then the one with more turns. The first result sent still counts for the totals and rank.
+- **Signing out** removes the account's games from the browser. **Deleting** the account removes everything above and keeps the anonymous results in the totals.
+- **The leaderboard** lists up to 100 players who turned it on, in Career order. Players need five finished puzzles. Scores refresh with Career, and leaving it works at once.
+
+The Worker works out from the guesses whether an account's game was solved, and only takes results for an account from a browser signed in to it. This stops people from posting scores for someone else. It can't stop someone who looks up the answer first, because released answers are in `/puzzles.js` and anyone can play as a guest before signing in. Career's check for fast first-guess runs applies to the leaderboard too.
+
+### Set up accounts
+
+Accounts stay hidden until at least one provider has both its secrets, so the code can be deployed first.
+
+1. Create the tables: `npx wrangler d1 execute vctdle-results --remote --file accounts.sql`
+2. In the [Discord developer portal](https://discord.com/developers/applications), create an application. Under **OAuth2**, add the redirect `https://vctdle.org/api/auth/discord/callback`.
+3. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), set up the consent screen and publish it, then create a **Web application** client with the redirect `https://vctdle.org/api/auth/google/callback`.
+4. Save each value as a secret of the `vctdle` Worker: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, for example with `npx wrangler secret put DISCORD_CLIENT_ID`. Never commit them.
+5. Sign in on two devices and check that a game shows up on both.
+
+To turn accounts off, delete the secrets. Saved accounts stay in D1.
+
+To take a name off the leaderboard for good, run this in the D1 console: `UPDATE accounts SET board = -1, name = NULL WHERE name = 'the name'`
+
+### Try accounts locally
+
+Run `node build.mjs`, then `node tools/preview-accounts.mjs`, and open [localhost:18133](http://localhost:18133/). It runs the real Worker code with a pretend sign-in page and an empty database in memory. It never contacts Discord, Google or D1.
 
 ## Local preview
 
@@ -114,6 +144,7 @@ Review the diff, run the [checks](#checks) and merge the schedule and stills int
 | Blur tool | [tools/blur/](tools/blur/), [mask.py](.claude/skills/vctdle-clip/mask.py) |
 | Puzzle difficulty | [difficulty.js](difficulty.js) |
 | Results, standings and dashboard | [worker.js](worker.js), [analytics.mjs](analytics.mjs), [analytics-view.mjs](analytics-view.mjs), [results.sql](results.sql) |
+| Accounts and the leaderboard | [accounts.mjs](accounts.mjs), [account.js](account.js), [accounts.sql](accounts.sql) |
 | Wingman in the corner and its bullet hell | [bullethell.js](bullethell.js), [style.css](style.css), [icons/](icons/) |
 
 ### Roster
@@ -167,6 +198,9 @@ A random browser ID lets the Worker count each browser once per puzzle. A player
 | `POST /api/result` | Records the first finish, turn count, outcome and distinct pros guessed. |
 | `GET /api/difficulty/<puzzle-id>` | Returns finish totals and counts of finished games that guessed each pro. |
 | `GET /api/career` | Returns combined daily and archive winner averages, the bonus per completed puzzle, counts of ranked browsers by adjusted score, the Radiant order and browsers left out of the standings, with a hash in place of each player ID. |
+| `GET /api/leaderboard` | Returns up to 100 players who chose to show their name, with rank, score and puzzles finished. |
+| `/api/auth/…` | Signs in with Discord or Google, and signs out. |
+| `/api/account…` | Returns or changes the account, saves its games, or deletes it. |
 | `POST /api/share` | Counts a Share Result press once per browser per puzzle. |
 | `POST /api/arrival` | Counts a visit through a shared `?s` link once per browser. |
 | `POST /api/bullet-hell` | Counts a browser that plays Wingman's bullet hell once per Eastern day. |

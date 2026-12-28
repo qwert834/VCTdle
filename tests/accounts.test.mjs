@@ -1,0 +1,308 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import { accounts, checkGame, isAccountPath, refuseResult } from "../accounts.mjs";
+import { careerRanks } from "../analytics.mjs";
+import worker from "../worker.js";
+
+const { mergeGames } = globalThis.VCTRules;
+const origin = "https://vctdle.org";
+const puzzles = [5, 4, 3, 2, 1].map(id => ({ id, date: "2026-12-0" + id, player: { id: String(100 + id), name: "pro" + id } }));
+const win = (id, misses = 0) => ({ guesses: [...Array(misses).fill(null), { key: "vlr:" + (100 + id), name: "pro" + id }], finished: "Solved" });
+const wrong = n => ({ guesses: Array(n).fill({ key: "vlr:1", name: "other" }) });
+const browser = letter => letter.repeat(24);
+
+function fixture(t, extra = {}) {
+  const sql = new DatabaseSync(":memory:");
+  for (const file of ["results.sql", "schedule.sql", "accounts.sql"]) sql.exec(readFileSync(new URL("../" + file, import.meta.url), "utf8"));
+  const statement = (query, args = []) => ({
+    bind: (...values) => statement(query, values),
+    first: async () => sql.prepare(query).get(...args) ?? null,
+    all: async () => ({ results: sql.prepare(query).all(...args) }),
+    run: async () => ({ meta: sql.prepare(query).run(...args) }),
+    now: () => ({ results: sql.prepare(query).all(...args) }),
+  });
+  const db = {
+    prepare: query => statement(query),
+    batch: async list => {
+      sql.exec("BEGIN");
+      try { const answers = list.map(item => item.now()); sql.exec("COMMIT"); return answers; }
+      catch (error) { sql.exec("ROLLBACK"); throw error; }
+    },
+  };
+  const env = { RESULTS: db, SCHEDULE: { firstDay: "2026-12-01", puzzles }, DISCORD_CLIENT_ID: "d-id", DISCORD_CLIENT_SECRET: "d-secret",
+    GOOGLE_CLIENT_ID: "g-id", GOOGLE_CLIENT_SECRET: "g-secret", ...extra };
+  const calls = [];
+  // The code stands for the user who agreed.
+  t.mock.method(globalThis, "fetch", async (url, { body, headers } = {}) => {
+    calls.push({ url: String(url), body, headers });
+    if (String(url).endsWith("/token")) return Response.json({ access_token: body.get("code") });
+    const id = headers.Authorization.slice(7);
+    if (id === "broken") return new Response("", { status: 500 });
+    return Response.json(String(url).includes("discord") ? { id, username: "secretname", email: "x@example.test" } : { sub: id });
+  });
+  return { sql, env, calls };
+}
+
+// A browser that keeps cookies
+function visitor(env) {
+  const jar = new Map();
+  const send = async (path, options = {}) => {
+    const response = await accounts(new Request(origin + path, { ...options, headers: {
+      Cookie: [...jar].map(pair => pair.join("=")).join("; "), ...options.headers } }), env);
+    for (const line of response.headers.getSetCookie()) {
+      const [, name, value] = /^([^=]+)=([^;]*)/.exec(line);
+      if (/Max-Age=0/.test(line)) jar.delete(name); else jar.set(name, value);
+    }
+    return response;
+  };
+  const post = (path, body, headers = { Origin: origin }) => send(path, { method: "POST", body: JSON.stringify(body), headers });
+  const signIn = async (provider, user, query = "") => {
+    const start = await send(`/api/auth/${provider}${query}`);
+    const state = new URL(start.headers.get("Location")).searchParams.get("state");
+    return (await send(`/api/auth/${provider}/callback?code=${user}&state=${state}`)).headers.get("Location");
+  };
+  return { jar, send, post, signIn, sync: async body => (await post("/api/account/sync", body)).json(), me: async () => (await send("/api/account")).json() };
+}
+
+test("accounts stay hidden until a provider has both its secrets", async t => {
+  const { env } = fixture(t, { DISCORD_CLIENT_SECRET: undefined, GOOGLE_CLIENT_ID: undefined });
+  const { me, send } = visitor(env);
+  assert.deepEqual(await me(), { providers: [], signedIn: false });
+  for (const path of ["/api/auth/discord", "/api/leaderboard", "/api/account/sync"]) assert.equal((await send(path)).status, 404);
+  env.DISCORD_CLIENT_SECRET = "x";
+  assert.deepEqual((await me()).providers, ["discord"]);
+  assert.equal((await send("/api/auth/google")).status, 404);
+});
+
+test("signing in uses state and PKCE, keeps only the provider's id, and works again later", async t => {
+  const { env, sql, calls } = fixture(t);
+  const a = visitor(env);
+  const start = await a.send("/api/auth/discord?puzzle=3");
+  const to = new URL(start.headers.get("Location"));
+  assert.equal(to.origin + to.pathname, "https://discord.com/oauth2/authorize");
+  assert.equal(to.searchParams.get("scope"), "identify");
+  assert.equal(to.searchParams.get("code_challenge_method"), "S256");
+  assert.equal(to.searchParams.get("redirect_uri"), origin + "/api/auth/discord/callback");
+  assert.match(start.headers.get("Set-Cookie"), /^__Host-.*HttpOnly; Secure; SameSite=Lax$/);
+  const end = await a.send("/api/auth/discord/callback?code=42&state=" + to.searchParams.get("state"));
+  assert.equal(end.headers.get("Location"), "/?account=in#3");
+  const sent = calls[0].body;
+  const hash = Buffer.from(await crypto.subtle.digest("SHA-256", Buffer.from(sent.get("code_verifier")))).toString("base64url");
+  assert.equal(hash, to.searchParams.get("code_challenge"));
+  const { id, ...account } = await a.me();
+  assert.deepEqual(account, { providers: ["discord", "google"], signedIn: true, name: null, board: false, removed: false, linked: ["discord"] });
+
+  const token = a.jar.get("__Host-vctdle-session");
+  const everything = JSON.stringify(["accounts", "identities", "sessions"].map(table => sql.prepare("SELECT * FROM " + table).all()));
+  for (const secret of [token, "secretname", "example.test"]) assert.ok(!everything.includes(secret));
+  const b = visitor(env);
+  await b.signIn("discord", "42");
+  assert.equal((await b.me()).id, id);
+  await b.signIn("google", "42"); // the same id at another provider is someone else
+  assert.notEqual((await b.me()).id, id);
+});
+
+test("forged, cancelled, failed and mixed-up callbacks sign nobody in", async t => {
+  const { env, sql } = fixture(t);
+  const a = visitor(env), b = visitor(env);
+  const state = async (who, provider) => new URL((await who.send("/api/auth/" + provider)).headers.get("Location")).searchParams.get("state");
+  const theirs = await state(a, "discord");
+  await state(b, "discord");
+  const outcome = async (who, path) => (await who.send(path)).headers.get("Location");
+  assert.equal(await outcome(b, "/api/auth/discord/callback?code=1&state=" + theirs), "/?account=failed");
+  assert.equal(await outcome(visitor(env), "/api/auth/discord/callback?code=1&state=" + theirs), "/?account=failed");
+  assert.equal(await outcome(a, "/api/auth/google/callback?code=1&state=" + theirs), "/?account=failed");
+  assert.equal(await outcome(a, "/api/auth/discord/callback?code=1&state=" + theirs), "/?account=failed"); // the state was used up
+  assert.equal(await outcome(a, `/api/auth/discord/callback?error=access_denied&state=${await state(a, "discord")}`), "/?account=cancelled");
+  assert.equal(await a.signIn("discord", "broken"), "/?account=failed");
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM sessions").get().n, 0);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM accounts").get().n, 0);
+});
+
+test("a second provider can be connected, but never taken from another account", async t => {
+  const { env } = fixture(t);
+  const a = visitor(env), b = visitor(env);
+  await a.signIn("discord", "1");
+  assert.equal(await a.signIn("google", "g1", "?link"), "/?account=linked");
+  assert.deepEqual((await a.me()).linked, ["discord", "google"]);
+  await b.signIn("google", "g1");
+  assert.equal((await b.me()).id, (await a.me()).id);
+  const c = visitor(env);
+  await c.signIn("discord", "2");
+  assert.equal(await c.signIn("google", "g1", "?link"), "/?account=taken");
+  assert.equal(await visitor(env).signIn("google", "g9", "?link"), "/?account=failed"); // signed out
+});
+
+test("changes need a session and our own origin, sessions expire, and signing out ends them", async t => {
+  const { env, sql } = fixture(t);
+  const a = visitor(env);
+  assert.equal((await a.post("/api/account/sync", {})).status, 401);
+  await a.signIn("discord", "1");
+  for (const path of ["/api/account", "/api/account/sync", "/api/account/delete", "/api/auth/logout"]) {
+    for (const headers of [{}, { Origin: "https://evil.test" }, { Origin: "null" }]) assert.equal((await a.post(path, {}, headers)).status, 403);
+    if (path !== "/api/account") assert.equal((await a.send(path)).status, 405);
+  }
+  const copy = visitor(env);
+  copy.jar.set("__Host-vctdle-session", a.jar.get("__Host-vctdle-session"));
+  assert.equal((await copy.me()).signedIn, true);
+  await a.post("/api/auth/logout", {});
+  assert.equal((await copy.me()).signedIn, false);
+  await a.signIn("discord", "1");
+  sql.exec("UPDATE sessions SET expires = 1");
+  assert.equal((await a.me()).signedIn, false);
+  await a.signIn("discord", "1");
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM sessions").get().n, 1); // the expired one is cleaned up
+  env.ACCOUNT_LIMIT = { limit: async () => ({ success: false }) };
+  assert.equal((await a.post("/api/account/sync", {})).status, 429);
+  assert.equal((await a.send("/api/auth/discord")).headers.get("Location"), "/?account=busy");
+});
+
+test("games are the same on every device, and the one further along wins", async t => {
+  const { env } = fixture(t);
+  const pc = visitor(env), phone = visitor(env);
+  await pc.signIn("discord", "1");
+  await phone.signIn("discord", "1");
+  const first = await pc.sync({ player: browser("a"), all: true, games: [{ puzzle: 1, game: win(1, 2) }, { puzzle: 2, game: wrong(3) }] });
+  assert.equal(first.player, browser("a")); // the new account takes over this browser's id
+  const second = await phone.sync({ player: browser("b"), all: true, games: [{ puzzle: 1, game: wrong(9) }, { puzzle: 2, game: wrong(1) }, { puzzle: 3, game: win(3) }] });
+  assert.equal(second.player, browser("a"));
+  assert.deepEqual(second.games, [{ puzzle: 1, game: win(1, 2) }, { puzzle: 2, game: wrong(3) }, { puzzle: 3, game: win(3) }]);
+  assert.deepEqual((await pc.sync({ games: [{ puzzle: 2, game: win(2, 4) }] })).games, [{ puzzle: 2, game: win(2, 4) }]);
+  assert.equal((await phone.sync({ all: true })).games.length, 3);
+});
+
+test("games are checked against the answer, and only known fields are kept", async () => {
+  const [puzzle] = puzzles.filter(p => p.id === 1);
+  assert.equal(checkGame({ ...wrong(1), finished: "Solved" }, puzzle), null);
+  assert.equal(checkGame({ ...wrong(1), dailyResult: "won" }, puzzle), null);
+  assert.equal(checkGame({ guesses: [...win(1).guesses, null] }, puzzle), null);
+  assert.equal(checkGame({ guesses: Array(1001).fill(null) }, puzzle), null);
+  assert.equal(checkGame({ guesses: [] }, puzzle), null);
+  for (const guess of [undefined, "x", {}, { key: "<b>", name: "x" }, { key: "vlr:1", name: "x".repeat(81) }]) assert.equal(checkGame({ guesses: [guess] }, puzzle), null);
+  assert.deepEqual(checkGame({ guesses: win(1).guesses.map(g => ({ ...g, photo: "x" })), dailyResult: "won", evil: 1 }, puzzle), { ...win(1), dailyResult: "won" });
+  assert.deepEqual(checkGame({ ...wrong(2), finished: "Missed", dailyResult: "lost" }, puzzle), { ...wrong(2), dailyResult: "lost" });
+  assert.deepEqual(checkGame({ guesses: [{ key: "pro1", name: "Pro1" }] }, puzzle).finished, "Solved"); // saves from before player ids
+  assert.equal(checkGame({ guesses: [], finished: "Gave up" }, puzzle).finished, "Gave up");
+});
+
+test("merging keeps finished games, then release-day ones, then the longer one", () => {
+  const daily = { ...win(1, 5), dailyResult: "won" };
+  for (const [a, b, kept] of [[undefined, wrong(1), 1], [wrong(1), null, 0], [win(1), wrong(9), 0], [wrong(9), win(1), 1], [win(1), win(1, 3), 0],
+    [win(1), daily, 1], [daily, win(1), 0], [wrong(2), wrong(3), 1], [wrong(3), wrong(3), 0]]) assert.equal(mergeGames(a, b), [a, b][kept]);
+});
+
+test("a browser's earlier results move to the account once, and the account's own result stands", async t => {
+  const { env, sql } = fixture(t);
+  const save = (puzzle, player, guesses, pro) => worker.fetch(new Request(origin + "/api/result", { method: "POST",
+    body: JSON.stringify({ puzzle, player, guesses, solved: true, picks: [pro] }) }), env);
+  await save(1, browser("a"), 2, "vlr:101");
+  await save(1, browser("b"), 7, "vlr:101");
+  await save(2, browser("b"), 4, "vlr:102");
+  await save(2, browser("c"), 5, "vlr:102");
+  const totals = () => sql.prepare("SELECT * FROM totals ORDER BY puzzle").all();
+  const before = totals();
+  const a = visitor(env);
+  await a.signIn("discord", "1");
+  await a.sync({ player: browser("a") });
+  await a.sync({ player: browser("b") });
+  const mine = sql.prepare("SELECT puzzle, guesses FROM results WHERE player = ? ORDER BY puzzle").all(browser("a")).map(row => ({ ...row }));
+  assert.deepEqual(mine, [{ puzzle: 1, guesses: 2 }, { puzzle: 2, guesses: 4 }]);
+  assert.deepEqual(totals(), before);
+  // Nobody else can claim an id that belongs to an account.
+  const thief = visitor(env);
+  await thief.signIn("discord", "2");
+  assert.notEqual((await thief.sync({ player: browser("a") })).player, browser("a"));
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM results WHERE player = ?").get(browser("a")).n, 2);
+  assert.equal((await thief.post("/api/account/sync", { player: "no" })).status, 400);
+});
+
+test("finished games that never reached the results are recorded once", async t => {
+  const { env, sql } = fixture(t);
+  const a = visitor(env);
+  await a.signIn("discord", "1");
+  const body = { player: browser("a"), games: [{ puzzle: 1, game: win(1, 2) }, { puzzle: 2, game: wrong(2) }, { puzzle: 3, game: { ...wrong(7), finished: "Gave up" } }, { puzzle: 99, game: win(99) }] };
+  await a.sync(body);
+  await a.sync(body);
+  assert.deepEqual(sql.prepare("SELECT puzzle, guesses, solved FROM results ORDER BY puzzle").all().map(row => Object.values(row)), [[1, 3, 1], [3, 7, 0]]);
+  assert.deepEqual(sql.prepare("SELECT puzzle, players, solved FROM totals ORDER BY puzzle").all().map(row => Object.values(row)), [[1, 1, 1], [3, 1, 0]]);
+});
+
+test("nobody can send results for someone's account, and guests are not affected", async t => {
+  const { env } = fixture(t);
+  const a = visitor(env);
+  await a.signIn("discord", "1");
+  await a.sync({ player: browser("a") });
+  const refused = async (body, headers = {}) => (await refuseResult(new Request(origin + "/api/result", { method: "POST", body: JSON.stringify(body), headers }), env))?.status;
+  const mine = { puzzle: 1, player: browser("a"), guesses: 1, solved: true, picks: ["vlr:101"] };
+  const Cookie = "__Host-vctdle-session=" + a.jar.get("__Host-vctdle-session");
+  assert.equal(await refused(mine), 403);
+  assert.equal(await refused(mine, { Cookie }), undefined);
+  assert.equal(await refused({ ...mine, picks: ["vlr:1"] }, { Cookie }), 400);
+  assert.equal(await refused({ ...mine, solved: false }, { Cookie }), 400);
+  assert.equal(await refused({ ...mine, player: browser("z"), picks: [] }), undefined);
+  assert.equal(await refused("nonsense"), undefined);
+});
+
+test("public names are checked and unique, and moderation sticks", async t => {
+  const { env, sql } = fixture(t);
+  const a = visitor(env), b = visitor(env);
+  await a.signIn("discord", "1");
+  await b.signIn("discord", "2");
+  const set = async (who, body) => (await who.post("/api/account", body)).status;
+  for (const name of ["", "ab", "x".repeat(21), " - ", "a  b", "<b>hi</b>", "VCTdle team", "admin", "a\u200bbc", 5]) assert.equal(await set(a, { name, board: true }), 400, String(name));
+  assert.equal(await set(a, { board: true }), 400);
+  assert.equal(await set(a, { name: "Demo One", board: true }), 200);
+  assert.equal(await set(b, { name: "demo one", board: true }), 409);
+  assert.equal(await set(b, { name: "Zoë_2", board: false }), 200);
+  sql.exec("UPDATE accounts SET board = -1, name = NULL WHERE name = 'Demo One'");
+  assert.equal((await a.me()).removed, true);
+  assert.equal(await set(a, { name: "Demo Two", board: true }), 403);
+  await set(a, { name: "Demo Two", board: false });
+  assert.equal((await a.me()).removed, true);
+});
+
+test("the leaderboard only shows players who chose to be on it, in Career's order", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
+  const { env, sql } = fixture(t);
+  const people = [["1", "Slow", 5], ["2", "Fast", 0], ["3", "Shy", 1], ["4", "Middle", 2]];
+  const visitors = [];
+  for (const [i, [id, name, misses]] of people.entries()) {
+    const who = visitor(env);
+    await who.signIn("discord", id);
+    await who.sync({ player: browser("abcd"[i]), games: puzzles.map(p => ({ puzzle: p.id, game: win(p.id, misses) })) });
+    await who.post("/api/account", { name, board: name !== "Shy" });
+    visitors.push(who);
+  }
+  const board = async () => (await visitor(env).send("/api/leaderboard")).json();
+  const shown = await board();
+  assert.deepEqual(shown.players.map(({ name, place, score, played }) => [name, place, score, played]),
+    [["Fast", 1, -2, 5], ["Middle", 3, 0, 5], ["Slow", 4, 3, 5]]);
+  assert.ok(!JSON.stringify(shown).includes("Shy") && !/[abcd]{24}/.test(JSON.stringify(shown)));
+  // Career's public standings say nothing about accounts.
+  const standings = await (await careerRanks(new Request(origin + "/api/career"), env.RESULTS, puzzles)).json();
+  assert.equal(standings.accounts, undefined);
+  await visitors[1].post("/api/account", { board: false }); // leaving works at once, without waiting for new standings
+  assert.deepEqual((await board()).players.map(p => p.name), ["Middle", "Slow"]);
+  sql.exec("DROP TABLE accounts");
+  sql.exec("DELETE FROM saved_report");
+  assert.equal((await careerRanks(new Request(origin + "/api/career"), env.RESULTS, puzzles)).status, 200); // Career works without accounts.sql
+});
+
+test("deleting an account removes everything that identifies someone and keeps the totals", async t => {
+  const { env, sql } = fixture(t);
+  const a = visitor(env);
+  await a.signIn("discord", "1");
+  await a.signIn("google", "g", "?link");
+  await a.sync({ player: browser("a"), games: [{ puzzle: 1, game: win(1) }] });
+  assert.equal((await a.post("/api/account/delete", {})).status, 200);
+  for (const table of ["accounts", "identities", "sessions", "account_games"]) assert.equal(sql.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
+  assert.equal(sql.prepare("SELECT players FROM totals").get().players, 1);
+  assert.equal((await a.me()).signedIn, false);
+});
+
+test("account paths don't swallow the rest of the API", () => {
+  for (const path of ["/api/account", "/api/account/sync", "/api/auth/discord", "/api/leaderboard"]) assert.ok(isAccountPath(path));
+  for (const path of ["/api/result", "/api/career", "/api/accounts", "/analytics", "/"]) assert.ok(!isAccountPath(path));
+});
