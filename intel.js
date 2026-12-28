@@ -34,6 +34,10 @@ window.INTEL = {
       logo: "https://owcdn.net/img/603bfd7bf3f54.png",
       place: "Reykjavík, Iceland", coordinates: "64°08'N, 21°56'W",
     },
+    // Every region held its own, so there is no place to show.
+    "VCT 2022 Stage 2 Challengers": {
+      logo: "https://owcdn.net/img/603bfd7bf3f54.png",
+    },
     "Valorant Champions 2022": {
       logo: "https://owcdn.net/img/63067806d167d.png",
       place: "Istanbul, Turkey", coordinates: "41°01'N, 28°58'E",

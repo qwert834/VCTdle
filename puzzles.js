@@ -32,6 +32,32 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 156,
+    matchId: "184522", round: 11,
+    date: "2027-01-30",
+    title: "A clutch on Bind",
+    event: "VCT 2023 Pacific League",
+    player: { id: "4462", name: "MaKo", team: "DRX", region: "Pacific", country: "South Korea", role: "Controller" },
+    agent: "Viper", map: "Bind", still: "stills/156.jpg",
+    clip: { file: "clips/batch 2/clip-156.mp4", reveal: "clips/batch 2/clip-156-unblurred.mp4", start: 0, end: 10.2, censored: true },
+    summary: "MaKo won a 1v4 in round 11 for DRX against Paper Rex on Bind, VCT 2023 Pacific League.",
+    stats: [["ACS", "212"], ["K:D", "1.16"], ["ADR", "137.8"], ["Most kills", "31"]],
+    prediction: "Platinum",
+  },
+  {
+    id: 155,
+    matchId: "99718", round: 11,
+    date: "2027-01-29",
+    title: "An ace on Split",
+    event: "VCT 2022 Stage 2 Challengers",
+    player: { id: "796", name: "eeiu", team: "NRG", region: "Americas", country: "Canada", role: "Initiator" },
+    agent: "Fade", map: "Split", still: "stills/155.jpg",
+    clip: { file: "clips/batch 2/clip-155.mp4", reveal: "clips/batch 2/clip-155-unblurred.mp4", start: 0, end: 16.8, censored: true },
+    summary: "eeiu aced The Guard in a 1v5 in round 11 for NRG on Split, VCT 2022 North America Stage 2 Challengers.",
+    stats: [["ACS", "208"], ["K:D", "1.11"], ["ADR", "137.8"], ["Most kills", "28"]],
+    prediction: "Bronze",
+  },
+  {
     id: 154,
     matchId: "660380", round: 11,
     date: "2027-01-28",
