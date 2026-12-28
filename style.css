@@ -186,7 +186,7 @@ h1, h2 { text-transform: uppercase; }
 .top nav svg, #reward .actions svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; }
 .top .donate img { width: 31px; height: 26px; object-fit: contain; }
 .brand { display: flex; align-items: center; }
-.site-name { display: flex; align-items: center; gap: 6px; padding-right: 12px; color: inherit; font-size: 1.5rem; text-decoration: none; white-space: nowrap; }
+.site-name { display: flex; align-items: center; gap: 6px; padding-right: 12px; color: inherit; font-size: 32px; line-height: 1; text-decoration: none; white-space: nowrap; }
 /* The spike by the question, for the holidays. It pulses white every two seconds, and pointing
    at it or tapping it shows the time left on the player card's clock. game.js runs it. */
 .spike { display: grid; flex: none; place-items: center; padding: 0 2px; border: 0; background: none; cursor: pointer; user-select: none; touch-action: manipulation; /* fast taps don't zoom */ }
@@ -270,7 +270,7 @@ h1, h2 { text-transform: uppercase; }
 }
 @media (max-width: 500px) {
   .top .pill { padding-inline: 9px; }
-  .site-name { gap: 5px; font-size: 1.375rem; }
+  .site-name { gap: 5px; }
 }
 /* The switch between light and night mode: a track with the sun on the left and the moon on the right,
    and a square knob that slides over the mode that is on, orange for light and purple for night. */
@@ -317,7 +317,7 @@ h1, h2 { text-transform: uppercase; }
   .top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding-bottom: 2px; }
   .top nav { display: contents; }
   .brand { grid-column: 1 / 4; }
-  .site-name { min-height: 54px; gap: 5px; font-size: 1.5rem; }
+  .site-name { min-height: 54px; gap: 5px; }
   .site-name::before { width: 44px; background: var(--logo) center / 30px no-repeat; }
   .top #theme { grid-column: 4; justify-self: end; align-self: center; padding-inline: 2px; }
   /* The menu buttons are stronger boxes than other buttons, so they stand out from the bar */
@@ -341,7 +341,7 @@ main {
   .top .pill { padding-inline: min(22px, 2.4vw); font-size: 1.0625rem; }
   .top #theme { padding-inline: 14px; }
   .switch { --h: 32px; }
-  .site-name { gap: 8px; font-size: 2.375rem; }
+  .site-name { gap: 8px; font-size: 49px; }
   .site-name::before { width: 66px; background-size: 46px; }
 }
 
