@@ -26,9 +26,9 @@ After a finish, the player card shows the answer, event stats, difficulty and ti
 
 ## Career
 
-Open the **medal** in the header or on the player card, or select **View Career** after a game. The **calendar** opens the date-based archive. Both let you revisit released puzzles. Progress and streaks are saved in the current browser, and in your account if you sign in.
+Open Career with the **rank button** above the guess box, which also shows the account name, or the **medal** on the player card, or select **View Career** after a game. **Archive**, under the guess box, opens the date-based archive. Both let you revisit released puzzles. Progress and streaks are saved in the current browser, and in your account if you sign in.
 
-**Puzzle History** lists the newest release first. Select a row to play, resume or review it. The filter includes Unplayed, In Progress, Victory and Defeat. Unfinished rows show the agent and a placement icon. Finished rows show the player and puzzle difficulty. **FF** marks a surrender, and **Archive** marks a finish outside the release day.
+**Full career** opens the Career window, with the rank and stats above the list of puzzles, newest release first. Select a row to play, resume or review it. The filter includes Unplayed, In Progress, Victory and Defeat. Unfinished rows show the agent and a placement icon. Finished rows show the player and puzzle difficulty. **FF** marks a surrender, and **Archive** marks a finish outside the release day.
 
 ### Rank and scoring
 
@@ -44,7 +44,7 @@ A win waits for a recorded winner average. A defeat counts as +5 while the avera
 
 Your displayed **+/−** is the average of your puzzle scores. For rank, subtract **0.75 × completed puzzles ÷ released puzzles** from that average. Daily and archive wins and defeats all count. Finishing 10 of 15 puzzles earns a 0.50 bonus, so a displayed −1.20 ranks as −1.70. Each new release increases the denominator.
 
-**Better than** is the percentage of ranked browsers with a strictly higher, worse score. Nine equal percentile bands run from Iron through Radiant. Radiant players see their exact placement beside their rank. Tied scores go to whoever finished more puzzles on release day, then to whoever reached the score first. Standings refresh about every 15 minutes. The Worker uses the Eastern date when it receives a finish, so delayed submissions can differ from local history.
+**Top X%** is 100 minus the percentage of ranked browsers with a strictly higher, worse score, rounded up (to one decimal inside the top 1%). Nine equal percentile bands run from Iron through Radiant. Radiant players see their exact placement beside their rank. Tied scores go to whoever finished more puzzles on release day, then to whoever reached the score first. Standings refresh about every 15 minutes. The Worker uses the Eastern date when it receives a finish, so delayed submissions can differ from local history.
 
 **Played** counts daily and archive wins and defeats. **Daily Streak** and **Best Streak** track release-day wins. Solve on consecutive Eastern dates to build a streak. An archive win cannot repair a missed day.
 
@@ -52,13 +52,13 @@ Every completed puzzle counts toward rank, including games played before a previ
 
 ## Accounts
 
-Signing in with Discord or Google is optional. It keeps games, streaks and rank the same on every device, and lets a player join the **leaderboard** under a name they choose.
+Signing in with Discord or Google is optional. It keeps games, streaks and rank the same on every device, and gives a player a place on the **leaderboard**, as Anonymous or under a name they choose.
 
-- **What we keep** is the ID Discord or Google gives us, the games, a random player ID, the date the account was made and the chosen name. We don't ask for an email address, and never save a provider's name, picture or token.
+- **What we keep** is the ID Discord or Google gives us, the games, a random player ID, the date the account was made, the chosen name, and the agent and map picked as a picture and banner. We don't ask for an email address, and never save a provider's name, picture or token.
 - **First sign-in** takes over the browser's games, results and rank. If the account already has games, the player chooses whether to add this browser's or keep them separate until they sign out.
 - **Two saves of one puzzle** keep the finished one, then the one finished on release day, then the one with more turns. The first result sent still counts for the totals and rank.
 - **Signing out** removes the account's games from the browser. **Deleting** the account removes everything above and keeps the anonymous results in the totals.
-- **The leaderboard** lists up to 100 players who turned it on, in Career order. Players need five finished puzzles. Scores refresh with Career, and leaving it works at once.
+- **The leaderboard** lists the top 100 players with an account, in Career order. Players need five finished puzzles. They are Anonymous, with no picture or banner, unless they choose to show their name. Scores refresh with Career, and hiding a name works at once. Guests aren't listed.
 
 The Worker works out from the guesses whether an account's game was solved, and only takes results for an account from a browser signed in to it. This stops people from posting scores for someone else. It can't stop someone who looks up the answer first, because released answers are in `/puzzles.js` and anyone can play as a guest before signing in. Career's check for fast first-guess runs applies to the leaderboard too.
 
@@ -74,7 +74,7 @@ Accounts stay hidden until at least one provider has both its secrets, so the co
 
 To turn accounts off, delete the secrets. Saved accounts stay in D1.
 
-To take a name off the leaderboard for good, run this in the D1 console: `UPDATE accounts SET board = -1, name = NULL WHERE name = 'the name'`
+To take a player off the leaderboard for good, run this in the D1 console: `UPDATE accounts SET board = -1, name = NULL WHERE name = 'the name'`
 
 ### Try accounts locally
 
@@ -198,7 +198,7 @@ A random browser ID lets the Worker count each browser once per puzzle. A player
 | `POST /api/result` | Records the first finish, turn count, outcome and distinct pros guessed. |
 | `GET /api/difficulty/<puzzle-id>` | Returns finish totals and counts of finished games that guessed each pro. |
 | `GET /api/career` | Returns combined daily and archive winner averages, the bonus per completed puzzle, counts of ranked browsers by adjusted score, the Radiant order and browsers left out of the standings, with a hash in place of each player ID. |
-| `GET /api/leaderboard` | Returns up to 100 players who chose to show their name, with rank, score and puzzles finished. |
+| `GET /api/leaderboard` | Returns the top 100 players with an account, with rank, score, puzzles finished and, for those who show it, name. Someone signed in also gets their own place. |
 | `/api/auth/…` | Signs in with Discord or Google, and signs out. |
 | `/api/account…` | Returns or changes the account, saves its games, or deletes it. |
 | `POST /api/share` | Counts a Share Result press once per browser per puzzle. |

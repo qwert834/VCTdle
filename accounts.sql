@@ -1,13 +1,15 @@
 -- Optional accounts, in the D1 database vctdle-results. Safe to run again:
 --   npx wrangler d1 execute vctdle-results --remote --file accounts.sql
 -- player is the id the account's results are saved under in results.sql. claimed turns to 1 once a browser's
--- own id has been taken over. board: 0 is off the leaderboard, 1 is on it, -1 was removed by us and stays off.
+-- own id has been taken over. board: 0 is Anonymous on the leaderboard, 1 shows the name, -1 was removed by us and stays off.
 CREATE TABLE IF NOT EXISTS accounts (
   id TEXT PRIMARY KEY,
   player TEXT NOT NULL UNIQUE,
   claimed INTEGER NOT NULL DEFAULT 0,
   name TEXT COLLATE NOCASE UNIQUE,
   board INTEGER NOT NULL DEFAULT 0 CHECK (board IN (-1, 0, 1)),
+  picture TEXT, -- an agent in intel.js
+  banner TEXT, -- a map in intel.js
   created TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

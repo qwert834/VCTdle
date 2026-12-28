@@ -175,14 +175,19 @@ async function describe(account, env) {
   return {
     providers: offered(env), signedIn: true, id: account.id, name: account.name, board: account.board === 1,
     removed: account.board === -1, linked: results.map(row => row.provider),
+    picture: account.picture ?? null, banner: account.banner ?? null,
   };
 }
 
 const NAME = /^[\p{L}\p{N}](?:[\p{L}\p{N}]|[ ._-](?=[\p{L}\p{N}])){1,18}[\p{L}\p{N}]$/u;
-const RESERVED = /vctdle|riot ?games|^(admin|moderator|valorant|isotopichero|mylifeisamovie)$/i;
+const RESERVED = /vctdle|riot ?games|^(anonymous|admin|moderator|valorant|isotopichero|mylifeisamovie)$/i;
+
+// The agent and map someone picked. The page looks them up in intel.js and ignores any it doesn't know.
+const ART = /^[a-z][a-z/ ]{1,19}$/i;
 
 async function update(account, body, env) {
-  const { name, board } = body;
+  const { name, board = account.board === 1, picture = account.picture ?? null, banner = account.banner ?? null } = body;
+  if ([picture, banner].some(art => art !== null && !(typeof art === "string" && ART.test(art)))) return json({ error: "Bad request" }, 400);
   if (typeof board !== "boolean") return json({ error: "Bad request" }, 400);
   if (board && account.board === -1) return json({ error: "Your name was removed from the leaderboard. Contact us if you think that's a mistake." }, 403);
   let clean = account.name;
@@ -193,13 +198,13 @@ async function update(account, body, env) {
   }
   if (board && !clean) return json({ error: "Pick a name first." }, 400);
   try {
-    await env.RESULTS.prepare("UPDATE accounts SET name = ?, board = CASE board WHEN -1 THEN -1 ELSE ? END WHERE id = ?")
-      .bind(clean, Number(board), account.id).run();
+    await env.RESULTS.prepare("UPDATE accounts SET name = ?, board = CASE board WHEN -1 THEN -1 ELSE ? END, picture = ?, banner = ? WHERE id = ?")
+      .bind(clean, Number(board), picture, banner, account.id).run();
   } catch (error) {
     if (/UNIQUE/i.test(String(error?.message))) return json({ error: "Someone already has that name." }, 409);
     throw error;
   }
-  return json(await describe({ ...account, name: clean, board: account.board === -1 ? -1 : Number(board) }, env));
+  return json(await describe({ ...account, name: clean, picture, banner, board: account.board === -1 ? -1 : Number(board) }, env));
 }
 
 // Finished games stay in the totals, like any browser's, but nothing connects them to a person any more.
@@ -323,18 +328,23 @@ export async function refuseResult(request, env) {
 /* ---------- The leaderboard ---------- */
 
 const BOARD_SIZE = 100;
-// Career's standings, for the players who chose a name. Scores refresh with Career, about every 15 minutes. Names
-// are read each time, so leaving the board takes effect at once.
+// Career's standings, for players with an account. Scores refresh with Career, about every 15 minutes. Names are
+// read each time, so hiding one takes effect at once. Someone who hides theirs has no name, picture or banner here:
+// the page calls them Anonymous. you is the place on this list of whoever is asking, which only they are told.
 async function leaderboard(request, env) {
   if (request.method !== "GET") return json({ error: "Use GET" }, 405);
-  const [{ data }, { results }] = await Promise.all([
+  const [{ data }, { results }, mine] = await Promise.all([
     careerSnapshot(env.RESULTS, env.SCHEDULE.puzzles, Date.now()),
-    env.RESULTS.prepare("SELECT id, name FROM accounts WHERE board = 1 AND name IS NOT NULL").all(),
+    env.RESULTS.prepare(`SELECT id, CASE board WHEN 1 THEN name END AS name, CASE board WHEN 1 THEN picture END AS picture,
+      CASE board WHEN 1 THEN banner END AS banner FROM accounts WHERE board >= 0`).all(),
+    signedIn(request, env.RESULTS),
   ]);
-  const names = new Map(results.map(row => [row.id, row.name]));
-  const players = data.accounts.filter(([id]) => names.has(id)).map(([id, place, level, score, played]) =>
-    ({ name: names.get(id), place, level, score, played }));
-  return json({ total: players.length, players: players.slice(0, BOARD_SIZE) });
+  const shown = new Map(results.map(({ id, ...row }) => [id, row]));
+  const listed = data.accounts.filter(([id]) => shown.has(id));
+  const players = listed.slice(0, BOARD_SIZE).map(([id, place, level, score, played]) =>
+    ({ ...shown.get(id), place, level, score, played }));
+  const you = mine ? listed.findIndex(([id]) => id === mine.id) + 1 : 0;
+  return json({ total: listed.length, players, ...(you && { you }) });
 }
 
 /* ---------- Routes ---------- */

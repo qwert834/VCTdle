@@ -119,10 +119,11 @@ async function placements(ranked) {
 }
 
 // Where the players with an account stand, for the leaderboard: account, place, rank from 1 to 9, average score as
-// Career shows it, and puzzles finished. This stays on the server, because not everyone wants their name shown.
+// Career shows it, and puzzles finished. This stays on the server,
+// because the ids would tell who is Anonymous.
 async function accountPlaces(db, ranked, groups, bonusPerGame) {
   let owners;
-  try { owners = new Map((await db.prepare("SELECT id, player FROM accounts WHERE board = 1").all()).results.map(row => [row.player, row.id])); }
+  try { owners = new Map((await db.prepare("SELECT id, player FROM accounts WHERE board >= 0").all()).results.map(row => [row.player, row.id])); }
   catch { return []; } // accounts.sql hasn't been run
   const levels = new Map();
   let beaten = ranked.length;

@@ -92,7 +92,7 @@ test("signing in uses state and PKCE, keeps only the provider's id, and works ag
   const hash = Buffer.from(await crypto.subtle.digest("SHA-256", Buffer.from(sent.get("code_verifier")))).toString("base64url");
   assert.equal(hash, to.searchParams.get("code_challenge"));
   const { id, ...account } = await a.me();
-  assert.deepEqual(account, { providers: ["discord", "google"], signedIn: true, name: null, board: false, removed: false, linked: ["discord"] });
+  assert.deepEqual(account, { providers: ["discord", "google"], signedIn: true, name: null, board: false, removed: false, linked: ["discord"], picture: null, banner: null });
 
   const token = a.jar.get("__Host-vctdle-session");
   const everything = JSON.stringify(["accounts", "identities", "sessions"].map(table => sql.prepare("SELECT * FROM " + table).all()));
@@ -251,7 +251,7 @@ test("public names are checked and unique, and moderation sticks", async t => {
   await a.signIn("discord", "1");
   await b.signIn("discord", "2");
   const set = async (who, body) => (await who.post("/api/account", body)).status;
-  for (const name of ["", "ab", "x".repeat(21), " - ", "a  b", "<b>hi</b>", "VCTdle team", "admin", "a\u200bbc", 5]) assert.equal(await set(a, { name, board: true }), 400, String(name));
+  for (const name of ["", "ab", "x".repeat(21), " - ", "a  b", "<b>hi</b>", "VCTdle team", "admin", "Anonymous", "a\u200bbc", 5]) assert.equal(await set(a, { name, board: true }), 400, String(name));
   assert.equal(await set(a, { board: true }), 400);
   assert.equal(await set(a, { name: "Demo One", board: true }), 200);
   assert.equal(await set(b, { name: "demo one", board: true }), 409);
@@ -263,7 +263,29 @@ test("public names are checked and unique, and moderation sticks", async t => {
   assert.equal((await a.me()).removed, true);
 });
 
-test("the leaderboard only shows players who chose to be on it, in Career's order", async t => {
+test("a picture and banner are saved, shown on the leaderboard and checked", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
+  const { env } = fixture(t);
+  const a = visitor(env);
+  await a.signIn("discord", "1");
+  await a.sync({ player: browser("a"), games: puzzles.map(p => ({ puzzle: p.id, game: win(p.id) })) });
+  const set = async body => (await a.post("/api/account", body)).status;
+  assert.equal(await set({ name: "Painter", board: true }), 200);
+  assert.equal(await set({ picture: "KAY/O", banner: "Icebox" }), 200);
+  const look = ({ name, board, picture, banner }) => [name, board, picture, banner];
+  assert.deepEqual(look(await a.me()), ["Painter", true, "KAY/O", "Icebox"]); // the name and board stay
+  const [player] = (await (await a.send("/api/leaderboard")).json()).players;
+  assert.deepEqual([player.name, player.picture, player.banner, player.id], ["Painter", "KAY/O", "Icebox", undefined]);
+  for (const bad of ["", "<img>", "https://example.test/x.png", "x".repeat(21), 5, {}]) {
+    assert.equal(await set({ picture: bad }), 400, String(bad));
+    assert.equal(await set({ banner: bad }), 400, String(bad));
+  }
+  assert.equal(await set({ name: "Painter", board: true }), 200); // saving the name keeps the look
+  assert.equal(await set({ banner: null }), 200);
+  assert.deepEqual(look(await a.me()), ["Painter", true, "KAY/O", null]);
+});
+
+test("the leaderboard follows Career's order and only names players who chose to show it", async t => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
   const { env, sql } = fixture(t);
   const people = [["1", "Slow", 5], ["2", "Fast", 0], ["3", "Shy", 1], ["4", "Middle", 2]];
@@ -272,19 +294,26 @@ test("the leaderboard only shows players who chose to be on it, in Career's orde
     const who = visitor(env);
     await who.signIn("discord", id);
     await who.sync({ player: browser("abcd"[i]), games: puzzles.map(p => ({ puzzle: p.id, game: win(p.id, misses) })) });
-    await who.post("/api/account", { name, board: name !== "Shy" });
+    await who.post("/api/account", { name, board: name !== "Shy", picture: "Sage", banner: "Icebox" });
     visitors.push(who);
   }
-  const board = async () => (await visitor(env).send("/api/leaderboard")).json();
+  const board = async (who = visitor(env)) => (await who.send("/api/leaderboard")).json();
   const shown = await board();
   assert.deepEqual(shown.players.map(({ name, place, score, played }) => [name, place, score, played]),
-    [["Fast", 1, -2, 5], ["Middle", 3, 0, 5], ["Slow", 4, 3, 5]]);
+    [["Fast", 1, -2, 5], [null, 2, -1, 5], ["Middle", 3, 0, 5], ["Slow", 4, 3, 5]]);
+  assert.deepEqual([shown.players[1].picture, shown.players[1].banner, shown.players[0].picture], [null, null, "Sage"]);
+  // Only the person asking learns which one is them.
+  assert.equal(shown.you, undefined);
+  assert.deepEqual([(await board(visitors[2])).you, (await board(visitors[0])).you], [2, 4]);
   assert.ok(!JSON.stringify(shown).includes("Shy") && !/[abcd]{24}/.test(JSON.stringify(shown)));
   // Career's public standings say nothing about accounts.
   const standings = await (await careerRanks(new Request(origin + "/api/career"), env.RESULTS, puzzles)).json();
   assert.equal(standings.accounts, undefined);
-  await visitors[1].post("/api/account", { board: false }); // leaving works at once, without waiting for new standings
-  assert.deepEqual((await board()).players.map(p => p.name), ["Middle", "Slow"]);
+  await visitors[1].post("/api/account", { board: false }); // hiding works at once, without waiting for new standings
+  assert.deepEqual((await board()).players.map(p => p.name), [null, null, "Middle", "Slow"]);
+  sql.exec("UPDATE accounts SET board = -1, name = NULL WHERE name = 'Slow'"); // removed by us: not listed at all
+  const after = await board(visitors[0]);
+  assert.deepEqual([after.players.map(p => p.name), after.total, after.you], [[null, null, "Middle"], 3, undefined]);
   sql.exec("DROP TABLE accounts");
   sql.exec("DELETE FROM saved_report");
   assert.equal((await careerRanks(new Request(origin + "/api/career"), env.RESULTS, puzzles)).status, 200); // Career works without accounts.sql

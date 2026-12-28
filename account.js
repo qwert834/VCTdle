@@ -14,7 +14,7 @@
   const GUEST = MINE + "guest"; // games someone chose to keep out of the account, until it signs out
   const PLAYER = MINE + "player";
   // What belongs to whoever is playing. Settings such as the theme and volume stay with the browser.
-  const PERSONAL = /^guess-the-pro:(daily:|started:|sent:|shared:|player$|career-means)/;
+  const PERSONAL = /^guess-the-pro:(daily:|started:|sent:|shared:|player$|rank$|career-means)/;
   const LABELS = { discord: "Discord", google: "Google" };
 
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -22,7 +22,10 @@
     const text = JSON.stringify(value);
     try { localStorage.setItem(key, text); return localStorage.getItem(key) === text; } catch { return false; }
   };
-  const say = (text, where = "account-note") => { $(where).textContent = text; };
+  const say = (text, where = "account-note", good = false) => {
+    $(where).textContent = text;
+    $(where).classList.toggle("good", good);
+  };
 
   const { released, puzzle } = rules.schedule(window.PUZZLES, rules.dayKey(), location.hash);
   if (!puzzle) return;
@@ -170,7 +173,7 @@
       const { games } = await ask("/api/account/sync", { all: true });
       if (!games.length) return await adopt(true);
       state = "choose";
-      say(`This browser has ${mine} saved ${mine === 1 ? "game" : "games"} from before you signed in. Add ${mine === 1 ? "it" : "them"} to your account?`, "account-choose-text");
+      say(`This browser has ${mine} saved ${mine === 1 ? "game" : "games"} from before you signed in`, "account-choose-text");
       render();
       open();
     } catch (error) {
@@ -181,33 +184,139 @@
 
   /* ---------- The account dialog ---------- */
 
-  const open = () => { if (!$("account").open && !document.querySelector("dialog[open]")) $("account").showModal(); };
+  const open = () => { if (!document.querySelector("dialog[open]")) document.dispatchEvent(new Event("vct-account")); };
   const signInLink = (provider, link) =>
     `/api/auth/${provider}?${link ? "link&" : ""}${location.hash ? "puzzle=" + puzzle.number : ""}`;
 
+  // A name that is too wide for the button gets smaller letters.
+  function fitName() {
+    const name = $("me-name");
+    name.style.removeProperty("--fit");
+    if (name.scrollWidth > name.clientWidth) name.style.setProperty("--fit", Math.floor(98 * name.clientWidth / name.scrollWidth) / 100);
+  }
+  new ResizeObserver(fitName).observe($("me-name").parentElement);
+  document.fonts.ready.then(fitName);
+
   function render() {
     const { providers, signedIn } = me;
-    const button = $("account-open");
-    button.hidden = !providers.length;
-    button.classList.toggle("on", signedIn);
+    if (providers.length) {
+      say("Account", "stats-title");
+      say(signedIn ? me.name || "Player" : "Guest", "me-name");
+      fitName();
+      say(signedIn ? me.name || "No name yet" : "Guest", "profile-name");
+    }
+    $("profile-name").hidden = !providers.length;
+    $("look-open").hidden = !signedIn;
+    dress($("career-emblem").parentElement, me);
+    showBanner(document.querySelector(".career-top"), me.banner);
+    showPicture($("me-picture"), me.picture);
+    $("me-emblem").classList.toggle("small", !$("me-picture").hidden);
+    $("stats").classList.toggle("choosing", state === "choose");
     for (const node of document.querySelectorAll("[data-accounts]")) node.hidden = !providers.length;
-    $("account-out").hidden = signedIn;
+    $("account-out").hidden = signedIn || !providers.length;
     $("account-in").hidden = !signedIn || state === "choose";
     $("account-choose").hidden = state !== "choose";
-    $("account-expired").hidden = state !== "expired";
+    say(state === "expired" ? "You've been signed out" : "Keep your career", "account-pitch");
+    say(state === "expired" ? "Sign in again to keep saving your games. The ones in this browser are still here."
+      : "Sign in to have your games, streak and rank on every device, and get a place on the leaderboard.", "account-why");
     $("account-providers").replaceChildren(...providers.map(provider =>
-      el("a", { className: "pill filled", href: signInLink(provider), textContent: "Continue with " + LABELS[provider] })));
+      el("a", { className: "provider " + provider, href: signInLink(provider) }, logo(provider), "Continue with " + LABELS[provider])));
     if (!signedIn) return;
-    $("account-state").textContent = state === "saved" ? "Your games are saved to your account."
-      : state === "waiting" ? "Your latest games aren't saved to your account yet. We'll try again." : "Saving your games…";
-    $("account-linked").replaceChildren(...me.linked.map(provider => el("li", { textContent: LABELS[provider] + " · connected" })),
-      ...providers.filter(provider => !me.linked.includes(provider)).map(provider =>
-        el("li", {}, el("a", { href: signInLink(provider, true), textContent: "Connect " + LABELS[provider] }))));
+    $("account-state").className = state;
+    $("account-state").textContent = state === "saved" ? "Your games are saved to your account"
+      : state === "waiting" ? "Your latest games aren't saved yet. We'll try again." : "Saving your games…";
+    $("account-linked").replaceChildren(...providers.map(provider => el("li", { className: provider },
+      logo(provider), el("span", { textContent: LABELS[provider] }), me.linked.includes(provider)
+        ? el("small", { textContent: "Connected" })
+        : el("a", { className: "pill", href: signInLink(provider, true), textContent: "Connect", ariaLabel: "Connect " + LABELS[provider] }))));
   }
+  const logo = provider => el("img", { src: `icons/${provider}.svg`, alt: "" });
   function fillForm() {
     $("account-name").value = me.name ?? "";
     $("account-board").checked = !!me.board;
+    $("account-board").disabled = !!me.removed;
+    if (me.removed) say("Your name was removed from the leaderboard. Contact us if you think that's a mistake.", "account-board-hint");
   }
+
+  /* ---------- The picture and banner ---------- */
+
+  // An agent and a map from intel.js, by name
+  const artOf = (kind, name) => {
+    const all = window.INTEL?.[kind] ?? {};
+    return typeof name === "string" && Object.hasOwn(all, name) ? `https://media.valorant-api.com/${kind}/${all[name]}/` : "";
+  };
+  // The full picture is 400 KB, so only the big profile picture uses it. The small one is 64 pixels wide.
+  const SMALL = "minimapportrait.png", FULL = "displayicon.png";
+  function showPicture(img, name, file = SMALL) {
+    const art = artOf("agents", name);
+    img.hidden = !art;
+    if (art) img.src = art + file; else img.removeAttribute("src");
+  }
+  // Puts the banner behind a profile, and the picture in it.
+  function showBanner(box, banner) {
+    const map = artOf("maps", banner), back = box.querySelector(".banner-art");
+    box.classList.toggle("banner", !!map);
+    back.hidden = !map;
+    if (map) back.src = map + "splash.png"; else back.removeAttribute("src");
+  }
+  function dress(profile, { picture, banner }) {
+    if (!profile.querySelector(".picture")) profile.prepend(el("img", { className: "banner-art", alt: "" }), el("img", { className: "picture", alt: "" }));
+    showBanner(profile, banner);
+    showPicture(profile.querySelector(".picture"), picture, FULL);
+  }
+
+  let look = {};
+  function drawLook() {
+    const preview = $("look-preview");
+    dress(preview, look);
+    preview.querySelector("img:not(.picture, .banner-art)").src = $("career-emblem").src;
+    preview.querySelector("strong").textContent = $("profile-name").textContent;
+    for (const button of document.querySelectorAll(".look-choices button")) {
+      button.setAttribute("aria-pressed", String((look[button.dataset.part] ?? "") === button.value));
+    }
+  }
+  function choices(part, kind, file, none) {
+    const make = (name, art) => {
+      const button = el("button", { type: "button", value: name, title: name || none }, art, el("span", { textContent: name || none }));
+      button.dataset.part = part;
+      button.addEventListener("click", () => { look[part] = name || null; drawLook(); });
+      return button;
+    };
+    return [
+      make("", part === "picture" ? el("img", { alt: "", src: $("career-emblem").src }) : ""),
+      ...Object.keys(window.INTEL?.[kind] ?? {}).map(name => make(name, el("img", { alt: "", loading: "lazy", src: artOf(kind, name) + file }))),
+    ];
+  }
+  function showChoices(id) {
+    for (const tab of document.querySelectorAll(".look-tabs button")) {
+      tab.setAttribute("aria-pressed", String(tab.dataset.shows === id));
+      $(tab.dataset.shows).hidden = tab.dataset.shows !== id;
+    }
+    document.querySelector(".look-choices").scrollTop = 0;
+  }
+  for (const tab of document.querySelectorAll(".look-tabs button")) tab.addEventListener("click", () => showChoices(tab.dataset.shows));
+  $("look-open").addEventListener("click", () => {
+    look = { picture: me.picture, banner: me.banner };
+    showChoices("look-pictures");
+    say("", "look-note");
+    $("look-pictures").replaceChildren(...choices("picture", "agents", SMALL, "My rank"));
+    $("look-banners").replaceChildren(...choices("banner", "maps", "listviewicon.png", "None"));
+    drawLook();
+  });
+  $("look-save").addEventListener("click", async () => {
+    $("look-save").disabled = true;
+    say("", "look-note");
+    try {
+      me = await ask("/api/account", { picture: look.picture ?? null, banner: look.banner ?? null });
+      render();
+      $("look").close();
+      open();
+    } catch (error) {
+      if (error.status === 401) failed(error);
+      say(error.message, "look-note");
+    }
+    $("look-save").disabled = false;
+  });
 
   // Runs a button's work once at a time, and shows what went wrong under it.
   function onPress(id, work) {
@@ -230,7 +339,7 @@
       me = await ask("/api/account", { board, ...(name && { name }) });
       fillForm();
       render();
-      say(me.board ? `Saved. ${me.name} shows on the leaderboard within 15 minutes of finishing 5 puzzles.` : "Saved. You're not on the leaderboard.");
+      say(me.board ? `Saved. ${me.name} shows on the leaderboard within 15 minutes of finishing 5 puzzles.` : me.removed ? "Saved." : "Saved. You're Anonymous on the leaderboard.", "account-note", true);
     } catch (error) {
       if (error.status === 401) failed(error);
       say(error.message);
@@ -249,7 +358,7 @@
     location.reload();
   });
   const confirmDelete = on => {
-    $("account-delete").hidden = on;
+    document.querySelector("#stats .leave").hidden = on;
     $("account-confirm").hidden = !on;
     if (on) $("account-keep").focus();
   };
@@ -261,7 +370,7 @@
     try { localStorage.removeItem(OWNER); localStorage.removeItem(GUEST); } catch { /* storage is off */ }
     location.reload();
   });
-  $("account").addEventListener("close", () => { confirmDelete(false); say(""); });
+  $("stats").addEventListener("close", () => { confirmDelete(false); say(""); });
 
   /* ---------- The leaderboard ---------- */
 
@@ -270,21 +379,32 @@
     const list = $("board-list");
     list.replaceChildren();
     say("Loading…", "board-note");
+    say(!me.signedIn ? "Sign in to join the leaderboard." : me.removed ? "You're not on the leaderboard." : "", "board-you");
+    say(!me.signedIn ? "Sign in" : me.removed ? "Account" : me.board ? "Edit name" : "Show my name", "board-account");
+    $("board-account").classList.toggle("filled", !me.board);
     try {
-      const { players } = await ask("/api/leaderboard");
-      list.replaceChildren(...players.map(({ name, level, score, played }, i) => {
+      const { players, total, you } = await ask("/api/leaderboard");
+      list.replaceChildren(...players.map(({ name, level, score, played, picture, banner }, i) => {
         const tier = window.VCTDifficulty.MODEL.levels[level - 1].label;
         const row = el("li", {},
           el("span", { className: "board-place", textContent: i + 1 }),
-          el("img", { src: `${RANK_ICONS}/${Math.min(3 * level + 2, 27)}/largeicon.png`, alt: tier, title: tier, loading: "lazy" }),
-          el("strong", { textContent: name }),
+          el("span", { className: "board-art" }, el("img", { className: "board-picture", alt: "", loading: "lazy" }),
+            el("img", { src: `${RANK_ICONS}/${Math.min(3 * level + 2, 27)}/largeicon.png`, alt: "", loading: "lazy" })),
+          el("span", { className: "board-name" }, el("strong", { textContent: name ?? "Anonymous", className: name ? "" : "unnamed" }), el("small", { textContent: tier })),
+          el("span", { className: "board-played", textContent: played }),
           el("span", { className: "board-score", textContent: score.toLocaleString(undefined, {
-            signDisplay: "exceptZero", minimumFractionDigits: 2, maximumFractionDigits: 2 }) }),
-          el("small", { textContent: `${played} played` }));
-        if (me.board && name === me.name) row.setAttribute("aria-current", "true");
+            signDisplay: "exceptZero", minimumFractionDigits: 2, maximumFractionDigits: 2 }) }));
+        showPicture(row.querySelector(".board-picture"), picture);
+        const map = artOf("maps", banner);
+        if (map) row.append(el("img", { className: "board-banner", alt: "", loading: "lazy", src: map + "listviewicon.png" }));
+        if (i + 1 === you) row.setAttribute("aria-current", "true");
         return row;
       }));
-      say(players.length ? "" : "Nobody is on the leaderboard yet. Sign in and pick a name to be the first.", "board-note");
+      say(players.length ? "" : "Nobody is on the leaderboard yet. You could be the first.", "board-note");
+      if (me.signedIn && !me.removed) {
+        say(you ? `You're #${you} of ${total}${me.board ? "" : ", as Anonymous"}`
+          : `You'll show up${me.board ? "" : " as Anonymous"} within 15 minutes of finishing 5 puzzles.`, "board-you");
+      }
     } catch (error) { say(error.message, "board-note"); }
   }
   for (const button of document.querySelectorAll('[data-opens="leaderboard"]')) button.addEventListener("click", showBoard);
@@ -302,7 +422,7 @@
     if (!me.signedIn && read(OWNER)) state = "expired";
     render();
     if (Object.hasOwn(MESSAGES, outcome ?? "")) {
-      say(MESSAGES[outcome]);
+      say(MESSAGES[outcome], "account-note", outcome === "linked");
       open();
     }
     if (!me.signedIn) return;

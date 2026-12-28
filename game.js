@@ -836,7 +836,7 @@
 
   function careerRow(p, saved, byKey) {
     const { status, archive, completed, count } = rules.careerResult(saved);
-    const link = puzzleLink(p, $("stats"));
+    const link = puzzleLink(p, $("history"));
     link.className = "career-row";
     const face = el("span", { className: "face" });
     const agent = p.agent?.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -886,26 +886,53 @@
   }
   $("career-filter").addEventListener("change", filterHistory);
 
-  const rankHelp = $("rank-help"), rankTip = $("rank-tip");
-  rankHelp.addEventListener("pointerenter", e => {
-    if (e.pointerType === "mouse") rankTip.hidden = false;
-  });
-  rankHelp.parentElement.addEventListener("pointerleave", () => {
-    if (document.activeElement !== rankHelp) rankTip.hidden = true;
-  });
-  rankHelp.addEventListener("focus", () => { rankTip.hidden = false; });
-  rankHelp.addEventListener("click", () => { rankHelp.focus(); rankTip.hidden = false; });
-  rankHelp.addEventListener("blur", () => { rankTip.hidden = true; });
-  $("stats").addEventListener("keydown", e => {
-    if (e.key === "Escape" && !rankTip.hidden) {
-      e.preventDefault();
-      rankTip.hidden = true;
+  // The account screen and the career window both show the rank and its explanation.
+  const RANKED = ["career", "history"];
+  const sayRank = (text, part) => { for (const place of RANKED) say(text, `${place}-${part}`); };
+  function showRank(text, level = 0, top = "") {
+    sayRank(text, "tier");
+    sayRank(top, "top");
+    for (const place of RANKED) {
+      $(`${place}-tier`).dataset.level = level;
+      $(`${place}-emblem`).src = level ? rankIcon(level - 1) : placementIcon;
     }
-  });
-  $("stats").addEventListener("close", () => {
-    historyRanks.disconnect();
-    rankTip.hidden = true;
-  });
+  }
+  const markOut = out => { for (const id of ["stats-title", "history-title"]) $(id).classList.toggle("out", out); };
+
+  $("history-tip").textContent = $("career-tip").textContent;
+  for (const rankTip of document.querySelectorAll(".rank-tip")) {
+    const rankHelp = rankTip.previousElementSibling, dialog = rankTip.closest("dialog");
+    rankHelp.addEventListener("pointerenter", e => {
+      if (e.pointerType === "mouse") rankTip.hidden = false;
+    });
+    rankHelp.parentElement.addEventListener("pointerleave", () => {
+      if (document.activeElement !== rankHelp) rankTip.hidden = true;
+    });
+    rankHelp.addEventListener("focus", () => { rankTip.hidden = false; });
+    rankHelp.addEventListener("click", () => { rankHelp.focus(); rankTip.hidden = false; });
+    rankHelp.addEventListener("blur", () => { rankTip.hidden = true; });
+    dialog.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !rankTip.hidden) {
+        e.preventDefault();
+        rankTip.hidden = true;
+      }
+    });
+    dialog.addEventListener("close", () => { rankTip.hidden = true; });
+  }
+  $("history").addEventListener("close", () => historyRanks.disconnect());
+
+  // The header shows the last rank Career worked out, so that a page load rarely has to ask for it.
+  const RANK_KEY = "guess-the-pro:rank", RANK_AGE = 15 * 60_000; // the server works ranks out again this often
+  function showMe({ text = "Unranked", level = 0, top = "" } = {}) {
+    say(text, "me-rank");
+    say(top, "me-top");
+    $("me-rank").dataset.level = level;
+    $("me-emblem").src = level ? rankIcon(level - 1) : placementIcon;
+  }
+  function keepRank(text, level, top = "") {
+    showMe({ text, level, top });
+    save(RANK_KEY, { text, level, top, at: Date.now() });
+  }
 
   async function careerStandings(saves, signal) {
     let standings;
@@ -943,19 +970,17 @@
   let careerRequest;
   function showPlacements(played) {
     const remaining = rules.PLACEMENTS - played;
-    $("career-progress").hidden = remaining <= 0;
+    for (const place of RANKED) $(`${place}-progress`).hidden = remaining <= 0;
     if (remaining > 0) {
-      say("Unranked", "career-tier");
-      say(`Play ${remaining} more ${remaining === 1 ? "game" : "games"} to reveal your rank`, "career-progress");
-    } else say("Ranking…", "career-tier");
+      showRank("Unranked");
+      keepRank("Unranked", 0);
+      sayRank(`Play ${remaining} more ${remaining === 1 ? "game" : "games"} to reveal your rank`, "progress");
+    } else showRank("Ranking…");
   }
 
-  async function showCareerRank(allSaves, scoreTile) {
+  async function showCareerRank(allSaves, scores) {
     careerRequest?.abort();
-    const icon = $("career-emblem");
-    icon.src = placementIcon;
-    $("career-comparison").hidden = true;
-    $("stats-title").classList.remove("out");
+    markOut(false);
     const saves = rules.rankedSaves(allSaves);
     showPlacements(saves.size);
     if (!saves.size) return;
@@ -967,36 +992,46 @@
       const [data, tag] = await Promise.all([careerStandings(saves, request.signal), playerTag()]);
       if (request.signal.aborted) return;
       const { means, standings, provisional } = data;
-      $("stats-title").classList.toggle("out", !!standings?.out?.includes(tag));
+      markOut(!!standings?.out?.includes(tag));
       const rank = standings && rules.careerRank(saves, standings, tag);
       const summary = provisional ? rules.careerRank(saves, { means, groups: [] }) : rank;
       if (summary) {
-        scoreTile.textContent = summary.score.toLocaleString(undefined, {
+        const score = summary.score.toLocaleString(undefined, {
           signDisplay: "exceptZero", minimumFractionDigits: 2, maximumFractionDigits: 2,
         });
+        for (const tile of scores) tile.textContent = score;
       }
       if (saves.size < rules.PLACEMENTS) return;
       if (!rank?.level) {
-        say(standings ? "Rank pending" : "Rank unavailable", "career-tier");
+        showRank(standings ? "Rank pending" : "Rank unavailable");
         return;
       }
-      icon.src = rankIcon(rank.level - 1);
       const tier = window.VCTDifficulty.MODEL.levels[rank.level - 1].label;
-      say(rank.placement ? `${tier} #${rank.placement}` : tier, "career-tier");
-      say(rank.percent.toLocaleString(undefined, { maximumFractionDigits: 1 }) + "%", "career-percentile");
-      $("career-comparison").hidden = false;
+      const place = rank.placement ? `${tier} #${rank.placement}` : tier;
+      // Beating 39.2% of players is the top 61%. It rounds up, and only shows a decimal inside the top 1%.
+      const above = 100 - rank.percent;
+      const top = `Top ${above > 1 ? Math.ceil(above) : Math.max(0.1, Math.ceil(above * 10) / 10)}%`;
+      showRank(place, rank.level, top);
+      keepRank(place, rank.level, top);
     } catch {
-      if (saves.size >= rules.PLACEMENTS && !request.signal.aborted) say("Rank unavailable", "career-tier");
+      if (saves.size >= rules.PLACEMENTS && !request.signal.aborted) showRank("Rank unavailable");
     }
   }
 
   function renderStats() {
     const saves = careerSaves();
     const s = rules.stats(released, today, p => saves.get(p));
-    showNumbers("numbers", [["Played", s.played], ["+/- vs. Average", "—"], ["Daily streak", s.streak], ["Best streak", s.best]]);
-    const scoreTile = $("numbers").children[1];
-    scoreTile.title = "Your guesses minus the puzzle average. Giving up scores at least +5. Lower is better.";
-    showCareerRank(saves, scoreTile.querySelector("strong"));
+    const scores = ["numbers", "history-numbers"].map(id => {
+      showNumbers(id, [["Played", s.played], ["+/- vs. Average", "—"], ["Daily streak", s.streak], ["Best streak", s.best]]);
+      const tile = $(id).children[1];
+      tile.title = "Your guesses minus the puzzle average. Giving up scores at least +5. Lower is better.";
+      return tile.querySelector("strong");
+    });
+    showCareerRank(saves, scores);
+  }
+
+  function renderHistory() {
+    const saves = careerSaves();
     const byKey = new Map(players.map(p => [p.key, p]));
     $("career-list").replaceChildren(...released.map(p => careerRow(p, saves.get(p), byKey)));
     $("career-filter").value = "All";
@@ -1168,7 +1203,6 @@
   let opened = 0; // how many are unlocked on the page
   let clue; // the one on screen
   let video; // made once the clip is unlocked, so that it can't load before then
-  let namesShown = false;
 
   let stopIntel = () => {};
   function startIntel() {
@@ -1229,7 +1263,6 @@
     if (!over()) return;
     showClue("video");
     if (!video?.canReveal) return;
-    namesShown = true;
     video.showNames(true, replay);
     renderClues();
     if (replay) scrollTo({ top: 0, behavior: "smooth" });
@@ -1241,8 +1274,6 @@
       button.setAttribute("aria-pressed", String(button.dataset.clue === clue));
     }
     const next = available[unlocked().length];
-    $("names").hidden = !over() || !video?.canReveal;
-    $("names").textContent = namesShown ? "Hide names" : "Show names";
     $("hint").textContent = clue !== "video"
       ? next === "video" ? "A wrong guess or a skip unlocks the clip." : ""
       : canUnmute()
@@ -1262,17 +1293,7 @@
     button.addEventListener("click", () => showClue(name));
     return button;
   }));
-  $("video").addEventListener("maskchange", () => {
-    namesShown = false;
-    renderClues();
-  });
-  $("names").addEventListener("click", () => {
-    if (!over() || !video?.canReveal) return;
-    showClue("video");
-    namesShown = !namesShown;
-    video.showNames(namesShown);
-    renderClues();
-  });
+  $("video").addEventListener("maskchange", renderClues);
 
   /* ---------- After the game ---------- */
 
@@ -1306,6 +1327,7 @@
       button.closest("dialog")?.close(); // one dialog at a time
       if (button.dataset.opens === "reward") return openReward();
       if (button.dataset.opens === "stats") renderStats();
+      if (button.dataset.opens === "history") renderHistory();
       if (button.dataset.opens === "archive") renderArchive();
       // A hint for those who came from the bottom of the page, while the spike is there to click
       if (button.dataset.opens === "artwork") {
@@ -1315,6 +1337,13 @@
       if (button.dataset.careerSource) sendOnce("career-visit", button.dataset.careerSource);
     });
   }
+  document.addEventListener("vct-account", () => { // from account.js, when it has something to say
+    renderStats();
+    $("stats").showModal();
+  });
+  const keptRank = load(RANK_KEY, {});
+  showMe(keptRank);
+  if (rules.rankedSaves(careerSaves()).size >= rules.PLACEMENTS && !(Date.now() - keptRank.at < RANK_AGE)) renderStats();
   for (const dialog of document.querySelectorAll("dialog")) {
     // A click on the dialog's own padding also targets the dialog, so check it landed outside.
     dialog.addEventListener("click", (e) => {

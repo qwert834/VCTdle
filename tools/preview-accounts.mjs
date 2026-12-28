@@ -29,7 +29,7 @@ for (let i = 0; i < 40; i++) {
   for (const p of released.slice(0, 8)) {
     sql.prepare("INSERT INTO results (puzzle, player, guesses, solved, finished) VALUES (?, ?, ?, 1, ?)").run(p.id, player, 2 + (i * 7 + p.id) % 9, p.date + " 18:00:00");
   }
-  if (i % 3 === 0) sql.prepare("INSERT INTO accounts (id, player, claimed, name, board) VALUES (?, ?, 1, ?, 1)").run("demo" + i, player, "Demo player " + i);
+  if (i % 3 === 0) sql.prepare("INSERT INTO accounts (id, player, claimed, name, board) VALUES (?, ?, 1, ?, ?)").run("demo" + i, player, "Demo player " + i, i % 2);
 }
 sql.exec("INSERT INTO totals SELECT puzzle, COUNT(*), SUM(solved), SUM(guesses), '{}' FROM results GROUP BY puzzle");
 
