@@ -39,7 +39,7 @@ window.PUZZLES = [
     event: "Esports World Cup 2026",
     player: { id: "45494", name: "Proxh", team: "Gentle Mates", region: "EMEA", country: "Turkey", role: "Controller" },
     agent: "Omen", map: "Haven", still: "stills/67.jpg",
-    clip: { file: "clips/clip-067.mp4", reveal: "clips/batch 1/clip-067-unblurred.mp4", start: 0, end: 24.1, censored: true },
+    clip: { file: "clips/clip-067.mp4", reveal: "clips/batch 1/clip-067-unblurred.mp4", start: 0, end: 20.1, censored: true },
     summary: "Proxh won a 1v4 in round 22 for Gentle Mates against NRG on Haven, Esports World Cup 2026.",
     stats: [["ACS", "173"], ["K:D", "1.01"], ["ADR", "108.7"], ["Most kills", "26"]],
   },
