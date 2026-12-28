@@ -1218,7 +1218,8 @@
     if (n > rows.length) rows.unshift(`… ${n - rows.length} earlier ${n - rows.length === 1 ? "turn" : "turns"}`);
     const link = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname)
       ? [] : [location.origin + location.pathname + "?s#" + puzzle.number];
-    return [`VCTdle #${puzzle.number}`, ...rows, ...link].join("\n");
+    const title = `VCTdle #${puzzle.number}` + (solved() && n === 1 ? " - One Tap" : "");
+    return [title, ...rows, ...link].join("\n");
   }
 
   async function share(where) {
