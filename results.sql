@@ -86,6 +86,12 @@ INSERT OR REPLACE INTO totals (puzzle, players, solved, guesses, picks)
     (SELECT json_group_object(pro, n) FROM (SELECT pro, COUNT(*) AS n FROM picks WHERE picks.puzzle = results.puzzle GROUP BY pro))
   FROM results GROUP BY puzzle;
 
+-- Manual standings exclusions persist independently of automated checks.
+CREATE TABLE IF NOT EXISTS career_exclusions (
+  player TEXT PRIMARY KEY,
+  added TEXT NOT NULL DEFAULT (datetime('now'))
+) WITHOUT ROWID;
+
 -- ID 1 caches private analytics for a minute. ID 2 caches career score counts for 15 minutes.
 CREATE TABLE IF NOT EXISTS saved_report (
   id INTEGER PRIMARY KEY,

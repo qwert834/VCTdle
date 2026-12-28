@@ -742,3 +742,25 @@ test("legacy null predictions use the initial rank and new saves require a manua
   assert.equal((await update(2,null)).status,400);
   assert.equal((await loadSchedule(db,schedule)).puzzles[0].prediction,"Radiant");
 });
+
+test("manual exclusions survive refresh and leave puzzle results intact", async () => {
+  const {db,sql} = fixture();
+  const dates = Array.from({length:5},(_,i)=>({id:i,date:"2026-12-"+(21+i)}));
+  const now = Date.parse("2026-12-26T22:00:00Z");
+  const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  for (const {id,date} of dates) {
+    for (let i=0; i<10; i++) add.run(id,"player"+i,i ? 3 : 1,1,date+" 12:00:00");
+  }
+  sql.exec("INSERT INTO career_exclusions(player) VALUES ('player0')");
+  const ranks = async time => (await careerRanks(get(),db,dates,time)).json();
+  for (const time of [now,now+900000]) {
+    const data = await ranks(time);
+    assert.deepEqual(data.out,[tagOf("player0")]);
+    assert.equal(data.top.length,0);
+    assert.equal(data.groups[0].players,9);
+    assert.equal(data.means[0],2.8);
+  }
+  sql.exec("DELETE FROM career_exclusions WHERE player='player0'");
+  assert.equal((await ranks(now+1800000)).top[0][3],tagOf("player0"));
+  sql.close();
+});
