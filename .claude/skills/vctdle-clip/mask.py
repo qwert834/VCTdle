@@ -96,7 +96,10 @@ def read(source, filters, shape, wanted=None, place=None):
         if len(steps) == 1:
             test = f"between(n\\,{runs[0][0]}\\,{runs[-1][0]})*not(mod(n-{runs[0][0]}\\,{steps.pop()}))"
         else:
-            test = "+".join(f"between(n\\,{a}\\,{b})" for a, b in runs)
+            parts = [f"between(n\\,{a}\\,{b})" for a, b in runs]
+            while len(parts) > 1:  # ffmpeg refuses one long sum, so add them up in pairs
+                parts = [f"({'+'.join(parts[i:i + 2])})" for i in range(0, len(parts), 2)]
+            test = parts[0]
         filters, limit = f"select={test},{filters}", ["-frames:v", str(len(wanted))]
     reader = subprocess.Popen(
         [FFMPEG, "-v", "error", "-i", str(source), "-map", "0:v:0", "-vf", filters, *limit,
@@ -108,6 +111,8 @@ def read(source, filters, shape, wanted=None, place=None):
             while filled < len(view) and (count := reader.stdout.readinto(view[filled:])):
                 filled += count
             if filled < len(view):
+                if reader.wait():
+                    raise RuntimeError(f"ffmpeg could not read {source}")
                 return
             yield picture
     finally:
