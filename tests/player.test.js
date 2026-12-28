@@ -36,7 +36,7 @@ function playerFor(clip, { fixedVolume = false, storage = new Map(), userAgent =
   const window = {};
   vm.runInNewContext(fs.readFileSync(require.resolve("../player.js"), "utf8"),
     {
-      window, document, Event, setTimeout, navigator: { userAgent },
+      window, document, Event, setTimeout, navigator: { userAgent }, matchMedia: () => ({ matches: true }),
       localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)) },
     });
   const player = window.createPlayer(host, { clip, blurs });
@@ -156,6 +156,49 @@ test("optional audio does not remove local masks or reveal names", () => {
   assert.equal(masked(), false);
   player.showNames(false);
   assert.equal(masked(), true);
+});
+
+test("the automatic replay turns sound on only when the unblurred file loads", async () => {
+  const { player, video, host } = playerFor({ file: "test.mp4", reveal: "clear.mp4" });
+  host.querySelector = () => null;
+  video.readyState = 2;
+  player.setAccess({ solved: true });
+  player.showNames(true, true);
+  assert.equal(video.muted, true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(video.src, "clear.mp4");
+  assert.equal(video.muted, false);
+  video.onerror();
+  assert.equal(video.src, "test.mp4");
+  assert.equal(video.muted, false);
+});
+
+test("the first reveal restores volume and later name toggles preserve manual mute", () => {
+  for (const reveal of ["clear.mp4", undefined]) {
+    const { player, video, host } = playerFor({ file: "test.mp4", reveal });
+    host.querySelector = () => null;
+    video.readyState = 0;
+    const [sound, level] = host.children.at(-1).children[3].children;
+    const [volume] = level.children;
+    player.setAccess({ solved: true });
+    assert.equal(video.muted, true);
+    volume.value = 0.4;
+    volume.oninput();
+    volume.onchange();
+    sound.onclick();
+    player.showNames(true);
+    assert.equal(video.muted, false);
+    assert.equal(video.volume, 0.4);
+    assert.equal(sound.attributes["aria-label"], "Mute");
+    player.showNames(false);
+    assert.equal(video.muted, false);
+    assert.equal(sound.attributes["aria-label"], "Mute");
+    sound.onclick();
+    assert.equal(video.muted, true);
+    player.showNames(true);
+    assert.equal(video.muted, true);
+    assert.equal(sound.attributes["aria-label"], "Unmute");
+  }
 });
 
 test("the volume slider unlocks with the sound and is remembered", async () => {
