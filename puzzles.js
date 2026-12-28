@@ -42,6 +42,7 @@ window.PUZZLES = [
     clip: { file: "clips/clip-023.mp4", reveal: "clips/batch 1/clip-023-unblurred.mp4", start: 0, end: 22.4, censored: true },
     summary: "Jamppi aced Dragon Ranger Gaming in round 15 for Team Vitality on Lotus, VCT 2026 Masters London.",
     stats: [["ACS", "171"], ["K:D", "0.87"], ["ADR", "109.0"], ["Most kills", "23"]],
+    prediction: "Platinum",
   },
   {
     id: 67,
