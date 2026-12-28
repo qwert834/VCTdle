@@ -117,6 +117,9 @@ window.INTEL = {
       place: "Shanghai, China", coordinates: "31°14'N, 121°28'E",
     },
     // VLR lists these under the city of their finals, so they leave the place out.
+    "VCT 2026 China Kickoff": {
+      logo: "https://owcdn.net/img/65dd97cea9a25.png",
+    },
     "VCT 2025 China Stage 2": {
       logo: "https://owcdn.net/img/65dd97cea9a25.png",
     },
