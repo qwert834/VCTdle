@@ -32,6 +32,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 153,
+    matchId: "542211", round: 19,
+    date: "2027-01-24",
+    title: "Five kills on Corrode",
+    event: "Valorant Champions 2025",
+    player: { id: "10971", name: "RieNs", team: "Team Heretics", region: "EMEA", country: "Turkey", role: "Initiator" },
+    agent: "Fade", map: "Corrode", still: "stills/153.jpg",
+    prediction: "Gold",
+    clip: { file: "clips/batch 2/clip-153.mp4", reveal: "clips/batch 2/clip-153-unblurred.mp4", start: 0, end: 5.9, censored: true },
+    summary: "RieNs got five kills in round 19 for Team Heretics against G2 Esports on Corrode, Valorant Champions 2025.",
+    stats: [["ACS", "226"], ["K:D", "1.14"], ["ADR", "148.9"], ["Most kills", "23"]],
+  },
+  {
     id: 152,
     matchId: "475900", round: 16,
     date: "2027-01-23",
@@ -352,7 +365,7 @@ window.PUZZLES = [
     player: { id: "49346", name: "echo", team: "Eternal Fire", region: "EMEA", country: "Turkey", role: "Sentinel" },
     agent: "Cypher", map: "Pearl", still: "stills/22.jpg",
     prediction: "Immortal",
-    clip: { file: "clips/clip-022.mp4", reveal: "clips/batch 1/clip-022-unblurred.mp4", start: 0, end: 5.3, censored: true },
+    clip: { file: "clips/clip-022.mp4", reveal: "clips/batch 1/clip-022-unblurred.mp4", start: 0, end: 5.4, censored: true },
     summary: "echo won round 13 for Eternal Fire against FUT Esports on Pearl, VCT 2026 EMEA Stage 1.",
     stats: [["ACS", "215"], ["K:D", "1.06"], ["ADR", "138.3"], ["Most kills", "25"]],
   },
