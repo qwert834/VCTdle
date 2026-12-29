@@ -32,6 +32,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 168,
+    matchId: "594741", round: 13,
+    date: "2027-02-18",
+    title: "An ace on Abyss",
+    event: "VCT 2026 EMEA Kickoff",
+    player: { id: "8044", name: "MrFaliN", team: "FUT Esports", region: "EMEA", country: "Turkey", role: "Initiator" },
+    agent: "Sova", map: "Abyss", still: "stills/168.jpg",
+    clip: { file: "clips/batch 2/clip-168.mp4", reveal: "clips/batch 2/clip-168-unblurred.mp4", start: 0, end: 12.7, censored: true },
+    summary: "MrFaliN got an ace in round 13 for FUT Esports against Gentle Mates on Abyss, VCT 2026 EMEA Kickoff.",
+    stats: [["ACS", "178"], ["K:D", "0.90"], ["ADR", "116.6"], ["Most kills", "28"]],
+    prediction: "Ascendant",
+  },
+  {
     id: 167,
     matchId: "312765", round: 20,
     date: "2027-02-17",
