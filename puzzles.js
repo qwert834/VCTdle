@@ -32,6 +32,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 169,
+    matchId: "644736", round: 21,
+    date: "2027-02-19",
+    title: "An ace on Lotus",
+    event: "VCT 2026 EMEA Stage 1",
+    player: { id: "20144", name: "LewN", team: "Karmine Corp", region: "EMEA", country: "Turkey", role: "Duelist" },
+    agent: "Neon", map: "Lotus", still: "stills/169.jpg",
+    clip: { file: "clips/batch 2/clip-169.mp4", reveal: "clips/batch 2/clip-169-unblurred.mp4", start: 0, end: 9.6, censored: true },
+    summary: "LewN got an ace in round 21 for Karmine Corp against Natus Vincere on Lotus, VCT 2026 EMEA Stage 1.",
+    stats: [["ACS", "216"], ["K:D", "0.99"], ["ADR", "140.8"], ["Most kills", "24"]],
+    prediction: "Ascendant",
+  },
+  {
     id: 168,
     matchId: "594741", round: 13,
     date: "2027-02-18",
