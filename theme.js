@@ -4,6 +4,7 @@
   "use strict";
   const KEY = "guess-the-pro:theme";
   const root = document.documentElement;
+  const switches = () => document.querySelectorAll(".theme"); // one beside the player button, one in the top bar on phones
   const isLight = () => root.dataset.theme === "light";
 
   // How far the switch's icons have turned, in degrees. It only ever goes up, so they always spin clockwise.
@@ -17,7 +18,7 @@
     root.dataset.theme = light ? "light" : "night";
     // Colours the browser's own bar on phones
     document.querySelector('meta[name="theme-color"]').content = light ? "#ece8e1" : "#0c1318";
-    document.getElementById("theme")?.setAttribute("aria-checked", String(!light));
+    for (const button of switches()) button.setAttribute("aria-checked", String(!light));
   }
 
   let saved;
@@ -25,8 +26,8 @@
   show(saved === "light");
 
   document.addEventListener("DOMContentLoaded", () => {
-    show(isLight()); // the switch exists now
-    document.getElementById("theme").addEventListener("click", () => {
+    show(isLight()); // the switches exist now
+    for (const button of switches()) button.addEventListener("click", () => {
       show(!isLight());
       try { localStorage.setItem(KEY, root.dataset.theme); } catch { /* lasts until the page is closed */ }
     });

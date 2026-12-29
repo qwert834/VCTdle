@@ -394,7 +394,23 @@
       }
     }
 
-    shown.onclick = toggle;
+    // A click on the clip plays or pauses it. A finger can't point at the clip to bring up the controls,
+    // so there a tap shows or hides them instead, and their button plays and pauses. They also hide
+    // by themselves while the clip plays, 3 seconds after they were last used.
+    const touch = matchMedia("(hover: none)");
+    let hiding;
+    function showControls(on = true) {
+      clearTimeout(hiding);
+      host.classList.toggle("clip-bare", !on);
+      if (on && touch.matches && !video.paused) hiding = setTimeout(showControls, 3000, false);
+    }
+    showControls();
+    shown.onclick = () => {
+      if (touch.matches) showControls(host.classList.contains("clip-bare"));
+      else toggle();
+    };
+    controls.onpointerdown = () => clearTimeout(hiding); // not under a finger
+    controls.onpointerup = controls.onpointercancel = controls.oninput = () => showControls();
     seek.oninput = () => seek.valueAsNumber >= end - start ? finish() : jump(seek.valueAsNumber);
     video.onloadedmetadata = () => {
       end = Math.min(clip.end ?? Infinity, video.duration);
@@ -413,12 +429,14 @@
     video.onplay = () => {
       big.hidden = true;
       showAction("Pause");
+      showControls();
       tick();
     };
     video.onpause = () => {
       if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(animation);
       else cancelAnimationFrame(animation);
       big.hidden = holding;
+      showControls();
       if (!finished) showAction("Play");
     };
     video.onvolumechange = () => {
@@ -470,6 +488,7 @@
         video.pause();
       },
       dispose() {
+        clearTimeout(hiding);
         host.onfullscreenchange = null;
         if (expanded) expandInPage(false);
         if (document.fullscreenElement === host) document.exitFullscreen().catch(() => {});

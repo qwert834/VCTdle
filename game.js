@@ -927,7 +927,7 @@
     say(text, "me-rank");
     say(top, "me-top");
     $("me-rank").dataset.level = level;
-    $("me-emblem").src = level ? rankIcon(level - 1) : placementIcon;
+    for (const emblem of document.querySelectorAll(".me-emblem")) emblem.src = level ? rankIcon(level - 1) : placementIcon;
   }
   function keepRank(text, level, top = "") {
     showMe({ text, level, top });

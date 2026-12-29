@@ -54,6 +54,11 @@
   .clip-controls { opacity: 0; transition: opacity 0.2s; }
   #video:hover .clip-controls, .clip-controls:focus-within { opacity: 1; }
 }
+/* On a touch screen, a tap on the clip hides them or brings them back (player.js) */
+@media (hover: none) {
+  .clip-controls { transition: opacity 0.2s; }
+  .clip-bare .clip-controls:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
+}
 .clip-controls {
   position: absolute;
   inset: auto 0 0;

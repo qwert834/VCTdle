@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 // Exercise the real player controls without fetching media.
-function playerFor(clip, { fixedVolume = false, storage = new Map(), userAgent = "", blurs = [[5, 5, 10, 10]] } = {}) {
+function playerFor(clip, { fixedVolume = false, storage = new Map(), userAgent = "", blurs = [[5, 5, 10, 10]], touch = false, timers = { setTimeout, clearTimeout } } = {}) {
   let video, masked;
   const context = {
     clearRect() {},
@@ -14,8 +14,14 @@ function playerFor(clip, { fixedVolume = false, storage = new Map(), userAgent =
     fillRect() { masked = true; },
   };
   function element(tag) {
+    const classes = new Set();
+    const classList = {
+      add: name => classes.add(name),
+      contains: name => classes.has(name),
+      toggle(name, on = !classes.has(name)) { classes[on ? "add" : "delete"](name); return on; },
+    };
     const node = {
-      tag, children: [], isConnected: true, classList: { add() {} }, dispatchEvent() {}, attributes: {}, style: { setProperty(name, value) { this[name] = value; } },
+      tag, children: [], isConnected: true, classList, dispatchEvent() {}, attributes: {}, style: { setProperty(name, value) { this[name] = value; } },
       setAttribute(name, value) { this.attributes[name] = value; },
       contains(other) { return this === other || this.children.includes(other); },
       append(...nodes) { this.children.push(...nodes); },
@@ -36,7 +42,7 @@ function playerFor(clip, { fixedVolume = false, storage = new Map(), userAgent =
   const window = {};
   vm.runInNewContext(fs.readFileSync(require.resolve("../player.js"), "utf8"),
     {
-      window, document, Event, setTimeout, navigator: { userAgent }, matchMedia: () => ({ matches: true }),
+      window, document, Event, ...timers, navigator: { userAgent }, matchMedia: query => ({ matches: query === "(hover: none)" ? touch : true }),
       localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)) },
     });
   const player = window.createPlayer(host, { clip, blurs });
@@ -57,6 +63,54 @@ test("Firefox on Android shows the video itself, unless names have to be covered
   assert.equal(shows(firefox), "canvas");
   assert.equal(shows(chrome, []), "canvas");
   assert.equal(shows(desktop, []), "canvas");
+});
+
+test("a tap shows or hides the controls, and a mouse click plays or pauses", () => {
+  const open = touch => {
+    const { host, video } = playerFor({ file: "test.mp4" }, { touch });
+    const [frame, , controls] = host.children;
+    let paused = 0;
+    controls.children[0].disabled = false; // the clip has loaded
+    video.paused = false;
+    video.pause = () => { paused++; };
+    frame.onclick();
+    const bare = host.classList.contains("clip-bare");
+    frame.onclick();
+    return [bare, host.classList.contains("clip-bare"), paused];
+  };
+  assert.deepEqual(open(true), [true, false, 0]);
+  assert.deepEqual(open(false), [false, false, 2]);
+});
+
+test("on a touch screen the controls hide after 3 seconds of playing", () => {
+  let waiting;
+  const timers = {
+    setTimeout(run, ms, ...args) { if (ms === 3000) waiting = () => run(...args); return ms; },
+    clearTimeout() { waiting = undefined; },
+  };
+  const open = touch => {
+    waiting = undefined;
+    const { host, video } = playerFor({ file: "test.mp4" }, { touch, timers });
+    video.requestVideoFrameCallback = () => 0;
+    video.cancelVideoFrameCallback = () => {};
+    const set = paused => { video.paused = paused; video[paused ? "onpause" : "onplay"](); };
+    return { set, controls: host.children[2], bare: () => host.classList.contains("clip-bare") };
+  };
+  const { set, controls, bare } = open(true);
+  set(false);
+  waiting();
+  assert.equal(bare(), true);
+  set(true);
+  assert.deepEqual([bare(), waiting], [false, undefined]); // a paused clip keeps them
+  set(false);
+  controls.onpointerdown();
+  assert.equal(waiting, undefined); // and so does a finger on them
+  controls.onpointerup();
+  waiting();
+  assert.equal(bare(), true);
+
+  open(false).set(false);
+  assert.equal(waiting, undefined); // a mouse shows them by pointing
 });
 
 test("fullscreen keeps the masked player and follows browser exits", async () => {

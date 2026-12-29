@@ -209,8 +209,10 @@
     $("look-open").hidden = !signedIn;
     dress($("career-emblem").parentElement, me);
     showBanner(document.querySelector(".career-top"), me.banner);
-    showPicture($("me-picture"), me.picture);
-    $("me-emblem").classList.toggle("small", !$("me-picture").hidden);
+    for (const picture of document.querySelectorAll(".me-picture")) {
+      showPicture(picture, me.picture);
+      picture.nextElementSibling.classList.toggle("small", !picture.hidden);
+    }
     $("stats").classList.toggle("choosing", state === "choose");
     for (const node of document.querySelectorAll("[data-accounts]")) node.hidden = !providers.length;
     $("account-out").hidden = signedIn || !providers.length;
@@ -274,8 +276,16 @@
     for (const button of document.querySelectorAll(".look-choices button")) {
       button.setAttribute("aria-pressed", String((look[button.dataset.part] ?? "") === button.value));
     }
+    say(document.querySelector('.look-choices > :not([hidden]) [aria-pressed="true"]')?.title ?? "", "look-picked");
   }
-  function choices(part, kind, file, none) {
+  // The square portraits are on one sheet, 6 across and 5 down, in the order of intel.js. wheel.js uses it too.
+  function portrait(i) {
+    const face = el("i", { className: "sheet-face" });
+    face.style.backgroundPosition = `${i % 6 * 20}% ${Math.floor(i / 6) * 25}%`;
+    return face;
+  }
+  const mapView = name => el("img", { alt: "", loading: "lazy", src: artOf("maps", name) + "listviewicon.png" });
+  function choices(part, kind, none) {
     const make = (name, art) => {
       const button = el("button", { type: "button", value: name, title: name || none }, art, el("span", { textContent: name || none }));
       button.dataset.part = part;
@@ -284,7 +294,7 @@
     };
     return [
       make("", part === "picture" ? el("img", { alt: "", src: $("career-emblem").src }) : ""),
-      ...Object.keys(window.INTEL?.[kind] ?? {}).map(name => make(name, el("img", { alt: "", loading: "lazy", src: artOf(kind, name) + file }))),
+      ...Object.keys(window.INTEL?.[kind] ?? {}).map((name, i) => make(name, kind === "agents" ? portrait(i) : mapView(name))),
     ];
   }
   function showChoices(id) {
@@ -292,15 +302,16 @@
       tab.setAttribute("aria-pressed", String(tab.dataset.shows === id));
       $(tab.dataset.shows).hidden = tab.dataset.shows !== id;
     }
+    say(id === "look-banners" ? "Select map" : "Select agent", "look-heading");
     document.querySelector(".look-choices").scrollTop = 0;
   }
-  for (const tab of document.querySelectorAll(".look-tabs button")) tab.addEventListener("click", () => showChoices(tab.dataset.shows));
+  for (const tab of document.querySelectorAll(".look-tabs button")) tab.addEventListener("click", () => { showChoices(tab.dataset.shows); drawLook(); });
   $("look-open").addEventListener("click", () => {
     look = { picture: me.picture, banner: me.banner };
     showChoices("look-pictures");
     say("", "look-note");
-    $("look-pictures").replaceChildren(...choices("picture", "agents", SMALL, "My rank"));
-    $("look-banners").replaceChildren(...choices("banner", "maps", "listviewicon.png", "None"));
+    $("look-pictures").replaceChildren(...choices("picture", "agents", "My rank"));
+    $("look-banners").replaceChildren(...choices("banner", "maps", "None"));
     drawLook();
   });
   $("look-save").addEventListener("click", async () => {
