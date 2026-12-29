@@ -32,6 +32,32 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 165,
+    matchId: "303088", round: 13,
+    date: "2027-02-15",
+    title: "An ace on Split",
+    event: "VCT 2024 Americas Kickoff",
+    player: { id: "263", name: "Marved", team: "NRG", region: "Americas", country: "Canada", role: "Controller" },
+    agent: "Viper", map: "Split", still: "stills/165.jpg",
+    clip: { file: "clips/batch 2/clip-165.mp4", reveal: "clips/batch 2/clip-165-unblurred.mp4", start: 0, end: 20.9, censored: true },
+    summary: "Marved got an ace in round 13 for NRG against Sentinels on Split, VCT 2024 Americas Kickoff.",
+    stats: [["ACS", "191"], ["K:D", "0.88"], ["ADR", "123.0"], ["Most kills", "22"]],
+    prediction: "Diamond",
+  },
+  {
+    id: 164,
+    matchId: "295610", round: 10,
+    date: "2027-02-14",
+    title: "An ace on Split",
+    event: "VCT 2024 Americas Kickoff",
+    player: { id: "6193", name: "cauanzin", team: "LOUD", region: "Americas", country: "Brazil", role: "Initiator" },
+    agent: "Breach", map: "Split", still: "stills/164.jpg",
+    clip: { file: "clips/batch 2/clip-164.mp4", reveal: "clips/batch 2/clip-164-unblurred.mp4", start: 0, end: 14.9, censored: true },
+    summary: "cauanzin got an ace in round 10 for LOUD against Sentinels on Split, VCT 2024 Americas Kickoff.",
+    stats: [["ACS", "197"], ["K:D", "1.03"], ["ADR", "120.7"], ["Most kills", "20"]],
+    prediction: "Diamond",
+  },
+  {
     id: 163,
     matchId: "85526", round: 3,
     date: "2027-02-13",
