@@ -32,6 +32,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 163,
+    matchId: "85526", round: 3,
+    date: "2027-02-13",
+    title: "Four kills on Icebox",
+    event: "VCT 2022 Masters Reykjavík",
+    player: { id: "659", name: "Sacy", team: "LOUD", region: "Americas", country: "Brazil", role: "Initiator" },
+    agent: "Sova", map: "Icebox", still: "stills/163.jpg",
+    clip: { file: "clips/batch 2/clip-163.mp4", reveal: "clips/batch 2/clip-163-unblurred.mp4", start: 0, end: 5.5, censored: true },
+    summary: "Sacy got four kills in round 3 for LOUD against Team Liquid on Icebox, VCT 2022 Masters Reykjavík.",
+    stats: [["ACS", "202"], ["K:D", "1.06"], ["ADR", "139.2"], ["Most kills", "26"]],
+    prediction: "Platinum",
+  },
+  {
     id: 162,
     matchId: "659484", round: 22,
     date: "2027-02-12",
