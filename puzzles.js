@@ -32,6 +32,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 166,
+    matchId: "448600", round: 13,
+    date: "2027-02-16",
+    title: "An ace on Lotus",
+    event: "VCT 2025 Masters Bangkok",
+    player: { id: "1916", name: "free1ng", team: "DRX", region: "Pacific", country: "South Korea", role: "Initiator" },
+    agent: "Tejo", map: "Lotus", still: "stills/166.jpg",
+    clip: { file: "clips/batch 2/clip-166.mp4", reveal: "clips/batch 2/clip-166-unblurred.mp4", start: 0, end: 8.7, censored: true },
+    summary: "free1ng got an ace in round 13 for DRX against Sentinels on Lotus, VCT 2025 Masters Bangkok.",
+    stats: [["ACS", "225"], ["K:D", "1.16"], ["ADR", "146.9"], ["Most kills", "24"]],
+    prediction: "Gold",
+  },
+  {
     id: 165,
     matchId: "303088", round: 13,
     date: "2027-02-15",
