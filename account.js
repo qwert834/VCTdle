@@ -208,7 +208,7 @@
     $("profile-name").hidden = !providers.length;
     $("look-open").hidden = !signedIn;
     dress($("career-emblem").parentElement, me);
-    showBanner(document.querySelector(".career-top"), me.banner);
+    for (const place of [".career-top", ".me"]) showBanner(document.querySelector(place), me.banner);
     for (const picture of document.querySelectorAll(".me-picture")) {
       showPicture(picture, me.picture);
       picture.nextElementSibling.classList.toggle("small", !picture.hidden);
