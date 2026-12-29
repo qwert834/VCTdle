@@ -32,6 +32,32 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 160,
+    matchId: "542201", round: 8,
+    date: "2027-02-10",
+    title: "Four kills on Abyss",
+    event: "Valorant Champions 2025",
+    player: { id: "4866", name: "Kushy", team: "Rex Regum Qeon", region: "Pacific", country: "Indonesia", role: "Initiator" },
+    agent: "KAY/O", map: "Abyss", still: "stills/160.jpg",
+    clip: { file: "clips/batch 2/clip-160.mp4", reveal: "clips/batch 2/clip-160-unblurred.mp4", start: 0, end: 7, censored: true },
+    summary: "Kushy got four kills in round 8 for Rex Regum Qeon against FNATIC on Abyss, Valorant Champions 2025.",
+    stats: [["ACS", "182"], ["K:D", "0.85"], ["ADR", "120.7"], ["Most kills", "20"]],
+    prediction: "Ascendant",
+  },
+  {
+    id: 159,
+    matchId: "458809", round: 13,
+    date: "2027-02-09",
+    title: "An ace on Ascent",
+    event: "VCT 2025 Pacific Stage 1",
+    player: { id: "16215", name: "dos9", team: "BOOM Esports", region: "Pacific", country: "Kazakhstan", role: "Controller" },
+    agent: "Omen", map: "Ascent", still: "stills/159.jpg",
+    clip: { file: "clips/batch 2/clip-159.mp4", reveal: "clips/batch 2/clip-159-unblurred.mp4", start: 0, end: 15.8, censored: true },
+    summary: "dos9 got an ace in round 13 for BOOM Esports against Gen.G on Ascent, VCT 2025 Pacific Stage 1.",
+    stats: [["ACS", "212"], ["K:D", "1.18"], ["ADR", "136.3"], ["Most kills", "35"]],
+    prediction: "Diamond",
+  },
+  {
     id: 158,
     matchId: "490312", round: 15,
     date: "2027-02-08",

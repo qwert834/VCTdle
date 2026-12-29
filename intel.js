@@ -137,6 +137,9 @@ window.INTEL = {
       logo: "https://owcdn.net/img/640f5ae002674.png",
       place: "Seoul, South Korea", coordinates: "37°34'N, 126°59'E",
     },
+    "VCT 2025 Pacific Stage 1": {
+      logo: "https://owcdn.net/img/640f5ae002674.png",
+    },
     "VCT 2026 Pacific Stage 1": {
       logo: "https://owcdn.net/img/640f5ae002674.png",
     },
