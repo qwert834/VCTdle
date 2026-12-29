@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=3"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=181">
+  <link rel="stylesheet" href="style.css?v=186">
   <link rel="stylesheet" href="player.css?v=11">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -106,17 +106,6 @@
       <button type="button" class="pill theme" role="switch" aria-checked="true" aria-label="Night mode" title="Light or night mode">
         <span class="switch"><img src="icons/light.png" alt=""><img src="icons/night.png" alt=""></span>
       </button>
-      <!-- The top bar only has these on phones. The four after the switch take the place of the player button and the bars beside the game -->
-      <a class="pill donate" href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener" aria-label="Donate on Ko-fi" title="Donate on Ko-fi">
-        <img src="icons/kofi.png" alt="">
-      </a>
-      <button type="button" class="pill" data-opens="help" aria-label="How to play" title="How to play">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="10"/>
-          <path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14.5"/>
-          <circle cx="12" cy="17.5" r="1.15" fill="currentColor" stroke="none"/>
-        </svg>
-      </button>
       <button type="button" class="pill" data-opens="archive" aria-label="Archive" title="Archive">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <g>
@@ -126,9 +115,25 @@
           </g>
         </svg>
       </button>
+      <button type="button" class="pill" data-opens="help" aria-label="How to play" title="How to play">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14.5"/>
+          <circle cx="12" cy="17.5" r="1.15" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
       <button type="button" class="pill" data-opens="stats" data-career-source="header" aria-label="Career and account" title="Career and account">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path id="career-icon" fill="currentColor" stroke="none" fill-rule="evenodd"
+                d="M2 0h9v10H9L2 5.5zM13 0h9v5.5L15 10h-2z
+                   M12 11.5a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 1 0 0-12.5z
+                   M12 14.5l3.25 3.25L12 21l-3.25-3.25z"/>
+        </svg>
         <span class="me-art"><img class="me-picture" alt="" hidden><img class="me-emblem" alt=""></span>
       </button>
+      <a class="pill donate" href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener" aria-label="Donate on Ko-fi" title="Donate on Ko-fi">
+        <img src="icons/kofi.png" alt="">
+      </a>
     </nav>
   </header>
 
@@ -214,27 +219,6 @@
           <p id="note" role="status"></p>
         </div>
       </section>
-      <nav class="menu" aria-label="More">
-        <button type="button" class="pill" data-opens="archive">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <g>
-              <rect x="3" y="4.5" width="18" height="17" rx="1.5"/>
-              <path d="M7 1v4m10-4v4"/>
-              <path fill="currentColor" stroke="none" d="M3 5h18v4H3zM6.5 12h5v5h-5z"/>
-            </g>
-          </svg>Archive
-        </button>
-        <button type="button" class="pill" data-opens="help">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/>
-            <path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14.5"/>
-            <circle cx="12" cy="17.5" r="1.15" fill="currentColor" stroke="none"/>
-          </svg>How to play
-        </button>
-        <a class="pill" href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener" title="Donate on Ko-fi">
-          <img src="icons/kofi.png" alt="">Ko-fi
-        </a>
-      </nav>
     </div>
 
     <section class="board" aria-labelledby="board-title">
@@ -473,7 +457,14 @@
       <form id="account-form" autocomplete="off">
         <label class="toggle">
           <span>Anonymous<small id="account-board-hint">Anyone can see your name, picture and banner. When this is on you're listed as Anonymous.</small></span>
-          <input id="account-board" type="checkbox" role="switch" aria-describedby="account-board-hint">
+          <span class="anonymous-switch">
+            <input id="account-board" type="checkbox" role="switch" aria-label="Anonymous" aria-describedby="account-board-hint">
+            <svg viewBox="0 0 53 21" aria-hidden="true">
+              <path fill="currentColor" d="M0 10.5 10.5 0H42.5L53 10.5 42.5 21H10.5Z"/>
+              <path fill="#0f1920" d="M1.5 10.5 11.2 .8H41.8L51.5 10.5 41.8 20.2H11.2Z"/>
+              <path class="diamond" d="M4 10.5 11.5 3 19 10.5 11.5 18Z"/>
+            </svg>
+          </span>
         </label>
         <label for="account-name">Public name</label>
         <input id="account-name" type="text" minlength="3" maxlength="20" spellcheck="false" placeholder="3 to 20 characters">
@@ -669,8 +660,8 @@
   <script src="difficulty.js?v=3"></script>
   <script src="player.js?v=13"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=112"></script>
-  <script src="account.js?v=3"></script>
+  <script src="game.js?v=113"></script>
+  <script src="account.js?v=4"></script>
   <script src="bullethell.js?v=96"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>

@@ -156,6 +156,7 @@
       if (!adding) restoreGuest();
       throw error;
     }
+    history.replaceState({ accountSync: puzzle.id }, "");
     location.reload();
   }
 

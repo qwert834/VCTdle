@@ -184,8 +184,9 @@ h1, h2 { text-transform: uppercase; }
 .top nav { display: flex; flex: 0 1 auto; gap: 2px; }
 .top .pill { min-height: 100%; }
 .top nav svg, #reward :is(.actions, .reward-top) svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+.top .me-art { width: 32px; height: 32px; }
 .top .donate img { width: 31px; height: 26px; object-fit: contain; }
-@media (min-width: 640px) { .top nav { display: none; } } /* all of it is beside the game there */
+@media (min-width: 640px) { .top .theme, .top .me-art { display: none; } }
 .brand { display: flex; align-items: center; }
 .site-name { display: flex; align-items: center; gap: 6px; padding-right: 12px; color: inherit; font-size: 32px; line-height: 1; text-decoration: none; white-space: nowrap; }
 /* The spike by the question, for the holidays. It pulses white every two seconds, and pointing
@@ -351,6 +352,10 @@ h1, h2 { text-transform: uppercase; }
 @media (max-width: 639px) {
   .top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding-bottom: 2px; }
   .top nav { display: contents; }
+  .top [data-opens="stats"] svg { display: none; }
+  .top [data-opens="help"] { order: 1; }
+  .top [data-opens="archive"] { order: 2; }
+  .top [data-opens="stats"] { order: 3; }
   .brand { grid-column: 1 / 4; }
   .site-name { min-height: 54px; gap: 5px; }
   .site-name::before { width: 44px; background: var(--logo) center / 30px no-repeat; }
@@ -359,7 +364,6 @@ h1, h2 { text-transform: uppercase; }
   .top { --row: rgb(255 255 255 / 0.2); --row-hover: rgb(255 255 255 / 0.3); }
   [data-theme="light"] .top { --row: rgb(15 25 35 / 0.13); --row-hover: rgb(15 25 35 / 0.2); }
   .top nav > :not(.theme) { display: grid; place-items: center; min-height: 36px; padding-inline: 2px; }
-  .top .me-art { width: 32px; height: 32px; }
 }
 
 main {
@@ -389,18 +393,12 @@ main {
 .panel { order: 1; }
 .board { order: 2; padding: var(--gap) var(--gutter) 24px; container-type: inline-size; }
 .game footer { order: 4; padding-inline: var(--gutter); }
-@media (max-width: 639px) { .me-row, .beside .menu { display: none; } } /* they are in the top bar there */
-/* Archive, How to play and Ko-fi: three long bars under the guess box */
-.menu { flex: none; position: relative; z-index: 0; /* under the player list */ display: grid; gap: 12px; }
-.menu .pill { justify-content: flex-start; gap: 14px; min-height: 48px; padding: 0 16px; border: 1px solid var(--line); font-size: 1.1875rem; background: linear-gradient(rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.04)), var(--panel); /* like the guess box */ }
-.menu .pill:hover { background: linear-gradient(var(--row-hover), var(--row-hover)), var(--panel); }
-/* The bar or player button under the mouse, or picked with the keyboard, grows over its neighbors without moving them. */
-.me-row, .menu .pill { --grown: 1.07; position: relative; transition: scale 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
-@media (hover: hover) { :is(.me-row, .menu .pill):hover { z-index: 1; scale: var(--grown); } }
-:is(.me-row:has(.me:focus-visible), .menu .pill:focus-visible) { z-index: 1; scale: var(--grown); }
-:is(.me-row:has(.me:active), .menu .pill:active) { /* not for the switch */ scale: 1.01; }
-@media (prefers-reduced-motion: reduce) { .me-row, .menu .pill { transition: none; } }
-.menu :is(svg, img) { flex: none; width: 28px; height: 26px; object-fit: contain; fill: none; stroke: currentColor; stroke-width: 2.2; }
+@media (max-width: 639px) { .me-row { display: none; } } /* they are in the top bar there */
+.me-row { --grown: 1.07; position: relative; transition: scale 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+@media (hover: hover) { .me-row:hover { z-index: 1; scale: var(--grown); } }
+.me-row:has(.me:focus-visible) { z-index: 1; scale: var(--grown); }
+.me-row:has(.me:active) { /* not for the switch */ scale: 1.01; }
+@media (prefers-reduced-motion: reduce) { .me-row { transition: none; } }
 
 /* Wider: a panel beside the video, with the question on top and the guess box right under it, only as tall as it needs. It stays put while the guesses scroll. */
 @media (min-width: 640px) {
@@ -455,7 +453,6 @@ main {
   .side .about { padding-top: 10px; gap: 4px; }
   .side h1 { font-size: 1.5rem; }
   .side #player { height: 44px; }
-  .menu .pill { min-height: 44px; font-size: 1.0625rem; }
   .me { min-height: 50px; }
   .me-art { width: 34px; height: 34px; }
 }
@@ -771,8 +768,6 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
   .side #left { padding: 0.5em 0.75em; }
   .side .pill { font-size: 0.88em; min-height: 3em; padding-inline: 1em; }
   .side .enter svg { width: 2em; }
-  .menu .pill { font-size: 1.25em; min-height: 2.6em; padding-inline: 0.9em; }
-  .menu :is(svg, img) { width: 1.5em; height: 1.4em; }
   .side #options li { min-height: 2.5em; }
   .side #options small, .side #verdict { font-size: 0.85em; }
   .game :is(.columns, .legend), .game #clues button { font-size: calc(var(--type) * 0.86); }
@@ -1513,13 +1508,18 @@ dialog.sheet {
 #account-form .pill { min-width: 6em; }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 6px; cursor: pointer; }
 .toggle small { display: block; margin-top: 2px; color: var(--muted); font-size: 0.875rem; }
-.toggle input { flex: none; position: relative; width: 46px; height: 26px; margin: 0; appearance: none; border: 1px solid var(--edge); background: var(--row); cursor: inherit; }
-.toggle input::before { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 18px; background: currentColor; transition: translate 0.15s; }
-.toggle input:checked { border-color: var(--good); background: var(--good); color: #0f1920; }
-[data-theme="light"] .toggle input:checked { color: #fff; }
-.toggle input:checked::before { translate: 20px; }
+.anonymous-switch { flex: none; display: grid; align-items: center; width: 53px; }
+.anonymous-switch input, .anonymous-switch svg { grid-area: 1 / 1; width: 100%; }
+.anonymous-switch input { appearance: none; height: 33px; padding: 0; margin: 0; border: 0; background: none; cursor: inherit; }
+.anonymous-switch svg { pointer-events: none; color: #fff; }
+.anonymous-switch .diamond { fill: #708087; transition: transform 167ms ease-in-out, fill 167ms ease-in-out; }
+.anonymous-switch input:checked + svg .diamond { transform: translateX(30px); fill: #38ffce; }
+.anonymous-switch input:focus-visible + svg { color: #38ffce; }
+@media (hover: hover) {
+  .toggle:hover .anonymous-switch input:enabled + svg { color: #38ffce; }
+}
 .toggle:has(:disabled) { cursor: not-allowed; }
-.toggle input:disabled { opacity: 0.5; }
+.anonymous-switch input:disabled + svg { opacity: 0.5; }
 #account-linked { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 #account-linked li { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 12px; min-height: 50px; padding: 0 12px 0 10px; background: var(--row); }
 #account-linked img { width: 30px; height: 30px; padding: 6px; background: #fff; }
@@ -1623,4 +1623,4 @@ dialog#leaderboard { padding-bottom: 0; }
   .board-head span:nth-child(3), .board-played { display: none; }
   #board-list img { width: 2rem; height: 2rem; }
 }
-@media (prefers-reduced-motion: reduce) { .toggle input::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .anonymous-switch .diamond { transition: none; } }

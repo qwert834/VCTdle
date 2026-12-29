@@ -107,7 +107,7 @@
     if (location.hash) {
       home.hidden = true;
       if (over()) openReward();
-      else startIntel();
+      else startIntel(returningFromAccount);
       return;
     }
     if (today.endsWith("-01-20")) birthdayCredit(home);
@@ -1204,11 +1204,22 @@
   let clue; // the one on screen
   let video; // made once the clip is unlocked, so that it can't load before then
 
+  // Sign-in returns through the provider callback and can reload again after syncing games.
+  const returningFromAccount = new URLSearchParams(location.search).has("account") || history.state?.accountSync === puzzle.id;
+  if (history.state?.accountSync != null) history.replaceState(null, "");
   let stopIntel = () => {};
-  function startIntel() {
+  function startIntel(resuming = false) {
     stopIntel();
     if (clue !== "intel" || game.guesses.length || over() || !window.INTEL?.agents?.[puzzle.agent]) return;
-    stopIntel = window.spinIntel($("intel"), Object.keys(window.INTEL.agents), puzzle.agent);
+    const seenKey = gameKey(puzzle) + ":reveal";
+    try {
+      if (resuming && sessionStorage.getItem(seenKey)) return;
+    } catch { /* Storage may be unavailable. */ }
+    const stage = $("intel");
+    stopIntel = window.spinIntel(stage, Object.keys(window.INTEL.agents), puzzle.agent);
+    if (stage.classList.contains("spinning")) {
+      try { sessionStorage.setItem(seenKey, "1"); } catch { /* Storage may be unavailable. */ }
+    }
   }
 
   function drawIntel() {
