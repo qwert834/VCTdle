@@ -32,6 +32,32 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 162,
+    matchId: "659484", round: 22,
+    date: "2027-02-12",
+    title: "An ace on Haven",
+    event: "VCT 2026 China Stage 1",
+    player: { id: "55085", name: "Erv", team: "TYLOO", region: "China", country: "China", role: "Controller" },
+    agent: "Waylay", map: "Haven", still: "stills/162.jpg",
+    clip: { file: "clips/batch 2/clip-162.mp4", reveal: "clips/batch 2/clip-162-unblurred.mp4", start: 0, end: 6.5, censored: true },
+    summary: "Erv got an ace in round 22 for TYLOO against All Gamers on Haven, VCT 2026 China Stage 1.",
+    stats: [["ACS", "216"], ["K:D", "1.03"], ["ADR", "148.2"], ["Most kills", "23"]],
+    prediction: "Platinum",
+  },
+  {
+    id: 161,
+    matchId: "428006", round: 14,
+    date: "2027-02-11",
+    title: "A 1v3 ace on Abyss",
+    event: "VCT 2025 Americas Kickoff",
+    player: { id: "6195", name: "lz", team: "2Game Esports", region: "Americas", country: "Brazil", role: "Controller" },
+    agent: "Astra", map: "Abyss", still: "stills/161.jpg",
+    clip: { file: "clips/batch 2/clip-161.mp4", reveal: "clips/batch 2/clip-161-unblurred.mp4", start: 0, end: 8.3, censored: true },
+    summary: "lz won a 1v3 and finished an ace in round 14 for 2Game Esports against KRÜ Esports on Abyss, VCT 2025 Americas Kickoff.",
+    stats: [["ACS", "174"], ["K:D", "0.74"], ["ADR", "118.0"], ["Most kills", "14"]],
+    prediction: "Ascendant",
+  },
+  {
     id: 160,
     matchId: "542201", round: 8,
     date: "2027-02-10",
