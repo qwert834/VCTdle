@@ -325,7 +325,7 @@
       <h3>Your profile</h3>
       <ul>
         <li data-accounts hidden><strong>Accounts</strong> Sign in with Discord or Google to keep your games, streak and rank on every device.</li>
-        <li data-accounts hidden><strong>Leaderboard</strong> See how you rank against other players with an account. You are Anonymous unless you show your name.</li>
+        <li data-accounts hidden><strong>Leaderboard</strong> See how you rank against other players with an account. Turn on Anonymous to hide your profile.</li>
         <li data-accounts hidden><strong>Pictures and banners</strong> Pick an agent and a map for your profile.</li>
         <li><strong>Career</strong> Your stats now open from the profile button, with every past puzzle under Full career.</li>
         <li><strong>New layout</strong> Archive, How to play and Ko-fi have moved under the guess box on computers.</li>
@@ -403,7 +403,7 @@
     <p>When you make your first guess or skip, the game tells us which puzzle you started. When you finish a puzzle, it sends us which puzzle it was, how many guesses it took, whether you solved it and which pros you guessed. When you press Share Result, it tells us which puzzle you shared, but not where you share it. The link in a shared result is marked, so when you first open one, the game tells us that and which puzzle it was for, but not who shared it. The first time you open Career with each button, the game tells us which button you used. The game reports the first time the player card offers Play Another Puzzle and the first time you press it. When you play Wingman's bullet hell, it tells us once a day that you played, but not your score. All of these come with a random code your browser makes up so each game counts once. We use them to show how hard each puzzle is and how many people guessed each pro, and to see how many people finish, share, keep a streak, open Career, come back on later days, find us through a shared link or play the bullet hell. They include no name, account or IP address, and nothing links them to you. To stop spam, we limit how many of these can come from one IP address each minute, but we don't save the address.</p>
     <h3>Accounts</h3>
     <p>Signing in is optional. When you sign in with Discord or Google, they tell us an ID for you, and that ID is all we keep from them. We don't ask for your email, and we don't keep your name or picture. With your account we save your games (your guesses and results), the random code described above, when you joined and, if you choose them, a public name and the agent and map on your profile.</p>
-    <p>If you have an account and have finished five puzzles, the public leaderboard lists your rank, average score and number of puzzles played. You are listed as Anonymous unless you choose to show your public name, picture and banner. You can hide them again at any time. To leave the leaderboard completely, delete your account.</p>
+    <p>If you have an account and have finished five puzzles, the public leaderboard lists your rank, average score and number of puzzles played. Saving a public name shows your name, picture and banner by default. Turn on Anonymous to hide them. To leave the leaderboard completely, delete your account.</p>
     <p>You can delete your account from the Account window. That deletes your saved games, your public name, your profile choices and the ID from Discord or Google. Results you already sent stay in the puzzle totals under the random code, with nothing that connects them to you. Discord's and Google's own privacy policies cover what they do when you sign in.</p>
     <h3>Cookies and analytics</h3>
     <p>We don't use advertising trackers. If you sign in, we set one cookie that keeps you signed in for up to 180 days, and one that lasts up to 10 minutes while you sign in. Without an account we don't set any. We use Cloudflare Web Analytics to count visits. It tells us totals such as how many visits we get, which site they came from, the country, the type of device, the browser and how fast the page loads. It doesn't use cookies, and we can't see who you are from it. An ad blocker may turn it off, and the game still works.</p>
@@ -465,14 +465,14 @@
       <h3 id="account-pitch">Keep your career</h3>
       <p id="account-why">Sign in to have your games, streak and rank on every device, and get a place on the leaderboard.</p>
       <div id="account-providers"></div>
-      <p class="fine">Accounts are optional, and for people 13 and older. We only keep an ID from Discord or Google, not your email or name. The leaderboard lists you as Anonymous unless you choose to show a name. <button type="button" class="link" data-opens="privacy">Privacy Policy</button></p>
+      <p class="fine">Accounts are optional, and for people 13 and older. We only keep an ID from Discord or Google, not your email or name. Your chosen name, picture and banner are public on the leaderboard unless you turn on Anonymous. <button type="button" class="link" data-opens="privacy">Privacy Policy</button></p>
     </div>
     <div id="account-in" hidden>
       <p id="account-state" role="status"></p>
       <h3>Leaderboard</h3>
       <form id="account-form" autocomplete="off">
         <label class="toggle">
-          <span>Show my name on the leaderboard<small id="account-board-hint">Anyone can see your name, picture and banner. When this is off, you're listed as Anonymous.</small></span>
+          <span>Anonymous<small id="account-board-hint">Anyone can see your name, picture and banner. When this is on you're listed as Anonymous.</small></span>
           <input id="account-board" type="checkbox" role="switch" aria-describedby="account-board-hint">
         </label>
         <label for="account-name">Public name</label>
@@ -670,7 +670,7 @@
   <script src="player.js?v=13"></script>
   <script src="wheel.js?v=6"></script>
   <script src="game.js?v=112"></script>
-  <script src="account.js?v=1"></script>
+  <script src="account.js?v=3"></script>
   <script src="bullethell.js?v=96"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>

@@ -185,8 +185,9 @@
   /* ---------- The account dialog ---------- */
 
   const open = () => { if (!document.querySelector("dialog[open]")) document.dispatchEvent(new Event("vct-account")); };
+  // Today's game also needs a return target, even when opened from the home screen.
   const signInLink = (provider, link) =>
-    `/api/auth/${provider}?${link ? "link&" : ""}${location.hash ? "puzzle=" + puzzle.number : ""}`;
+    `/api/auth/${provider}?${link ? "link&" : ""}puzzle=${puzzle.number}`;
 
   // A name that is too wide for the button gets smaller letters.
   function fitName() {
@@ -235,7 +236,7 @@
   const logo = provider => el("img", { src: `icons/${provider}.svg`, alt: "" });
   function fillForm() {
     $("account-name").value = me.name ?? "";
-    $("account-board").checked = !!me.board;
+    $("account-board").checked = !me.board;
     $("account-board").disabled = !!me.removed;
     if (me.removed) say("Your name was removed from the leaderboard. Contact us if you think that's a mistake.", "account-board-hint");
   }
@@ -345,7 +346,7 @@
   $("account-form").addEventListener("submit", async e => {
     e.preventDefault();
     say("");
-    const name = $("account-name").value.trim(), board = $("account-board").checked;
+    const name = $("account-name").value.trim(), board = !$("account-board").checked;
     try {
       me = await ask("/api/account", { board, ...(name && { name }) });
       fillForm();
@@ -387,12 +388,12 @@
 
   const RANK_ICONS = "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04";
   async function showBoard() {
-    const list = $("board-list");
+    const list = $("board-list"), visible = !!(me.board && me.name);
     list.replaceChildren();
     say("Loading…", "board-note");
     say(!me.signedIn ? "Sign in to join the leaderboard." : me.removed ? "You're not on the leaderboard." : "", "board-you");
-    say(!me.signedIn ? "Sign in" : me.removed ? "Account" : me.board ? "Edit name" : "Show my name", "board-account");
-    $("board-account").classList.toggle("filled", !me.board);
+    say(!me.signedIn ? "Sign in" : me.removed ? "Account" : visible ? "Edit name" : "Show my name", "board-account");
+    $("board-account").classList.toggle("filled", !visible);
     try {
       const { players, total, you } = await ask("/api/leaderboard");
       list.replaceChildren(...players.map(({ name, level, score, played, picture, banner }, i) => {
@@ -413,8 +414,8 @@
       }));
       say(players.length ? "" : "Nobody is on the leaderboard yet. You could be the first.", "board-note");
       if (me.signedIn && !me.removed) {
-        say(you ? `You're #${you} of ${total}${me.board ? "" : ", as Anonymous"}`
-          : `You'll show up${me.board ? "" : " as Anonymous"} within 15 minutes of finishing 5 puzzles.`, "board-you");
+        say(you ? `You're #${you} of ${total}${visible ? "" : ", as Anonymous"}`
+          : `You'll show up${visible ? "" : " as Anonymous"} within 15 minutes of finishing 5 puzzles.`, "board-you");
       }
     } catch (error) { say(error.message, "board-note"); }
   }

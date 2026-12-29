@@ -92,7 +92,7 @@ test("signing in uses state and PKCE, keeps only the provider's id, and works ag
   const hash = Buffer.from(await crypto.subtle.digest("SHA-256", Buffer.from(sent.get("code_verifier")))).toString("base64url");
   assert.equal(hash, to.searchParams.get("code_challenge"));
   const { id, ...account } = await a.me();
-  assert.deepEqual(account, { providers: ["discord", "google"], signedIn: true, name: null, board: false, removed: false, linked: ["discord"], picture: null, banner: null });
+  assert.deepEqual(account, { providers: ["discord", "google"], signedIn: true, name: null, board: true, removed: false, linked: ["discord"], picture: null, banner: null });
 
   const token = a.jar.get("__Host-vctdle-session");
   const everything = JSON.stringify(["accounts", "identities", "sessions"].map(table => sql.prepare("SELECT * FROM " + table).all()));
@@ -270,8 +270,10 @@ test("a picture and banner are saved, shown on the leaderboard and checked", asy
   await a.signIn("discord", "1");
   await a.sync({ player: browser("a"), games: puzzles.map(p => ({ puzzle: p.id, game: win(p.id) })) });
   const set = async body => (await a.post("/api/account", body)).status;
-  assert.equal(await set({ name: "Painter", board: true }), 200);
   assert.equal(await set({ picture: "KAY/O", banner: "Icebox" }), 200);
+  const [unnamed] = (await (await a.send("/api/leaderboard")).json()).players;
+  assert.deepEqual([unnamed.name, unnamed.picture, unnamed.banner], [null, null, null]);
+  assert.equal(await set({ name: "Painter" }), 200);
   const look = ({ name, board, picture, banner }) => [name, board, picture, banner];
   assert.deepEqual(look(await a.me()), ["Painter", true, "KAY/O", "Icebox"]); // the name and board stay
   const [player] = (await (await a.send("/api/leaderboard")).json()).players;

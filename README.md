@@ -58,7 +58,7 @@ Signing in with Discord or Google is optional. It keeps games, streaks and rank 
 - **First sign-in** takes over the browser's games, results and rank. If the account already has games, the player chooses whether to add this browser's or keep them separate until they sign out.
 - **Two saves of one puzzle** keep the finished one, then the one finished on release day, then the one with more turns. The first result sent still counts for the totals and rank.
 - **Signing out** removes the account's games from the browser. **Deleting** the account removes everything above and keeps the anonymous results in the totals.
-- **The leaderboard** lists the top 100 players with an account, in Career order. Players need five finished puzzles. They are Anonymous, with no picture or banner, unless they choose to show their name. Scores refresh with Career, and hiding a name works at once. Guests aren't listed.
+- **The leaderboard** lists the top 100 players with an account, in Career order. Players need five finished puzzles. Anonymous is off for new accounts. Until players save a name, or while Anonymous is on, the leaderboard hides their name, picture and banner. Scores refresh with Career, and hiding a name works at once. Guests aren't listed.
 
 The Worker works out from the guesses whether an account's game was solved, and only takes results for an account from a browser signed in to it. This stops people from posting scores for someone else. It can't stop someone who looks up the answer first, because released answers are in `/puzzles.js` and anyone can play as a guest before signing in. Career's check for fast first-guess runs applies to the leaderboard too.
 

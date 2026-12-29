@@ -149,7 +149,7 @@ async function finish(request, env, provider) {
     // If two tabs sign in for the first time at once, the first identity stands and the other account isn't made.
     await db.batch([
       db.prepare("INSERT OR IGNORE INTO identities (provider, subject, account) VALUES (?, ?, ?)").bind(provider, subject, id),
-      db.prepare("INSERT INTO accounts (id, player) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM identities WHERE account = ?1)")
+      db.prepare("INSERT INTO accounts (id, player, board) SELECT ?1, ?2, 1 WHERE EXISTS (SELECT 1 FROM identities WHERE account = ?1)")
         .bind(id, randomPlayer()),
     ]);
     account = await accountOf();
@@ -196,7 +196,7 @@ async function update(account, body, env) {
     if (!NAME.test(clean)) return json({ error: "Use 3 to 20 letters or numbers. Single spaces, dots, dashes and underscores can go in between." }, 400);
     if (RESERVED.test(clean)) return json({ error: "That name is reserved. Pick another one." }, 400);
   }
-  if (board && !clean) return json({ error: "Pick a name first." }, 400);
+  if (body.board === true && !clean) return json({ error: "Pick a name first." }, 400);
   try {
     await env.RESULTS.prepare("UPDATE accounts SET name = ?, board = CASE board WHEN -1 THEN -1 ELSE ? END, picture = ?, banner = ? WHERE id = ?")
       .bind(clean, Number(board), picture, banner, account.id).run();
@@ -335,8 +335,8 @@ async function leaderboard(request, env) {
   if (request.method !== "GET") return json({ error: "Use GET" }, 405);
   const [{ data }, { results }, mine] = await Promise.all([
     careerSnapshot(env.RESULTS, env.SCHEDULE.puzzles, Date.now()),
-    env.RESULTS.prepare(`SELECT id, CASE board WHEN 1 THEN name END AS name, CASE board WHEN 1 THEN picture END AS picture,
-      CASE board WHEN 1 THEN banner END AS banner FROM accounts WHERE board >= 0`).all(),
+    env.RESULTS.prepare(`SELECT id, CASE board WHEN 1 THEN name END AS name, CASE WHEN board = 1 AND name IS NOT NULL THEN picture END AS picture,
+      CASE WHEN board = 1 AND name IS NOT NULL THEN banner END AS banner FROM accounts WHERE board >= 0`).all(),
     signedIn(request, env.RESULTS),
   ]);
   const shown = new Map(results.map(({ id, ...row }) => [id, row]));
