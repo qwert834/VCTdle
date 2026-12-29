@@ -32,6 +32,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 167,
+    matchId: "312765", round: 20,
+    date: "2027-02-17",
+    title: "An ace on Icebox",
+    event: "VCT 2024 Masters Madrid",
+    player: { id: "3028", name: "Life", team: "FunPlus Phoenix", region: "China", country: "China", role: "Duelist" },
+    agent: "Reyna", map: "Icebox", still: "stills/167.jpg",
+    clip: { file: "clips/batch 2/clip-167.mp4", reveal: "clips/batch 2/clip-167-unblurred.mp4", start: 0, end: 14.3, censored: true },
+    summary: "Life got an ace in round 20 for FunPlus Phoenix against Karmine Corp on Icebox, VCT 2024 Masters Madrid.",
+    stats: [["ACS", "230"], ["K:D", "1.04"], ["ADR", "157.6"], ["Most kills", "25"]],
+    prediction: "Gold",
+  },
+  {
     id: 166,
     matchId: "448600", round: 13,
     date: "2027-02-16",

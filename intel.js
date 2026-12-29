@@ -70,6 +70,10 @@ window.INTEL = {
       logo: "https://owcdn.net/img/640f5ab71dfbb.png",
       place: "Los Angeles, United States", coordinates: "34°03'N, 118°15'W",
     },
+    "VCT 2024 Masters Madrid": {
+      logo: "https://owcdn.net/img/603bfd7bf3f54.png",
+      place: "Madrid, Spain", coordinates: "40°25'N, 3°42'W",
+    },
     "VCT 2024 Masters Shanghai": {
       logo: "https://owcdn.net/img/603bfd7bf3f54.png",
       place: "Shanghai, China", coordinates: "31°14'N, 121°28'E",
