@@ -31,7 +31,8 @@ ${message ? '<p role="alert">'+escape(message)+'</p>' : ""}
 
 // A link or image path from puzzles.js, kept to this site's own paths and VLR's image host.
 const local = path => /^[\w][\w ./-]*$/.test(path ?? "") && !path.includes("..") ? "/" + encodeURI(path) : "";
-const remote = url => /^https:\/\/owcdn\.net\/[\w./-]+$/.test(url ?? "") ? url : "";
+const playerPhoto = url => /^icons\/players\/\d+\.png$/.test(url ?? "") ? local(url)
+  : /^https:\/\/owcdn\.net\/[\w./-]+$/.test(url ?? "") ? url : "";
 const day = d => new Date(d).toLocaleDateString("en-US", {weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
 
 // The rank icons the game shows (rankIcon in game.js), in the order of the levels in difficulty.js.
@@ -45,7 +46,7 @@ function rank(label) {
 // The player card each upcoming puzzle ends on, with the answer, so it stays behind the password.
 function card(p, photos) {
   const pl = p.player ?? {}, clip = p.clip ?? {};
-  const photo = remote(photos[pl.id]), still = local(p.still), video = local(clip.file);
+  const photo = playerPhoto(photos[pl.id]), still = local(p.still), video = local(clip.file);
   const facts = [pl.team, pl.role, pl.country, pl.region].filter(Boolean).map(escape).join(" · ");
   const stats = (p.stats ?? []).map(([label,value]) => `<div><small>${escape(label)}</small><b>${escape(value)}</b></div>`).join("");
   const links = [

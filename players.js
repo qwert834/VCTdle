@@ -1272,7 +1272,7 @@ window.PLAYERS = [
   {"id": "8502", "name": "OLIZERA", "photo": "https://owcdn.net/img/695ee488c2e45.png", "country": "Portugal", "teams": ["Apeks"], "regions": ["EMEA"], "roles": ["Sentinel"], "winnings": 5987},
   {"id": "2470", "name": "olzerr", "country": "Chile", "teams": ["Stampede Gaming", "Meta Gaming", "PAMPAS"], "regions": ["Americas"], "roles": ["Controller", "Sentinel"], "tier1Teams": [], "winnings": 2000},
   {"id": "9135", "name": "OniBy", "photo": "https://owcdn.net/img/63bf25a7dcd70.png", "country": "France", "teams": ["Monkey Business", "OG"], "regions": ["EMEA"], "roles": ["Sentinel"], "tier1Teams": [], "winnings": 3584},
-  {"id": "34926", "name": "oonzmlp", "country": "South Korea", "teams": ["VARREL"], "regions": ["Pacific"], "roles": ["Sentinel", "Controller"], "winnings": 15203},
+  {"id": "34926", "name": "oonzmlp", "photo": "icons/players/34926.png", "country": "South Korea", "teams": ["VARREL"], "regions": ["Pacific"], "roles": ["Sentinel", "Controller"], "winnings": 15203},
   {"id": "11511", "name": "OPGLawyers", "country": "Turkey", "teams": ["Orgless5"], "regions": ["EMEA"], "roles": ["Duelist", "Sentinel"], "tier1Teams": [], "winnings": 0},
   {"id": "2286", "name": "Optimist", "photo": "https://owcdn.net/img/61d89c0b92dc9.png", "country": "Not listed", "teams": ["tyeasy", "1280x960"], "regions": ["EMEA"], "roles": ["Controller", "Duelist"], "tier1Teams": [], "winnings": 1269},
   {"id": "11536", "name": "ork1de", "photo": "https://owcdn.net/img/618c091a61986.png", "country": "Turkey", "teams": ["Zero Zone"], "regions": ["EMEA"], "roles": ["Controller"], "tier1Teams": [], "winnings": 0},
