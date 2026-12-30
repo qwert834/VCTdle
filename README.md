@@ -26,7 +26,7 @@ After a finish, the player card shows the answer, event stats, difficulty and ti
 
 ## Career
 
-Open Career with the **rank button** above the guess box, which also shows the account name, or the **medal** on the player card, or select **View Career** after a game. **Archive**, under the guess box, opens the date-based archive. On phones, both are icons in the top bar. Both let you revisit released puzzles. Progress and streaks are saved in the current browser, and in your account if you sign in.
+Open Career with the **rank button** above the guess box, which also shows the account name and opens the summary and account. The **medal** in the top bar and on the player card, and **View Career** after a game, go straight to Full career. **Archive**, under the guess box, opens the date-based archive. On phones, both are icons in the top bar. Both let you revisit released puzzles. Progress and streaks are saved in the current browser, and in your account if you sign in.
 
 **Full career** opens the Career window, with the rank and stats above the list of puzzles, newest release first. Select a row to play, resume or review it. The filter includes Unplayed, In Progress, Victory and Defeat. Unfinished rows show the agent and a placement icon. Finished rows show the player and puzzle difficulty. **FF** marks a surrender, and **Archive** marks a finish outside the release day.
 

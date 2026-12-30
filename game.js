@@ -131,6 +131,24 @@
     }, { once: true });
     $("home-play").focus();
 
+    const menu = $("home-menu"), menuButton = $("home-menu-open");
+    const setMenu = open => {
+      menu.hidden = !open;
+      menuButton.setAttribute("aria-expanded", open);
+    };
+    menuButton.addEventListener("click", () => setMenu(menu.hidden));
+    // Runs before the choice opens its screen, so that closing the screen returns focus to the menu button.
+    menu.addEventListener("click", () => { setMenu(false); menuButton.focus(); }, true);
+    menu.parentElement.addEventListener("focusout", e => {
+      if (e.relatedTarget && !menu.parentElement.contains(e.relatedTarget)) setMenu(false);
+    });
+    home.addEventListener("click", e => { if (!menu.parentElement.contains(e.target)) setMenu(false); });
+    home.addEventListener("keydown", e => {
+      if (e.key !== "Escape" || menu.hidden) return;
+      setMenu(false);
+      menuButton.focus();
+    });
+
     // Remember the first tap before the browser focuses the link. A second tap opens Ko-fi.
     const info = home.querySelector(".home-info"), tip = $("home-tip");
     function showTip() {
@@ -931,9 +949,11 @@
   // The header shows the last rank Career worked out, so that a page load rarely has to ask for it.
   const RANK_KEY = "guess-the-pro:rank", RANK_AGE = 15 * 60_000; // the server works ranks out again this often
   function showMe({ text = "Unranked", level = 0, top = "" } = {}) {
-    say(text, "me-rank");
     say(top, "me-top");
-    $("me-rank").dataset.level = level;
+    for (const rank of ["me-rank", "home-me-rank"]) {
+      say(text, rank);
+      $(rank).dataset.level = level;
+    }
     for (const emblem of document.querySelectorAll(".me-emblem")) emblem.src = level ? rankIcon(level - 1) : placementIcon;
   }
   function keepRank(text, level, top = "") {
@@ -1344,7 +1364,8 @@
     button.addEventListener("click", () => {
       button.closest("dialog")?.close(); // one dialog at a time
       if (button.dataset.opens === "reward") return openReward();
-      if (button.dataset.opens === "stats") renderStats();
+      // Full career also shows the numbers and rank, which the Account screen has already filled in when it leads there.
+      if (button.dataset.opens === "stats" || button.dataset.opens === "history" && button.id !== "history-open") renderStats();
       if (button.dataset.opens === "history") renderHistory();
       if (button.dataset.opens === "archive") renderArchive();
       // A hint for those who came from the bottom of the page, while the spike is there to click

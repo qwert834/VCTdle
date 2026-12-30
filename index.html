@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=3"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=186">
+  <link rel="stylesheet" href="style.css?v=206">
   <link rel="stylesheet" href="player.css?v=11">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -66,6 +66,22 @@
       </defs>
     </svg>
     <template id="balloon-template"><svg viewBox="0 0 100 260"><use href="#birthday-balloon"/></svg></template>
+    <div class="home-bar">
+      <div class="home-menu">
+        <button type="button" id="home-menu-open" aria-label="Menu" aria-expanded="false" aria-controls="home-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+        <nav id="home-menu" aria-label="Menu" hidden>
+          <button type="button" data-opens="archive"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="17" rx="1.5"/><path d="M7 1v4m10-4v4"/><path fill="currentColor" stroke="none" d="M3 5h18v4H3zM6.5 12h5v5h-5z"/></svg>Archive</button>
+          <button type="button" data-opens="help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14.5"/><circle cx="12" cy="17.5" r="1.15" fill="currentColor" stroke="none"/></svg>How to play</button>
+          <button type="button" data-opens="leaderboard" data-accounts hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21v-8h6v8M9 21V4h6v17M15 21V9h6v12M1.5 21h21"/></svg>Leaderboard</button>
+          <button type="button" data-opens="patch-notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5h9l5 5v14H5zM8.5 11h7m-7 5h7"/></svg>Patch Notes</button>
+          <a href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener"><img src="icons/kofi.png" alt="">Ko-fi</a>
+        </nav>
+      </div>
+      <button type="button" class="pill me home-me" data-opens="stats" title="Career and account">
+        <span class="me-art"><img class="me-picture" alt="" hidden><img class="me-emblem" alt=""></span>
+        <span class="me-text"><strong id="home-me-name">Career</strong><small><span id="home-me-rank" class="tier">Unranked</span></small></span>
+      </button>
+    </div>
     <div class="home-inner">
       <div class="home-brand"><img src="icons/logo-night.png" alt=""><h1 id="home-title">VCTdle</h1></div>
       <div class="home-board" aria-hidden="true">
@@ -122,13 +138,16 @@
           <circle cx="12" cy="17.5" r="1.15" fill="currentColor" stroke="none"/>
         </svg>
       </button>
-      <button type="button" class="pill" data-opens="stats" data-career-source="header" aria-label="Career and account" title="Career and account">
+      <!-- The medal opens Full career. Phones have the profile picture in its place, which opens the account. -->
+      <button type="button" class="pill" data-opens="history" data-career-source="header" aria-label="Career" title="Career">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path id="career-icon" fill="currentColor" stroke="none" fill-rule="evenodd"
                 d="M2 0h9v10H9L2 5.5zM13 0h9v5.5L15 10h-2z
                    M12 11.5a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 1 0 0-12.5z
                    M12 14.5l3.25 3.25L12 21l-3.25-3.25z"/>
         </svg>
+      </button>
+      <button type="button" class="pill" data-opens="stats" data-career-source="header" aria-label="Career and account" title="Career and account">
         <span class="me-art"><img class="me-picture" alt="" hidden><img class="me-emblem" alt=""></span>
       </button>
       <a class="pill donate" href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener" aria-label="Donate on Ko-fi" title="Donate on Ko-fi">
@@ -212,7 +231,7 @@
             <div class="actions">
               <button type="button" class="pill filled" id="card" data-opens="reward">Player card</button>
               <button type="button" class="pill" id="share">Share result</button>
-              <button type="button" class="pill" data-opens="stats" data-career-source="result">View Career</button>
+              <button type="button" class="pill" data-opens="history" data-career-source="result">View Career</button>
             </div>
           </div>
 
@@ -616,7 +635,7 @@
     <p id="reward-note" role="status"></p>
     <form method="dialog" class="actions">
       <button type="button" class="pill filled" id="reward-share">Share result</button>
-      <button type="button" class="pill" data-opens="stats" data-career-source="card" aria-label="View Career" title="View Career">
+      <button type="button" class="pill" data-opens="history" data-career-source="card" aria-label="View Career" title="View Career">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M2 0h9v10H9L2 5.5zM13 0h9v5.5L15 10h-2z M12 11.5a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 1 0 0-12.5z M12 14.5l3.25 3.25L12 21l-3.25-3.25z"/></svg>
       </button>
     </form>
@@ -660,8 +679,8 @@
   <script src="difficulty.js?v=3"></script>
   <script src="player.js?v=13"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=113"></script>
-  <script src="account.js?v=4"></script>
+  <script src="game.js?v=118"></script>
+  <script src="account.js?v=7"></script>
   <script src="bullethell.js?v=96"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>

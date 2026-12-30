@@ -204,13 +204,14 @@
     if (providers.length) {
       say("Account", "stats-title");
       say(signedIn ? me.name || "Player" : "Guest", "me-name");
+      say($("me-name").textContent, "home-me-name");
       fitName();
       say(signedIn ? me.name || "No name yet" : "Guest", "profile-name");
     }
     $("profile-name").hidden = !providers.length;
     $("look-open").hidden = !signedIn;
     dress($("career-emblem").parentElement, me);
-    for (const place of [".career-top", ".me"]) showBanner(document.querySelector(place), me.banner);
+    for (const place of [".career-top", ".me-row .me"]) showBanner(document.querySelector(place), me.banner);
     for (const picture of document.querySelectorAll(".me-picture")) {
       showPicture(picture, me.picture);
       picture.nextElementSibling.classList.toggle("small", !picture.hidden);
