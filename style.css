@@ -1628,21 +1628,10 @@ dialog#leaderboard { width: min(40em, 100% - 24px); max-height: min(96svh, 60em)
 :is(#leaderboard, #history) > * { flex: none; }
 #history > #career-list { flex: 0 1 auto; }
 :is(#leaderboard, #history) > form { position: absolute; right: 10px; height: auto; margin: 0; }
-#history #career-board {
-  display: flex; align-items: center; justify-content: center; gap: 0.45em;
-  width: auto; min-width: 44px; padding-inline: 0.5em; color: var(--muted);
-  font: 400 1em/1 var(--font-text); text-transform: uppercase;
-}
-#career-board span { font-size: 0.9em; }
-#history #career-board svg { width: 0.9em; height: 0.9em; fill: currentColor; stroke: none; }
-#history #career-board:is(:hover, :focus-visible) { background: transparent; color: #00ffd1; }
-#history #career-board:is(:hover, :focus-visible) svg { opacity: 0.45; }
-[data-theme="light"] #history #career-board:is(:hover, :focus-visible) { color: #007661; }
+#history #career-board svg { width: 1.1em; height: 1.1em; fill: currentColor; stroke: none; filter: none; }
 @media (max-width: 380px) {
   #history > form { right: 2px; gap: 0; }
   #history > form .pill { padding-inline: 4px; }
-  #history #career-board { padding-inline: 4px; gap: 4px; }
-  #career-board span { font-size: 0.8em; }
 }
 .career-top { position: relative; z-index: 1; margin: -4em calc(-1 * var(--edge-gap)) 0; padding: 4em var(--edge-gap) 0; }
 /* The banner runs on behind the Puzzle history row and fades out there. Light mode fades sooner, so the dark heading stays readable. */
