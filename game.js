@@ -1362,13 +1362,19 @@
 
   for (const button of document.querySelectorAll("[data-opens]")) {
     button.addEventListener("click", () => {
-      button.closest("dialog")?.close(); // one dialog at a time
+      const from = button.closest("dialog");
+      from?.close(); // one dialog at a time
       if (button.dataset.opens === "reward") return openReward();
-      // Full career also shows the numbers and rank, which the Account screen has already filled in when it leads there.
-      if (button.dataset.opens === "stats" || button.dataset.opens === "history" && button.id !== "history-open") renderStats();
-      if (button.dataset.opens === "history") renderHistory();
-      if (button.dataset.opens === "history" || button.dataset.opens === "leaderboard") {
-        $(button.dataset.opens).querySelector('form [data-opens="stats"]').hidden = !button.closest("#stats");
+      if (button.dataset.opens === "stats") renderStats();
+      // Returning from the leaderboard keeps the existing Career filter and navigation.
+      if (button.dataset.opens === "history" && from !== $("leaderboard")) {
+        if (from !== $("stats")) renderStats();
+        renderHistory();
+        $("history").querySelector('form [data-opens="stats"]').hidden = from !== $("stats");
+      }
+      if (button.dataset.opens === "leaderboard") {
+        $("board-back").hidden = from !== $("stats") && from !== $("history");
+        $("board-back").dataset.opens = from === $("history") ? "history" : "stats";
       }
       if (button.dataset.opens === "archive") renderArchive();
       // A hint for those who came from the bottom of the page, while the spike is there to click
