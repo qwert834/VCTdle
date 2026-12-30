@@ -144,7 +144,7 @@ node --test
 
 ## Deployment
 
-Pushes to `main` trigger the `vctdle` Cloudflare Workers build. [wrangler.jsonc](wrangler.jsonc) runs [build.mjs](build.mjs), which copies public assets to `dist/` and generates `schedule.mjs` for [site.mjs](site.mjs). Keep the full schedule out of static assets.
+Pushes to `main` trigger the `vctdle` Cloudflare Workers build. [wrangler.jsonc](wrangler.jsonc) runs [build.mjs](build.mjs), which copies public assets to `dist/` and generates `schedule.mjs` for [site.mjs](site.mjs). It also makes the page at [/privacy](https://vctdle.org/privacy) from the Privacy Policy window in [index.html](index.html), so edit the policy only there. Keep the full schedule out of static assets.
 
 - **Schedule** — The Worker serves a filtered `/puzzles.js` with a one-minute allowance for clock differences. Results follow the same allowance. The browser checks the release date again.
 - **R2** — `CLIPS` binds the private `vctdle-clips` bucket. The Worker supports byte ranges for seeking. Both masked and unblurred clips are public by URL as soon as they are uploaded. Anyone who guesses a numbered URL can see a future answer before release.
