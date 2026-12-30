@@ -8,7 +8,7 @@ Guess which pro made a VALORANT Champions Tour play. Puzzles unlock at **midnigh
 
 ## How to play
 
-Start with the agent, map and event. Tap the agent wheel to skip the animation. For regional kickoffs, leagues and stages, the event clue says **Regional**, shows all four league logos and hides the location. International events keep their own details.
+Start with the agent, map and event. Tap the agent wheel to skip the animation. When an event name has a region in it, the event clue says **Regional** instead, shows all four league logos and hides the location. International events keep their own details.
 
 Search by player name, alias, team name or VLR tag. For example, `kangkang` finds ZmjjKK and `EDG` finds current and former EDward Gaming players. Each suggestion shows the player's latest team in the roster.
 
