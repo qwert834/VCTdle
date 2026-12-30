@@ -172,7 +172,7 @@ function monthlySection(months, today) {
       <td>${upcoming ? "—" : number(players)}</td><td>${guess(month,0)}</td><td>${upcoming ? "—" : number(games)}</td><td>${guess(month,1)}</td></tr>`;
   }).join("");
   return `<section id="monthly"><h2>Monthly players</h2><div class="scroll"><table>
-    <thead><tr><th>Month</th><th>Unique players</th><th>Projected</th><th>Games played</th><th>Projected</th></tr></thead>
+    <thead><tr><th>Month</th><th>Unique players</th><th>Projected</th><th>Non-unique players</th><th>Projected</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
     <p>Projections show the expected number, then the low and high cases. They are rough estimates made on Dec 29, 2026 from nine days of data and don't update. The low case has one small spike, the expected case adds an even chance of a big one like Dec 26, and the high case has two of each.</p></section>`;
 }
@@ -228,11 +228,10 @@ export function render({ editor, today, firstDay, activity, totals, plays, month
 main{width:min(1120px,92%);margin:0 auto 64px}header,.line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 header{padding:20px 0;border-bottom:1px solid #36434c}header a{font:26px Anton;color:white}a,b,header span{color:#52e2ca;text-decoration:none}
 header span{letter-spacing:2px;font-size:12px}h1,h2,strong{font:normal 24px Anton;text-transform:uppercase;margin:0}
-h1{font-size:clamp(32px,5vw,54px);margin:32px 0 18px}strong{display:block;font-size:clamp(28px,4vw,44px);color:white}
+h1,.heading{font-size:clamp(32px,5vw,54px);margin:32px 0 18px}strong{display:block;font-size:clamp(28px,4vw,44px);color:white}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}article,section{background:#16212b;padding:clamp(14px,2.4vw,28px)}
 article{border-top:3px solid #35434e}article:first-child{border-color:#52e2ca}section{margin-top:18px}
 article span{display:block;color:#bbaaff;margin-top:5px;font-size:clamp(14px,1.4vw,17px)}
-article .played{color:#abbac6}
 small,p,article,th,summary{color:#abbac6}p{margin:12px 0 0}small{font-size:13px}summary{cursor:pointer;padding-top:18px}
 .chart{display:flex;position:relative;height:220px;margin:28px 0 40px 48px;border-bottom:1px solid #52606a;background:linear-gradient(#31404b 1px,transparent 1px) 0 0/100% 50%}
 .active{--line:#f4f7fa}.returning{--line:#9981f4}.fresh{--line:#52e2ca}.retained{--line:#d98324}.week{--line:#4a90e2}
@@ -280,15 +279,18 @@ section>.stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px
 <main><header><a href="/">VCTdle</a><span>PRIVATE ANALYTICS</span>
 <form method="post" action="/analytics"><button name="action" value="logout">Sign out</button></form></header>
 <div class="line"><h1>Unique players</h1><small>${today} · Eastern time · <a href="/analytics">Refresh</a></small></div>
-<div class="grid">${cards.map(([label,value,returning,played])=>`<article>${label}<strong>${number(value)}</strong><span>${number(returning)} returning${share(returning,value)}</span>${played == null ? "" : `<span class="played">${number(played)} ${played === 1 ? "game" : "games"} played</span>`}</article>`).join("")}</div>
-<p>Returning players were active during the period and had played on an earlier Eastern calendar day. The percentage is their share of all players in that period. Each player counts once per card. Games played is not unique: a player counts again for every puzzle they start or finish.</p>
+<div class="grid">${cards.map(([label,value,returning])=>`<article>${label}<strong>${number(value)}</strong><span>${number(returning)} returning${share(returning,value)}</span></article>`).join("")}</div>
+<p>Returning players were active during the period and had played on an earlier Eastern calendar day. The percentage is their share of all players in that period. Each player counts once per card.</p>
+${plays ? `<h2 class="heading">Non-unique players</h2>
+<div class="grid" id="non-unique">${cards.map(([label,,,played])=>`<article>${label}<strong>${number(played)}</strong></article>`).join("")}</div>
+<p>A player counts again for every puzzle they start or finish, on the day they first played it.</p>` : ""}
+${months ? monthlySection(months, today) : ""}
 <section><div class="line"><h2>Daily activity</h2><div class="key"><span>Today</span>${series.map(([name,title,value]) => `<span><i class="${name}"></i> <b>${number(value(current))}</b> ${title.toLowerCase()}${name === "returning" ? share(value(current),current.active) : ""}</span>`).join("")}</div></div>
 <p>${rows.length ? date(rows[0].day) + (rows.length > 1 ? " – " + date(today) : "") : "No activity yet"} · Peak ${number(Math.max(0,...rows.map(r=>r.active)))} players</p>
 ${chart}
-<details><summary>Daily breakdown</summary><div class="scroll"><table><thead><tr><th>Date</th><th>Active</th><th>Games played</th><th>New</th><th>Returning</th><th>Back next day</th><th>Back 7 days later</th></tr></thead><tbody>
+<details><summary>Daily breakdown</summary><div class="scroll"><table><thead><tr><th>Date</th><th>Active</th><th>Non-unique</th><th>New</th><th>Returning</th><th>Back next day</th><th>Back 7 days later</th></tr></thead><tbody>
 ${rows.map((r,i)=>`<tr><th>${date(r.day)}</th><td>${number(r.active)}</td><td>${r.games == null ? "—" : number(r.games)}</td><td>${number(r.fresh)}</td><td>${number(r.active-r.fresh)}${share(r.active-r.fresh,r.active)}</td><td>${i<complete.length?rate(r.retained,r.fresh):"—"}</td><td>${r.week != null ? rate(r.week,r.fresh) : "—"}</td></tr>`).reverse().join("")}
 </tbody></table></div></details></section>
-${months ? monthlySection(months, today) : ""}
 ${activity ? hourlyChart(activity, firstDay, today) : ""}
 <section><div class="line"><h2>Retention</h2><div class="key"><span>Overall</span>${kept.map(([name,title]) => `<span><i class="${name}"></i> <b>${overall[name]}</b> ${title.toLowerCase()}</span>`).join("")}</div></div>
 <p>The share of each day's new players who played again the next day, and exactly 7 days later</p>

@@ -778,7 +778,7 @@ test("games count every puzzle once per player, and months count each player onc
   assert.deepEqual(data.plays,{today:1,weekly:4,monthly:4,total:4});
   assert.deepEqual(data.rows.slice(-3).map(r=>[r.active,r.games]),[[2,2],[1,1],[1,1]]);
   const html = render(data,[]);
-  assert.match(html,/4 games played/);
+  assert.match(html,/Non-unique players<\/h2>\s*<div class="grid" id="non-unique"><article>Active today<strong>1<\/strong><\/article><article>Last 7 days<strong>4</);
   assert.match(html,/January 2027 <small>so far<\/small><\/th>\s*<td>2<\/td><td>7,600 <small>3,400 – 16,200<\/small><\/td><td>2<\/td>/);
   assert.match(render({...data,today:"2026-12-31",months:data.months.slice(0,1)},[]),/January 2027<\/th>\s*<td>—<\/td><td>7,600/);
   sql.close();
