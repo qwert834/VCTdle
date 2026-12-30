@@ -186,7 +186,7 @@ h1, h2 { text-transform: uppercase; }
 .top nav svg, #reward :is(.actions, .reward-top) svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; }
 .top .me-art { width: 32px; height: 32px; }
 .top .donate img { width: 31px; height: 26px; object-fit: contain; }
-@media (min-width: 640px) { .top .theme, .top [data-opens="stats"] { display: none; } }
+.mobile-tools { display: none; }
 .brand { display: flex; align-items: center; }
 .site-name { display: flex; align-items: center; gap: 6px; padding-right: 12px; color: inherit; font-size: 32px; line-height: 1; text-decoration: none; white-space: nowrap; }
 /* The spike by the question, for the holidays. It pulses white every two seconds, and pointing
@@ -218,15 +218,6 @@ h1, h2 { text-transform: uppercase; }
   transition: opacity 0.08s 0.05s, translate 0.08s 0.05s, visibility 0s 0.13s;
 }
 @media (max-width: 639px) { .spike-time { width: 100%; padding: 10px; } }
-/* Hangs off the bottom right of the note. On touch screens only this part catches taps: the note lets them through. */
-.spike-art {
-  position: absolute; top: 100%; right: 0; padding: 9px 16px; border: 0; border-top: 1px solid rgb(15 25 35 / 0.2);
-  background: #fff; color: #0f1923; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; pointer-events: auto;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45); clip-path: inset(0 -24px -30px -24px); transition: background 0.06s, box-shadow 0.06s;
-}
-/* Pointed at or while pressed, it turns green and glows. Only then, so it does not stay lit after a click. */
-.spike-art:active { background: var(--green); box-shadow: 0 0 8px rgb(75 233 195 / 0.4), 0 6px 18px rgb(0 0 0 / 0.45); }
-@media (hover: hover) { .spike-art:hover { background: var(--green); box-shadow: 0 0 8px rgb(75 233 195 / 0.4), 0 6px 18px rgb(0 0 0 / 0.45); } }
 /* The handwritten note. --u is one pixel of the 780 x 330 drawing, so the numbers land where they were
    drawn at any size. holiday-digits.png has 0 to 9 across and one set of handwriting per wheel down. */
 .spike-note { position: relative; display: block; aspect-ratio: 780 / 330; container-type: inline-size; --u: calc(100cqw / 780); }
@@ -348,22 +339,30 @@ h1, h2 { text-transform: uppercase; }
   .top .pill { padding-inline: 6px; }
   .site-name { gap: 4px; padding-right: 6px; }
 }
-/* Phones: the logo, name and night switch on one row, then the four menu buttons as equal boxes under them. */
+/* Phones: the brand and account controls share the first row above four equal buttons. */
 @media (max-width: 639px) {
   .top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding-bottom: 2px; }
   .top nav { display: contents; }
-  .top [data-opens="help"] { order: 1; }
-  .top [data-opens="archive"] { order: 2; }
-  .top [data-opens="stats"] { order: 3; }
-  .brand { grid-column: 1 / 4; }
-  .site-name { min-height: 54px; gap: 5px; }
-  .site-name::before { width: 44px; background: var(--logo) center / 30px no-repeat; }
-  .top .theme { grid-column: 4; justify-self: end; align-self: center; padding-inline: 2px; }
+  .brand { grid-area: 1 / 1 / 2 / 4; }
+  .site-name { min-height: 54px; gap: 3px; padding-right: 0; font-size: min(8vw, 32px); }
+  .site-name::before { width: min(11vw, 44px); background: var(--logo) center / min(8vw, 30px) no-repeat; }
+  .mobile-tools {
+    grid-area: 1 / 1 / 2 / -1; justify-self: end; position: relative;
+    display: flex; align-items: center; padding-right: 10px;
+    max-width: calc(100% - min(39vw, 156px));
+  }
+  .top .mobile-account { min-width: 0; padding: 0; gap: 8px; background: none; text-align: left; }
+  .mobile-account .me-text { container-type: normal; }
+  .mobile-account strong { font-size: min(4vw, 1rem); line-height: 1.2; }
+  .mobile-account small { font-size: min(3.5vw, 0.8125rem); }
+  .mobile-account:is(:hover, :focus-visible, :active) { color: #00ffd1; }
+  [data-theme="light"] .mobile-account:is(:hover, :focus-visible, :active) { color: #007661; }
+  .mobile-account:is(:hover, :focus-visible, :active) .tier { color: inherit; }
+  .mobile-account:is(:hover, :focus-visible, :active) .me-art { filter: drop-shadow(0 0 4px #00ffd166); }
   /* The menu buttons are stronger boxes than other buttons, so they stand out from the bar */
   .top { --row: rgb(255 255 255 / 0.2); --row-hover: rgb(255 255 255 / 0.3); }
   [data-theme="light"] .top { --row: rgb(15 25 35 / 0.13); --row-hover: rgb(15 25 35 / 0.2); }
-  .top nav > :not(.theme) { display: grid; place-items: center; min-height: 36px; padding-inline: 2px; }
-  .top nav > [data-opens="history"] { display: none; }
+  .top nav > .pill { display: grid; place-items: center; min-height: 36px; padding-inline: 2px; }
 }
 
 main {
@@ -785,10 +784,10 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 /* Footer */
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; padding-block: 12px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.8125rem; }
 footer a { color: inherit; }
-footer > p { font-size: 0.6875rem; } /* the artwork link and the VLR.gg credit */
+footer > p { font-size: 0.6875rem; } /* VLR.gg credit */
 footer .links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; flex-basis: 100%; margin-top: 4px; }
-footer :is(.links button, .text-link) { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
-footer :is(.links button, .links a, .text-link):hover { color: var(--text); }
+footer .links button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+footer .links :is(button, a):hover { color: var(--text); }
 
 /* Dialogs */
 dialog { width: min(460px, 100% - 24px); margin: auto; padding: 0 20px 20px; border: 0; background-color: var(--bar); color: inherit; }
@@ -796,7 +795,6 @@ dialog::backdrop { background: rgb(8 13 17 / 0.75); }
 dialog h2 { margin: 1px -20px 16px; padding: 12px 20px; border-left: 3px solid var(--accent); background: var(--row); font-size: 1.5rem; }
 dialog h3 { margin-top: 20px; color: var(--label); }
 dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
-#click-spike { align-self: flex-end; margin-right: auto; color: var(--muted); font-size: 0.8125rem; }
 #bh-lock { padding-top: 20px; }
 #bh-lock-form { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; margin: 0; }
 #bh-lock-form :is(label, input, p) { grid-column: 1 / -1; margin: 0; }
@@ -1461,6 +1459,16 @@ dialog.sheet {
 .profile { position: relative; z-index: 1; display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 18px 16px; margin-top: 4px; }
 .profile > img { width: 72px; height: 72px; object-fit: contain; filter: drop-shadow(0 3px 6px #001d3740); }
 .profile > div { display: grid; gap: 3px; }
+.profile .theme { display: none; }
+@media (max-width: 639px) {
+  #stats .profile > div { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
+  #stats .profile .theme {
+    display: grid; grid-area: 1 / 2; place-items: center;
+    min-height: 44px; margin-block: -7px; padding: 0; border: 0; cursor: pointer;
+  }
+  #profile-name { grid-area: 1 / 1; align-self: center; }
+  #stats .career-heading, #career-progress { grid-column: 1 / -1; }
+}
 #profile-name, .look-name { font: 400 1.75rem/1.2 var(--font-display); overflow-wrap: anywhere; }
 #career-tier { font-size: 1.0625rem; }
 #career-top { color: var(--muted); font-size: 0.9375rem; font-weight: 700; }
