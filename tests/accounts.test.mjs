@@ -302,8 +302,9 @@ test("the leaderboard follows Career's order and only names players who chose to
   }
   const board = async (who = visitor(env)) => (await who.send("/api/leaderboard")).json();
   const shown = await board();
-  assert.deepEqual(shown.players.map(({ name, place, score, played }) => [name, place, score, played]),
-    [["Fast", 1, -2, 5], [null, 2, -1, 5], ["Middle", 3, 0, 5], ["Slow", 4, 3, 5]]);
+  assert.ok(shown.players.every(player => !("score" in player)));
+  assert.deepEqual(shown.players.map(({ name, place, played }) => [name, place, played]),
+    [["Fast", 1, 5], [null, 2, 5], ["Middle", 3, 5], ["Slow", 4, 5]]);
   assert.deepEqual([shown.players[1].picture, shown.players[1].banner, shown.players[0].picture], [null, null, "Sage"]);
   // Only the person asking learns which one is them.
   assert.equal(shown.you, undefined);

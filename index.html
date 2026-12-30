@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=3"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=206">
+  <link rel="stylesheet" href="style.css?v=210">
   <link rel="stylesheet" href="player.css?v=11">
   <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
   <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
@@ -399,14 +399,14 @@
   <dialog id="privacy" class="page" aria-labelledby="privacy-title">
     <h2 id="privacy-title" tabindex="-1" autofocus>Privacy Policy</h2>
     <p class="updated">Last updated December 27, 2026</p>
-    <p>VCTdle has no ads, and you can play without an account. Here is everything that touches your data.</p>
+    <p>You can play without an account. Here is everything that touches your data.</p>
     <h3>What the game saves</h3>
     <p>Your guesses, streak, stats, clip volume and whether you picked light or night mode are saved in your browser's local storage, on your device. Only which puzzles you start, the result of each finished game, whether you share it, whether you came from a shared link, which buttons you use to open Career, whether you are shown or press Play Another Puzzle, whether you play Wingman's bullet hell and basic visit counts are sent, as described below. Clear your browser's site data to delete them.</p>
     <h3>Results we keep</h3>
     <p>When you make your first guess or skip, the game tells us which puzzle you started. When you finish a puzzle, it sends us which puzzle it was, how many guesses it took, whether you solved it and which pros you guessed. When you press Share Result, it tells us which puzzle you shared, but not where you share it. The link in a shared result is marked, so when you first open one, the game tells us that and which puzzle it was for, but not who shared it. The first time you open Career with each button, the game tells us which button you used. The game reports the first time the player card offers Play Another Puzzle and the first time you press it. When you play Wingman's bullet hell, it tells us once a day that you played, but not your score. All of these come with a random code your browser makes up so each game counts once. We use them to show how hard each puzzle is and how many people guessed each pro, and to see how many people finish, share, keep a streak, open Career, come back on later days, find us through a shared link or play the bullet hell. They include no name, account or IP address, and nothing links them to you. To stop spam, we limit how many of these can come from one IP address each minute, but we don't save the address.</p>
     <h3>Accounts</h3>
     <p>Signing in is optional. When you sign in with Discord or Google, they tell us an ID for you, and that ID is all we keep from them. We don't ask for your email, and we don't keep your name or picture. With your account we save your games (your guesses and results), the random code described above, when you joined and, if you choose them, a public name and the agent and map on your profile.</p>
-    <p>If you have an account and have finished five puzzles, the public leaderboard lists your rank, average score and number of puzzles played. Saving a public name shows your name, picture and banner by default. Turn on Anonymous to hide them. To leave the leaderboard completely, delete your account.</p>
+    <p>If you have an account and have finished five puzzles, the public leaderboard lists your rank and number of puzzles played. Saving a public name shows your name, picture and banner by default. Turn on Anonymous to hide them. To leave the leaderboard completely, delete your account.</p>
     <p>You can delete your account from the Account window. That deletes your saved games, your public name, your profile choices and the ID from Discord or Google. Results you already sent stay in the puzzle totals under the random code, with nothing that connects them to you. Discord's and Google's own privacy policies cover what they do when you sign in.</p>
     <h3>Cookies and analytics</h3>
     <p>We don't use advertising trackers. If you sign in, we set one cookie that keeps you signed in for up to 180 days, and one that lasts up to 10 minutes while you sign in. Without an account we don't set any. We use Cloudflare Web Analytics to count visits. It tells us totals such as how many visits we get, which site they came from, the country, the type of device, the browser and how fast the page loads. It doesn't use cookies, and we can't see who you are from it. An ad blocker may turn it off, and the game still works.</p>
@@ -565,8 +565,8 @@
       <button aria-label="Close leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg></button>
     </form>
     <h2 id="leaderboard-title" tabindex="-1" autofocus>Leaderboard</h2>
-    <p class="fine">Ranked like Career, among players with an account. Lower +/− is better.</p>
-    <div class="board-head" aria-hidden="true"><span>#</span><span>Player</span><span>Played</span><span>+/−</span></div>
+    <p class="fine">Ranked like Career, among players with an account.</p>
+    <div class="board-head" aria-hidden="true"><span>Rank</span><span>Player</span><span>Played</span></div>
     <p id="board-note" role="status"></p>
     <ol id="board-list"></ol>
     <div class="board-you">
@@ -679,8 +679,8 @@
   <script src="difficulty.js?v=3"></script>
   <script src="player.js?v=13"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=118"></script>
-  <script src="account.js?v=8"></script>
+  <script src="game.js?v=120"></script>
+  <script src="account.js?v=9"></script>
   <script src="bullethell.js?v=96"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>

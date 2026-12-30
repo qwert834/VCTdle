@@ -346,8 +346,8 @@ async function leaderboard(request, env) {
   ]);
   const shown = new Map(results.map(({ id, ...row }) => [id, row]));
   const listed = data.accounts.filter(([id]) => shown.has(id));
-  const players = listed.slice(0, BOARD_SIZE).map(([id, place, level, score, played]) =>
-    ({ ...shown.get(id), place, level, score, played }));
+  const players = listed.slice(0, BOARD_SIZE).map(([id, place, level, , played]) =>
+    ({ ...shown.get(id), place, level, played }));
   const you = mine ? listed.findIndex(([id]) => id === mine.id) + 1 : 0;
   return json({ total: listed.length, players, ...(you && { you }) });
 }

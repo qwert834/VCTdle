@@ -1367,6 +1367,9 @@
       // Full career also shows the numbers and rank, which the Account screen has already filled in when it leads there.
       if (button.dataset.opens === "stats" || button.dataset.opens === "history" && button.id !== "history-open") renderStats();
       if (button.dataset.opens === "history") renderHistory();
+      if (button.dataset.opens === "history" || button.dataset.opens === "leaderboard") {
+        $(button.dataset.opens).querySelector('form [data-opens="stats"]').hidden = !button.closest("#stats");
+      }
       if (button.dataset.opens === "archive") renderArchive();
       // A hint for those who came from the bottom of the page, while the spike is there to click
       if (button.dataset.opens === "artwork") {
