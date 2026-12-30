@@ -185,7 +185,15 @@
 
   /* ---------- The account dialog ---------- */
 
-  const open = () => { if (!document.querySelector("dialog[open]")) document.dispatchEvent(new Event("vct-account")); };
+  // Coming back to a finished puzzle opens its player card, so this takes the card's place. Any other window is left
+  // alone, and this opens once it closes.
+  function open() {
+    const other = document.querySelector("dialog[open]");
+    if (other === $("stats")) return;
+    if (other && other !== $("reward")) return other.addEventListener("close", open, { once: true });
+    other?.close();
+    document.dispatchEvent(new Event("vct-account"));
+  }
   // Today's game also needs a return target, even when opened from the home screen.
   const signInLink = (provider, link) =>
     `/api/auth/${provider}?${link ? "link&" : ""}puzzle=${puzzle.number}`;
