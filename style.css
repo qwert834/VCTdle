@@ -898,7 +898,7 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 :is(#numbers, #history-numbers) li:nth-child(2) span { white-space: normal; text-wrap: balance; }
 /* Grow the start screen and menus together, bounded by the shorter viewing dimension. */
 @media (min-width: 1200px) and (min-height: 760px) {
-  .home, #archive, #help, #reward {
+  .home, #archive, #help, #reward, #history, #stats, #leaderboard {
     --menu-type: clamp(0.9375rem, min(1.25vw, 1.95svh), 1.625rem);
     font-size: var(--menu-type);
   }
@@ -1254,7 +1254,7 @@ body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the p
   .home-me { min-height: 2.93em; padding: 0; font-size: 1em; }
   .home-me .me-art { width: 2.5em; height: 2.5em; }
   .home-me .me-text strong { font-size: 1.1em; line-height: 1.3; }
-  #home-menu-open { width: 2.93em; height: 2.93em; }
+  #home-menu-open { font-size: inherit; width: 2.93em; height: 2.93em; }
   #home-menu-open svg { width: 2em; height: 2em; margin-left: -0.25em; }
   #home-menu { gap: 0.75em; width: 28.8em; }
   .home-board { gap: 0.53em; }
@@ -1349,8 +1349,8 @@ body:has(.home.nightfall) .site-name span {
 #stats .numbers strong { max-width: 100%; font-size: min(1.75rem, 30cqw); }
 #history-open { margin-top: 14px; width: 100%; min-height: 46px; }
 #board-open { margin-top: 6px; width: 100%; min-height: 34px; }
-.career-tools { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 14px 0 10px; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
-.career-tools h3 { margin: 0; color: inherit; font-size: 1rem; }
+.career-tools { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 1em 0 0.55em; padding-bottom: 0.55em; border-bottom: 1px solid var(--line); }
+.career-tools h3 { margin: 0; color: inherit; font-size: 1em; }
 #career-filter {
   width: min(42%, 15em); min-width: 9.5em; padding: 0.55em 0.85em;
   font: 500 0.95em/1.3 var(--font-text); text-transform: uppercase; cursor: pointer;
@@ -1401,7 +1401,6 @@ body:has(.home.nightfall) .site-name span {
   #career-filter { font-size: 0.85em; }
 }
 @media (max-width: 350px) {
-  dialog#history { width: calc(100% - 12px); padding-inline: 6px; }
   #career-filter { font-size: 0.78em; }
   .career-row { grid-template-columns: 16% 12% 21% 35% 1fr; }
 }
@@ -1582,13 +1581,46 @@ dialog.sheet {
 #stats .danger:hover { filter: brightness(1.15); }
 
 dialog:is(#leaderboard, #history) { width: min(38rem, 100% - 24px); overflow: hidden; }
-dialog#history { width: min(56rem, 100% - 24px); max-height: min(90svh, 58rem); }
-dialog#leaderboard { padding-bottom: 0; }
+dialog#history {
+  --edge-gap: clamp(10px, 2vw, 22px);
+  width: min(56em, 100% - 24px);
+  max-height: min(90svh, 58em);
+  padding: 0 var(--edge-gap) 1em;
+}
+/* Follow the same viewport scale as the game menus, including the profile controls. */
+@media (min-width: 1200px) and (min-height: 760px) {
+  dialog#stats { width: min(max(31rem, 31em), 100% - 24px); max-height: calc(100svh - 32px); padding: 0 1.33em 1.33em; }
+  :is(#stats, #history, #leaderboard) > h2 { font-size: 1.6em; }
+  :is(#stats, #history, #leaderboard) > form { top: 0.3em; align-items: center; }
+  #stats > form { top: 1.7em; }
+  :is(#stats, #history, #leaderboard) > form button { font-size: inherit; width: 2.8em; height: 2.8em; }
+  :is(#stats, #history, #leaderboard) > form .pill { font-size: 0.85em; width: auto; height: 2.5em; padding-inline: 0.7em; }
+  :is(#stats, #history, #leaderboard) > form svg { width: 1.3em; height: 1.3em; }
+  :is(#stats, #history) .numbers li { padding-block: 0.7em; gap: 0.27em; }
+  :is(#stats, #history) .rank-tip { font-size: 0.95em; }
+  #history .rank-tip { width: 21em; }
+  #stats .profile { grid-template-columns: 4.8em minmax(0, 1fr); gap: 1.2em 1em; }
+  #stats .profile.banner { margin: -4em -1.33em 0; padding: 6em 1.33em 1em; }
+  #stats .profile > img:not(.banner-art) { width: 4.8em; height: 4.8em; }
+  #stats .profile > .picture:not([hidden]) + img { width: 2.25em; height: 2.25em; }
+  #stats :is(#profile-name, #account-pitch, #account-choose-text), #stats #profile-name[hidden] + .career-heading #career-tier { font-size: 1.8em; }
+  #stats .numbers strong { font-size: min(1.87em, 30cqw); }
+  #stats #career-tier, #stats .choice strong { font-size: 1.125em; }
+  #stats :is(#career-top, .profile p, .choice span, #account-state, #account-name) { font-size: 1em; }
+  #stats :is(.fine, .toggle small, #account-linked small, #account-in h3) { font-size: 0.9em; }
+  #stats :is(.pill, .provider) { font-size: 0.9em; min-height: 3em; padding-inline: 1em; }
+  #stats #look-open svg { width: 1.1em; height: 1.1em; }
+  #stats .provider img { width: 1.5em; height: 1.5em; }
+  #stats #account-linked li { grid-template-columns: 2em 1fr auto; min-height: 3.4em; }
+  #stats #account-linked img { width: 2em; height: 2em; }
+  #stats .anonymous-switch { width: 3.5em; }
+}
+dialog#leaderboard { width: min(40em, 100% - 24px); max-height: min(96svh, 60em); padding: 0 min(1.33em, 3vw); }
 :is(#leaderboard, #history)[open] { display: flex; flex-direction: column; }
 :is(#leaderboard, #history) > * { flex: none; }
 #history > #career-list { flex: 0 1 auto; }
 :is(#leaderboard, #history) > form { position: absolute; right: 10px; height: auto; margin: 0; }
-.career-top { --edge-gap: 20px; position: relative; z-index: 1; margin: -4rem calc(-1 * var(--edge-gap)) 0; padding: 4rem var(--edge-gap) 0; }
+.career-top { position: relative; z-index: 1; margin: -4em calc(-1 * var(--edge-gap)) 0; padding: 4em var(--edge-gap) 0; }
 /* The banner runs on behind the Puzzle history row and fades out there. Light mode fades sooner, so the dark heading stays readable. */
 .career-top.banner { --fade: linear-gradient(#000 calc(100% - 100px), transparent); background: none; }
 [data-theme="light"] .career-top.banner { --fade: linear-gradient(#000 calc(100% - 88px), transparent calc(100% - 52px)); }
@@ -1596,24 +1628,30 @@ dialog#leaderboard { padding-bottom: 0; }
 .career-top.banner > .banner-art { background: #1b262e; }
 .career-top.banner .career-tools { margin-top: 26px; }
 [data-theme="light"] .career-top.banner .career-tools { --line: #0f192340; color: #0f1923; }
-@media (max-width: 480px) { .career-top { --edge-gap: 14px; } }
-@media (max-width: 350px) { .career-top { --edge-gap: 6px; } }
+@media (max-width: 660px) { .career-tools h3 { font-size: 0.84em; } }
+@media (max-width: 350px) {
+  dialog#history { --edge-gap: 6px; width: calc(100% - 12px); max-width: none; }
+  .career-tools h3 { font-size: 0.76em; }
+}
 /* The career window: the rank in the middle, with the stats under it, or on both sides where there is room. */
 .career-rating { display: grid; justify-items: center; gap: 3px; margin-bottom: 8px; text-align: center; }
 .career-rating > img { height: clamp(48px, 8svh, 5rem); filter: drop-shadow(0 3px 6px #001d3740); }
 .career-rating .career-heading { position: relative; }
 .career-rating .rank-help { position: absolute; left: calc(100% + 0.5em); }
 .career-rating .rank-tip { top: 100%; right: auto; left: 50%; width: min(21rem, 100vw - 64px); margin-top: 6px; translate: -50%; }
-#history-tier { font: 400 1.55rem/1.25 var(--font-display); }
-#history-top { color: var(--muted); font-weight: 700; }
+#history-tier { font: 400 1.55em/1.25 var(--font-display); }
+#history-top { color: var(--muted); font-weight: 700; font-size: 0.9em; }
+#history-top, #history-progress { line-height: 1.3; }
 #history-top:empty { display: none; }
 #history-progress { max-width: 14em; text-wrap: balance; }
 #history-numbers { margin: 0; }
-#history-numbers strong { max-width: 100%; font-size: min(1.87rem, 30cqw); }
+#history-numbers strong { max-width: 100%; font-size: min(1.87em, 30cqw); }
 @media (min-width: 960px) and (min-height: 620px) {
   .career-top { display: grid; grid-template-columns: 1fr 1fr 2.2fr 1fr 1fr; column-gap: 2px; }
   .career-tools { grid-column: 1 / -1; }
   .career-rating { grid-area: 1 / 3; align-content: center; margin: 0; }
+  #history-emblem { height: 3.2em; }
+  #history-top, #history-progress { font-size: 0.86em; }
   #history-numbers { display: contents; }
   #history-numbers li { grid-row: 1; justify-content: center; }
   /* The numbers step down toward the rank from both sides. */
@@ -1623,22 +1661,27 @@ dialog#leaderboard { padding-bottom: 0; }
   #history-numbers li span { font-size: min(0.8em, 12cqw); }
 }
 @media (max-height: 480px) {
+  dialog#history { max-height: 96svh; }
+  #history-title { padding-block: 0.32em; }
+  #history-numbers strong { font-size: 1.25em; }
   .career-rating { grid-template-columns: auto auto auto; justify-content: center; align-items: center; column-gap: 12px; margin-bottom: 2px; }
-  .career-rating > img { height: 2.4rem; }
+  #history-emblem { height: 2.4em; }
   .career-rating .career-heading { margin-right: 2em; }
-  #history-tier { font-size: 1.1rem; }
+  #history-tier { font-size: 1.1em; }
+  #history-progress { font-size: 0.85em; }
   #history-numbers li { padding-block: 4px; }
   #history .career-tools { margin-block: 4px; padding-bottom: 4px; }
 }
-.board-head, #board-list li { display: grid; grid-template-columns: 2.2rem 2.5rem minmax(0, 1fr) 4rem 4.2rem; align-items: center; gap: 10px; padding-inline: 10px 14px; }
-.board-head { margin-top: 14px; padding-bottom: 8px; border-left: 4px solid transparent; color: var(--label); font: 700 0.8125rem/1.3 var(--font-text); text-transform: uppercase; }
+.board-head, #board-list li { display: grid; grid-template-columns: 3.6em 2.65em minmax(0, 1fr) 4em; align-items: center; gap: 10px; padding-inline: 10px 14px; }
+.board-head { margin-top: 0.9em; padding-bottom: 0.55em; border-left: 4px solid transparent; color: var(--label); text-transform: uppercase; }
+.board-head span { font-size: 0.85em; font-weight: 400; }
 .board-head span:nth-child(2) { grid-column: 2 / 4; }
 .board-head span:first-child, .board-place { text-align: center; }
-.board-head span:nth-child(n + 3), .board-played, .board-score { text-align: right; }
+.board-head span:last-child, .board-played { text-align: right; }
 #board-note { padding: 2.5em 0; color: var(--muted); text-align: center; }
 #leaderboard > #board-list { flex: 0 1 auto; min-height: 0; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; scrollbar-color: #80858e transparent; }
 #board-list li {
-  --tone: #20303e; --stripe: #5d7788; min-height: 56px; border-left: 4px solid var(--stripe); color: #f6f8fa; font-variant-numeric: tabular-nums;
+  --tone: #20303e; --stripe: #5d7788; min-height: 3.75em; border-left: 4px solid var(--stripe); color: #f6f8fa; font-variant-numeric: tabular-nums;
   background: linear-gradient(100deg, rgb(255 255 255 / 0.11), transparent 38%), var(--tone);
 }
 #board-list li + li { margin-top: 4px; }
@@ -1646,19 +1689,17 @@ dialog#leaderboard { padding-bottom: 0; }
 #board-list li:nth-child(2) { --tone: #3a434b; --stripe: #d5dfe6; }
 #board-list li:nth-child(3) { --tone: #42301f; --stripe: #db9560; }
 #board-list li[aria-current] { box-shadow: inset 0 0 0 1px #34ffda; }
-.board-place { font: 400 1.25rem/1 var(--font-display); }
-#board-list li:nth-child(-n + 3) .board-place { color: var(--stripe); }
-#board-list img { width: 2.5rem; height: 2.5rem; object-fit: contain; }
+.board-place { font: 400 2.2em/1 var(--font-display); color: #ece8e1; }
+#board-list img { width: 2.65em; height: 2.65em; object-fit: contain; }
 .board-art { position: relative; display: grid; }
-#board-list .board-picture:not([hidden]) + img { position: absolute; right: -6px; bottom: -4px; width: 1.4rem; height: 1.4rem; }
+#board-list .board-picture:not([hidden]) + img { position: absolute; right: -6px; bottom: -4px; width: 1.4em; height: 1.4em; }
 #board-list .board-banner { position: absolute; z-index: -1; right: 0; width: 60%; height: 100%; object-fit: cover; opacity: 0.55; mask-image: linear-gradient(90deg, transparent, #000 70%); }
 #board-list li { position: relative; isolation: isolate; }
 .board-name { display: grid; line-height: 1.25; }
 .board-name { padding-block: 6px; }
-.board-name strong { font-size: 1.0625rem; overflow-wrap: anywhere; }
+.board-name strong { font-size: 1.125em; overflow-wrap: anywhere; }
 .board-name .unnamed { color: #cdd6db; font-weight: 500; }
-.board-name small, .board-played { color: #cdd6db; font-size: 0.875rem; }
-.board-score { font-size: 1.0625rem; font-weight: 700; }
+.board-name small, .board-played { color: #cdd6db; font-size: 0.93em; }
 .board-you { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; margin-top: 12px; border-top: 1px solid var(--line); font-weight: 700; }
 @media (max-width: 480px) {
   dialog.sheet { padding-inline: 14px; }
@@ -1667,8 +1708,10 @@ dialog#leaderboard { padding-bottom: 0; }
   .profile > img { width: 60px; height: 60px; }
   .profile.banner { margin-inline: -14px; padding-inline: 14px; }
   #profile-name { font-size: 1.5rem; }
-  .board-head, #board-list li { grid-template-columns: 1.6rem 2rem minmax(0, 1fr) 3.6rem; gap: 8px; padding-inline: 6px 10px; }
-  .board-head span:nth-child(3), .board-played { display: none; }
+  .board-head, #board-list li { grid-template-columns: 2.7rem 2rem minmax(0, 1fr) 2.9rem; gap: 6px; padding-inline: 4px 8px; }
+  .board-name strong { font-size: 1rem; }
+  .board-place { font-size: 1.75rem; }
+  .board-head span { font-size: 0.76rem; }
   #board-list img { width: 2rem; height: 2rem; }
 }
 @media (prefers-reduced-motion: reduce) { .anonymous-switch :is(svg, .diamond) { transition: none; } }

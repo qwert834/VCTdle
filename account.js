@@ -406,16 +406,14 @@
     $("board-account").classList.toggle("filled", !visible);
     try {
       const { players, total, you } = await ask("/api/leaderboard");
-      list.replaceChildren(...players.map(({ name, level, score, played, picture, banner }, i) => {
+      list.replaceChildren(...players.map(({ name, level, played, picture, banner }, i) => {
         const tier = window.VCTDifficulty.MODEL.levels[level - 1].label;
         const row = el("li", {},
           el("span", { className: "board-place", textContent: i + 1 }),
           el("span", { className: "board-art" }, el("img", { className: "board-picture", alt: "", loading: "lazy" }),
             el("img", { src: `${RANK_ICONS}/${Math.min(3 * level + 2, 27)}/largeicon.png`, alt: "", loading: "lazy" })),
           el("span", { className: "board-name" }, el("strong", { textContent: name ?? "Anonymous", className: name ? "" : "unnamed" }), el("small", { textContent: tier })),
-          el("span", { className: "board-played", textContent: played }),
-          el("span", { className: "board-score", textContent: score.toLocaleString(undefined, {
-            signDisplay: "exceptZero", minimumFractionDigits: 2, maximumFractionDigits: 2 }) }));
+          el("span", { className: "board-played", textContent: played }));
         showPicture(row.querySelector(".board-picture"), picture);
         const map = artOf("maps", banner);
         if (map) row.append(el("img", { className: "board-banner", alt: "", loading: "lazy", src: map + "listviewicon.png" }));

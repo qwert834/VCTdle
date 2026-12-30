@@ -201,7 +201,7 @@ A random browser ID lets the Worker count each browser once per puzzle. A player
 | `POST /api/result` | Records the first finish, turn count, outcome and distinct pros guessed. |
 | `GET /api/difficulty/<puzzle-id>` | Returns finish totals and counts of finished games that guessed each pro. |
 | `GET /api/career` | Returns combined daily and archive winner averages, the bonus per completed puzzle, counts of ranked browsers by adjusted score, the Radiant order and browsers left out of the standings, with a hash in place of each player ID. |
-| `GET /api/leaderboard` | Returns the top 100 players with an account, with rank, score, puzzles finished and, for those who show it, name. Someone signed in also gets their own place. |
+| `GET /api/leaderboard` | Returns the top 100 players with an account, with rank, puzzles finished and, for those who show it, name. Someone signed in also gets their own place. |
 | `/api/auth/…` | Signs in with Discord or Google, and signs out. |
 | `/api/account…` | Returns or changes the account, saves its games, or deletes it. |
 | `POST /api/share` | Counts a Share Result press once per browser per puzzle. |
