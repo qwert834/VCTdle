@@ -251,10 +251,11 @@ test("public names are checked and unique, and moderation sticks", async t => {
   await a.signIn("discord", "1");
   await b.signIn("discord", "2");
   const set = async (who, body) => (await who.post("/api/account", body)).status;
-  for (const name of ["", "ab", "x".repeat(21), " - ", "a  b", "<b>hi</b>", "VCTdle team", "admin", "Anonymous", "Sh1t", "a\u200bbc", 5]) assert.equal(await set(a, { name, board: true }), 400, String(name));
+  for (const name of ["", "ab", "x".repeat(21), " - ", "a  b", "<b>hi</b>", "VCTdle team", "admin", "Admin1", "Riot", "R1ot", "Riot Support", "RiotSupport", "riotstaff", "Riot Games", "Anonymous", "Sh1t", "a\u200bbc", 5]) assert.equal(await set(a, { name, board: true }), 400, String(name));
   assert.equal(await set(a, { board: true }), 400);
   assert.equal(await set(a, { name: "Demo One", board: true }), 200);
   assert.equal(await set(b, { name: "demo one", board: true }), 409);
+  for (const name of ["Patriot", "Chariot", "Riotous"]) assert.equal(await set(b, { name, board: false }), 200, name);
   assert.equal(await set(b, { name: "Zoë_2", board: false }), 200);
   sql.exec("UPDATE accounts SET board = -1, name = NULL WHERE name = 'Demo One'");
   assert.equal((await a.me()).removed, true);

@@ -181,7 +181,10 @@ async function describe(account, env) {
 }
 
 const NAME = /^[\p{L}\p{N}](?:[\p{L}\p{N}]|[ ._-](?=[\p{L}\p{N}])){1,18}[\p{L}\p{N}]$/u;
-const RESERVED = /vctdle|riot ?games|^(anonymous|admin|moderator|valorant|isotopichero|mylifeisamovie)$/i;
+const RESERVED = /vctdle|riot ?games|^admin|^(anonymous|moderator|valorant|isotopichero|mylifeisamovie)$/i;
+// Riot as a word of its own, or in front of a job there, so Patriot and Chariot are fine
+const RIOT = /(?<!\p{L})r[i1l][o0]t(?!\p{L})|(?<!\p{L})r[i1l][o0]t(?:games|support|staff|employee|admin|mod|dev|official)/iu;
+const reserved = name => RESERVED.test(name) || RIOT.test(name.replace(/(\p{Ll})(?=\p{Lu})/gu, "$1 "));
 
 // The agent and map someone picked. The page looks them up in intel.js and ignores any it doesn't know.
 const ART = /^[a-z][a-z/ ]{1,19}$/i;
@@ -195,7 +198,7 @@ async function update(account, body, env) {
   if (name !== undefined) {
     clean = typeof name === "string" ? name.normalize("NFKC").trim() : "";
     if (!NAME.test(clean)) return json({ error: "Use 3 to 20 letters or numbers. Single spaces, dots, dashes and underscores can go in between." }, 400);
-    if (RESERVED.test(clean)) return json({ error: "That name is reserved. Pick another one." }, 400);
+    if (reserved(clean)) return json({ error: "That name is reserved. Pick another one." }, 400);
     if (offensive(clean)) return json({ error: "That name isn't allowed. Pick another one." }, 400);
   }
   if (body.board === true && !clean) return json({ error: "Pick a name first." }, 400);
