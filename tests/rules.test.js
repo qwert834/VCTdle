@@ -321,7 +321,7 @@ test("old misses resume without erasing the original daily result in the archive
   assert.equal(rules.resume({ guesses: [null], finished: "Missed" }).finished, undefined);
 });
 
-test("regional leagues and stages hide the region and location in intel", () => {
+test("regional kickoffs, leagues and stages hide the region and location in intel", () => {
   const window = {};
   require("node:vm").runInNewContext(fs.readFileSync(path.join(__dirname, "../intel.js"), "utf8"), { window });
   const { INTEL } = window;
@@ -340,7 +340,11 @@ test("regional leagues and stages hide the region and location in intel", () => 
     assert.equal(clue.coordinates, undefined);
   }
   assert.equal(INTEL.eventClue("VCT 2026 Pacific Stage 2").name, "VCT 2026 Regional Stage 2");
-  for (const name of ["VCT 2024 Masters Shanghai", "Valorant Champions 2026", "VCT 2026 EMEA Kickoff"]) {
+  const kickoff = INTEL.eventClue("VCT 2025 Americas Kickoff");
+  assert.equal(kickoff.name, "VCT 2025 Regional Kickoff");
+  assert.deepEqual(Array.from(kickoff.regions, r => r.alt), regions);
+  assert.equal(kickoff.place, undefined);
+  for (const name of ["VCT 2024 Masters Shanghai", "Valorant Champions 2026"]) {
     assert.deepEqual({ ...INTEL.eventClue(name) }, { name, ...INTEL.events[name] });
   }
 });
