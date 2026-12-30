@@ -573,6 +573,12 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 #form { display: grid; grid-template: "left left" auto "field field" auto "enter skip" auto / minmax(0, 1fr) auto; }
 [data-theme="light"] #form { --edge: #0f1923; } /* the outline of the guess box and its list */
 #left { grid-area: left; padding: 7px 12px; border: solid var(--edge); border-width: 1px 1px 0; background: var(--solid); font-weight: 700; }
+#left { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 8px; }
+#sound-in { color: var(--muted); font-size: 0.875em; font-weight: 400; }
+#sound-bar { display: flex; flex-basis: 100%; gap: 3px; }
+#sound-bar span { flex: 1; height: 4px; background: var(--plate); transition: background-color 0.3s; }
+#sound-bar .done { background: var(--text); }
+:is(#sound-in, #sound-bar)[hidden] { display: none; }
 .field { position: relative; grid-area: field; }
 .enter { grid-area: enter; min-height: 44px; margin: 8px 8px 0 0; }
 .enter svg { width: 26px; }

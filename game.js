@@ -363,7 +363,14 @@
     renderSide();
   }
 
-  const renderCount = () => { $("left").textContent = `Guess ${game.guesses.length + 1}`; };
+  // The guess count, and how far off the sound is
+  $("sound-bar").append(...Array.from({ length: rules.SOUND_AFTER }, () => el("span")));
+  function renderCount() {
+    $("guess-count").textContent = `Guess ${game.guesses.length + 1}`;
+    $("sound-in").textContent = `Sound unlocks in ${rules.SOUND_AFTER - misses()}`;
+    $("sound-in").hidden = $("sound-bar").hidden = canUnmute();
+    [...$("sound-bar").children].forEach((part, i) => part.classList.toggle("done", i < misses()));
+  }
 
   // Everything off the board: the guess count, the clues, the sound, the answer once solved.
   function renderSide() {
@@ -1289,7 +1296,7 @@
       ? next === "video" ? "A wrong guess or a skip unlocks the clip." : ""
       : canUnmute()
         ? over() ? "You can now watch with sound." : "You can unmute the clip. Commentary may give away the answer."
-        : `Sound unlocks after ${rules.SOUND_AFTER} wrong guesses or skips.`;
+        : ""; // the bar over the guess box counts down to the sound
     $("hint").hidden = !$("hint").textContent;
   }
 
