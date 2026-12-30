@@ -505,7 +505,7 @@ test("returning counts deduplicate by Eastern day and include earlier visits out
     (3,'today','2027-03-16 04:30:00'),(1,'once','2027-03-15 23:55:00');
     INSERT INTO results VALUES (1,'once',1,1,'2027-03-16 00:05:00');`);
   const html = render(await report(db,Date.parse("2027-03-16T12:00:00Z")),[]);
-  assert.deepEqual([...html.matchAll(/<span>(\d+) returning · ([\d.]+%)<\/span><\/article>/g)].map(m=>[Number(m[1]),m[2]]),
+  assert.deepEqual([...html.matchAll(/<span>(\d+) returning · ([\d.]+%)<\/span>/g)].map(m=>[Number(m[1]),m[2]]),
     [[1,"100.0%"],[2,"66.7%"],[3,"75.0%"],[4,"80.0%"]]);
   sql.close();
 });
@@ -762,5 +762,24 @@ test("manual exclusions survive refresh and leave puzzle results intact", async 
   }
   sql.exec("DELETE FROM career_exclusions WHERE player='player0'");
   assert.equal((await ranks(now+1800000)).top[0][3],tagOf("player0"));
+  sql.close();
+});
+
+test("games count every puzzle once per player, and months count each player once", async () => {
+  const {db,sql} = fixture();
+  const start = sql.prepare("INSERT INTO starts VALUES (?,?,?)"), finish = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  start.run(1,"a","2026-12-31 18:00:00");
+  finish.run(1,"a",3,1,"2027-01-01 18:00:00"); // finished the next day: one game, active in both months
+  finish.run(2,"a",1,1,"2027-01-01 18:05:00");
+  finish.run(1,"b",2,1,"2027-01-01 04:59:59"); // still December in New York
+  start.run(2,"b","2027-01-02 18:00:00");
+  const data = await report(db,Date.parse("2027-01-02T20:00:00Z"));
+  assert.deepEqual(data.months,[{month:"2026-12",players:2,games:2},{month:"2027-01",players:2,games:2}]);
+  assert.deepEqual(data.plays,{today:1,weekly:4,monthly:4,total:4});
+  assert.deepEqual(data.rows.slice(-3).map(r=>[r.active,r.games]),[[2,2],[1,1],[1,1]]);
+  const html = render(data,[]);
+  assert.match(html,/4 games played/);
+  assert.match(html,/January 2027 <small>so far<\/small><\/th>\s*<td>2<\/td><td>7,600 <small>3,400 – 16,200<\/small><\/td><td>2<\/td>/);
+  assert.match(render({...data,today:"2026-12-31",months:data.months.slice(0,1)},[]),/January 2027<\/th>\s*<td>—<\/td><td>7,600/);
   sql.close();
 });

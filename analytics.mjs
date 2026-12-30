@@ -194,11 +194,13 @@ export async function report(db, now = Date.now(), puzzles = []) {
       ), counts AS (SELECT day, hour, COUNT(*) AS users FROM hours GROUP BY day, hour),
       hourly AS (SELECT day, json_group_object(hour, users) AS buckets FROM counts GROUP BY day),
       visits AS (SELECT DISTINCT player, day FROM hours),
-      seen AS (SELECT day, MIN(day) OVER mine AS first, MAX(day) OVER mine AS last, LEAD(day) OVER (mine ORDER BY day) AS next
+      seen AS (SELECT day, MIN(day) OVER mine AS first, MAX(day) OVER mine AS last, LEAD(day) OVER (mine ORDER BY day) AS next,
+          LAG(day) OVER (mine ORDER BY day) AS previous
         FROM visits WINDOW mine AS (PARTITION BY player)),
       daily AS (SELECT day, COUNT(*) AS active, SUM(day = first) AS fresh,
         COUNT(*) FILTER (WHERE day = first AND next = date(day, '+1 day')) AS retained,
         COUNT(*) FILTER (WHERE first = date(day, '-7 days')) AS weekLater,
+        COUNT(*) FILTER (WHERE previous IS NULL OR substr(previous, 1, 7) < substr(day, 1, 7)) AS monthFresh,
         SUM(day = last) AS latest, SUM(day = last AND first < last) AS latestReturning
       FROM seen GROUP BY day)
       SELECT daily.*, buckets FROM daily JOIN hourly USING(day)`).bind(cutoff, cutoff),
@@ -208,6 +210,20 @@ export async function report(db, now = Date.now(), puzzles = []) {
       AVG(CASE WHEN solved THEN guesses END) AS average
       FROM games LEFT JOIN results USING(puzzle,player) GROUP BY puzzle`)
   ]);
+  // Games played: a player counts once for every puzzle, on the day they started it, or finished it if the first guess won.
+  // Looking up the start of each result reads far fewer rows than grouping both tables.
+  const [{ results: played }] = await db.batch([db.prepare(`WITH games AS (
+      SELECT started AS at FROM starts WHERE started >= ?
+      UNION ALL SELECT finished FROM results WHERE finished >= ? AND NOT EXISTS (
+        SELECT 1 FROM starts WHERE starts.puzzle = results.puzzle AND starts.player = results.player)
+    ) SELECT ${easternDay("at")} AS day, COUNT(*) AS games FROM games GROUP BY day`).bind(cutoff, cutoff)]);
+  const gamesOn = new Map(played.map(r => [r.day, r.games]));
+  const gamesFrom = start => [...gamesOn].reduce((sum, [day, n]) => day >= start ? sum + n : sum, 0);
+  const monthly = {};
+  for (const { day, monthFresh } of visits.results) monthly[day.slice(0, 7)] = (monthly[day.slice(0, 7)] ?? 0) + monthFresh;
+  const months = Object.keys(monthly).sort().map(month => ({ month, players: monthly[month],
+    games: [...gamesOn].reduce((sum, [day, n]) => day.startsWith(month) ? sum + n : sum, 0) }));
+  const plays = { today: gamesOn.get(today) ?? 0, weekly: gamesFrom(days[23]), monthly: gamesFrom(days[0]), total: gamesFrom("") };
   // Streaks that are still going, by length. As in rules.js, a day counts when its puzzle was solved on that day,
   // and losing today's puzzle ends the streak.
   // Consecutive days minus their row numbers give the same date, which tells the streaks of a player apart.
@@ -266,7 +282,7 @@ export async function report(db, now = Date.now(), puzzles = []) {
     // Of the new players of this day, how many played a week later, or null until that day is over
     const later = stamp(Date.parse(day) + 7 * 86400000).slice(0, 10);
     const week = later < today ? visits.results.find(row => row.day === later)?.weekLater ?? 0 : null;
-    return { day, active, fresh, retained, week };
+    return { day, active, fresh, retained, week, games: gamesOn.get(day) ?? 0 };
   });
   // New players in each week since the first day, a Monday. The last week is the one still going.
   const weekOf = day => Math.floor((Date.parse(day) - Date.parse(firstDay)) / (7 * 86400000));
@@ -275,7 +291,7 @@ export async function report(db, now = Date.now(), puzzles = []) {
   }));
   for (const { day, fresh } of visits.results) if (weeks[weekOf(day)]) weeks[weekOf(day)].fresh += fresh;
   const hourly = Object.fromEntries(visits.results.map(r => [r.day, JSON.parse(r.buckets)]));
-  return { today, firstDay, hourly, asOf: now, totals, rows, weeks, dailyGames, games: games.results, shares, streaks, arrivals, bulletHell, career };
+  return { today, firstDay, hourly, asOf: now, totals, plays, months, rows, weeks, dailyGames, games: games.results, shares, streaks, arrivals, bulletHell, career };
 }
 
 export function hourlyActivity({ today, firstDay, hourly, asOf }, selected) {
@@ -328,7 +344,7 @@ export async function savedReport(db, now = Date.now(), puzzles = [], env = {}) 
   const saved = await db.prepare("SELECT made, report FROM saved_report WHERE id = 1").first();
   if (saved && now >= saved.made && now - saved.made < KEEP) {
     const data = JSON.parse(saved.report);
-    if (data.today === eastern.format(now) && data.hourly) return data;
+    if (data.today === eastern.format(now) && data.hourly && data.months) return data;
   }
   const [data, sources, standings] = await Promise.all([
     report(db, now, puzzles), visitSources(env, now), careerSnapshot(db, puzzles, now).catch(() => null)
