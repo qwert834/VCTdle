@@ -251,7 +251,7 @@ test("public names are checked and unique, and moderation sticks", async t => {
   await a.signIn("discord", "1");
   await b.signIn("discord", "2");
   const set = async (who, body) => (await who.post("/api/account", body)).status;
-  for (const name of ["", "ab", "x".repeat(21), " - ", "a  b", "<b>hi</b>", "VCTdle team", "admin", "Anonymous", "a\u200bbc", 5]) assert.equal(await set(a, { name, board: true }), 400, String(name));
+  for (const name of ["", "ab", "x".repeat(21), " - ", "a  b", "<b>hi</b>", "VCTdle team", "admin", "Anonymous", "Sh1t", "a\u200bbc", 5]) assert.equal(await set(a, { name, board: true }), 400, String(name));
   assert.equal(await set(a, { board: true }), 400);
   assert.equal(await set(a, { name: "Demo One", board: true }), 200);
   assert.equal(await set(b, { name: "demo one", board: true }), 409);

@@ -1511,13 +1511,11 @@ dialog.sheet {
 .anonymous-switch { flex: none; display: grid; align-items: center; width: 53px; }
 .anonymous-switch input, .anonymous-switch svg { grid-area: 1 / 1; width: 100%; }
 .anonymous-switch input { appearance: none; height: 33px; padding: 0; margin: 0; border: 0; background: none; cursor: inherit; }
-.anonymous-switch svg { pointer-events: none; color: #fff; }
-.anonymous-switch .diamond { fill: #708087; transition: transform 167ms ease-in-out, fill 167ms ease-in-out; }
-.anonymous-switch input:checked + svg .diamond { transform: translateX(30px); fill: #38ffce; }
-.anonymous-switch input:focus-visible + svg { color: #38ffce; }
-@media (hover: hover) {
-  .toggle:hover .anonymous-switch input:enabled + svg { color: #38ffce; }
-}
+/* On is green and off is white, the outline and the diamond alike */
+.anonymous-switch svg { pointer-events: none; color: #fff; transition: color 167ms ease-in-out; }
+.anonymous-switch .diamond { fill: currentColor; transition: transform 167ms ease-in-out; }
+.anonymous-switch input:checked + svg { color: #38ffce; }
+.anonymous-switch input:checked + svg .diamond { transform: translateX(30px); }
 .toggle:has(:disabled) { cursor: not-allowed; }
 .anonymous-switch input:disabled + svg { opacity: 0.5; }
 #account-linked { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
@@ -1623,4 +1621,4 @@ dialog#leaderboard { padding-bottom: 0; }
   .board-head span:nth-child(3), .board-played { display: none; }
   #board-list img { width: 2rem; height: 2rem; }
 }
-@media (prefers-reduced-motion: reduce) { .anonymous-switch .diamond { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .anonymous-switch :is(svg, .diamond) { transition: none; } }

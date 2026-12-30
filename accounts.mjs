@@ -3,6 +3,7 @@
 // any the game hides accounts altogether.
 import { connection, playedAt, saveResult, PLAYER, PICK } from "./worker.js";
 import { careerSnapshot } from "./analytics.mjs";
+import { offensive } from "./names.mjs";
 import "./rules.js";
 
 const { mergeGames, normalize } = globalThis.VCTRules;
@@ -195,6 +196,7 @@ async function update(account, body, env) {
     clean = typeof name === "string" ? name.normalize("NFKC").trim() : "";
     if (!NAME.test(clean)) return json({ error: "Use 3 to 20 letters or numbers. Single spaces, dots, dashes and underscores can go in between." }, 400);
     if (RESERVED.test(clean)) return json({ error: "That name is reserved. Pick another one." }, 400);
+    if (offensive(clean)) return json({ error: "That name isn't allowed. Pick another one." }, 400);
   }
   if (body.board === true && !clean) return json({ error: "Pick a name first." }, 400);
   try {

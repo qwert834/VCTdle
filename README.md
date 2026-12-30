@@ -74,6 +74,8 @@ Accounts stay hidden until at least one provider has both its secrets, so the co
 
 To turn accounts off, delete the secrets. Saved accounts stay in D1.
 
+Offensive public names are refused when someone saves them. The word lists are in [names.mjs](names.mjs).
+
 To take a player off the leaderboard for good, run this in the D1 console: `UPDATE accounts SET board = -1, name = NULL WHERE name = 'the name'`
 
 ### Try accounts locally
