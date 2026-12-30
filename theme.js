@@ -4,7 +4,7 @@
   "use strict";
   const KEY = "guess-the-pro:theme";
   const root = document.documentElement;
-  const switches = () => document.querySelectorAll(".theme"); // one beside the player button, one in the top bar on phones
+  const switches = () => document.querySelectorAll(".theme"); // beside the player button on desktop, inside Account on phones
   const isLight = () => root.dataset.theme === "light";
 
   // How far the switch's icons have turned, in degrees. It only ever goes up, so they always spin clockwise.

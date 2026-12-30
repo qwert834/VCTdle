@@ -29,6 +29,8 @@
 
   const rules = window.VCTRules;
   const today = rules.dayKey();
+  const holiday = today >= "2026-12-02" && today < "2027-01-01";
+  document.documentElement.classList.toggle("holiday", holiday);
   const { released, puzzle } = rules.schedule(window.PUZZLES, today, location.hash);
   if (!puzzle) {
     $("home").hidden = true;
@@ -950,7 +952,7 @@
   const RANK_KEY = "guess-the-pro:rank", RANK_AGE = 15 * 60_000; // the server works ranks out again this often
   function showMe({ text = "Unranked", level = 0, top = "" } = {}) {
     say(top, "me-top");
-    for (const rank of ["me-rank", "home-me-rank"]) {
+    for (const rank of ["me-rank", "home-me-rank", "mobile-me-rank"]) {
       say(text, rank);
       $(rank).dataset.level = level;
     }
@@ -1377,10 +1379,6 @@
         $("board-back").dataset.opens = from === $("history") ? "history" : "stats";
       }
       if (button.dataset.opens === "archive") renderArchive();
-      // A hint for those who came from the bottom of the page, while the spike is there to click
-      if (button.dataset.opens === "artwork") {
-        $("click-spike").hidden = button.matches(".spike-art") || $("spike").hidden || $("spike").matches(".gone");
-      }
       $(button.dataset.opens).showModal();
       if (button.dataset.careerSource) sendOnce("career-visit", button.dataset.careerSource);
     });
@@ -1465,16 +1463,12 @@
 
   /* ---------- The spike by the question: a countdown to the New Year ---------- */
 
-  // It beeps with a white pulse every two seconds until midnight on New Year's Eve (the player's own time).
-  // Pointing at it or tapping it shows the time left on the player card's clock. It goes away after the
-  // first week of January.
+  // The holiday artwork and countdown end together at the January 1 puzzle reset.
   (() => {
+    if (!holiday) return;
     const spike = $("spike");
-    const now = new Date();
-    const year = now.getMonth() === 0 && now.getDate() <= 7 ? now.getFullYear() : now.getFullYear() + 1;
-    const newYear = new Date(year, 0, 1);
+    const newYear = rules.nextMidnight("2026-12-31");
     const left = () => newYear - Date.now();
-    if (left() < -7 * 86400000 || left() > 30 * 86400000) return;
     spike.hidden = false;
     const showSpikeClock = makeClock($("spike-clock"));
     // The numbers are handwritten: each wheel sits on its spot in the note and has its own handwriting.
@@ -1569,7 +1563,6 @@
 
   /* ---------- Start ---------- */
 
-  $("as-of").textContent = window.PLAYERS_AS_OF ? ` · ${window.PLAYERS_AS_OF}` : "";
   render();
   revealClip(false);
   showHome();

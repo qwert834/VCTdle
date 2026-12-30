@@ -213,6 +213,7 @@
       say("Account", "stats-title");
       say(signedIn ? me.name || "Player" : "Guest", "me-name");
       say($("me-name").textContent, "home-me-name");
+      say($("me-name").textContent, "mobile-me-name");
       fitName();
       say(signedIn ? me.name || "No name yet" : "Guest", "profile-name");
     }

@@ -31,11 +31,9 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=3"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=212">
+  <link rel="stylesheet" href="style.css?v=218">
   <link rel="stylesheet" href="player.css?v=11">
-  <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
-  <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
-  <link rel="stylesheet" href="holiday.css?v=6">
+  <link rel="stylesheet" href="holiday.css?v=8">
 </head>
 <body>
   <!-- The start screen. game.js fills in the puzzle number and button, and hides it for archive links. -->
@@ -119,9 +117,12 @@
       <a class="site-name" href="index.html"><span>VCTdle</span></a>
     </div>
     <nav aria-label="Game">
-      <button type="button" class="pill theme" role="switch" aria-checked="true" aria-label="Night mode" title="Light or night mode">
-        <span class="switch"><img src="icons/light.png" alt=""><img src="icons/night.png" alt=""></span>
-      </button>
+      <div class="mobile-tools">
+        <button type="button" class="pill mobile-account" data-opens="stats" data-career-source="header" title="Career and account">
+          <span class="me-art"><img class="me-picture" alt="" hidden><img class="me-emblem" alt=""></span>
+          <span class="me-text"><strong id="mobile-me-name">Career</strong><small class="tier" id="mobile-me-rank">Unranked</small></span>
+        </button>
+      </div>
       <button type="button" class="pill" data-opens="archive" aria-label="Archive" title="Archive">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <g>
@@ -138,7 +139,6 @@
           <circle cx="12" cy="17.5" r="1.15" fill="currentColor" stroke="none"/>
         </svg>
       </button>
-      <!-- The medal opens Full career. Phones have the profile picture in its place, which opens the account. -->
       <button type="button" class="pill" data-opens="history" data-career-source="header" aria-label="Career" title="Career">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path id="career-icon" fill="currentColor" stroke="none" fill-rule="evenodd"
@@ -146,9 +146,6 @@
                    M12 11.5a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 1 0 0-12.5z
                    M12 14.5l3.25 3.25L12 21l-3.25-3.25z"/>
         </svg>
-      </button>
-      <button type="button" class="pill" data-opens="stats" data-career-source="header" aria-label="Career and account" title="Career and account">
-        <span class="me-art"><img class="me-picture" alt="" hidden><img class="me-emblem" alt=""></span>
       </button>
       <a class="pill donate" href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener" aria-label="Donate on Ko-fi" title="Donate on Ko-fi">
         <img src="icons/kofi.png" alt="">
@@ -191,7 +188,6 @@
                 <span id="spike-days"></span>
                 <span class="clock" id="spike-clock" role="timer"></span>
               </div>
-              <button type="button" class="spike-art" data-opens="artwork">Submit your artwork!</button>
             </div>
           </div>
           <p id="hint" hidden></p>
@@ -262,8 +258,7 @@
     </section>
 
     <footer>
-      <p><button type="button" class="text-link" data-opens="artwork">Want to submit your artwork?</button></p>
-      <p>Player details from <a href="https://www.vlr.gg" target="_blank" rel="noopener">VLR.gg</a><span id="as-of"></span>.</p>
+      <p>Player details from <a href="https://www.vlr.gg" target="_blank" rel="noopener">VLR.gg</a>.</p>
       <nav class="links" aria-label="About VCTdle">
         <button type="button" data-opens="privacy">Privacy Policy</button>
         <button type="button" data-opens="faq">FAQ</button>
@@ -387,15 +382,6 @@
     <form method="dialog"><button class="pill filled">Close</button></form>
   </dialog>
 
-  <dialog id="artwork" class="page" aria-labelledby="artwork-title">
-    <h2 id="artwork-title">Submit your artwork</h2>
-    <p>Email it to <a href="mailto:VCTdle2007@gmail.com?subject=VCTdle%20artwork">VCTdle2007@gmail.com</a> with "Artwork" in the subject.</p>
-    <h3>Size</h3>
-    <p><strong>920 × 1354 px</strong>, portrait (about 2:3), to fit the player card.</p>
-    <p>Link any socials and what you want to be credited as!</p>
-    <form method="dialog"><span id="click-spike" hidden>(click the spike)</span><button class="pill filled">Close</button></form>
-  </dialog>
-
   <dialog id="privacy" class="page" aria-labelledby="privacy-title">
     <h2 id="privacy-title" tabindex="-1" autofocus>Privacy Policy</h2>
     <p class="updated">Last updated December 27, 2026</p>
@@ -450,6 +436,9 @@
     <section class="profile" aria-label="Your profile">
       <img id="career-emblem" alt="">
       <div>
+        <button type="button" class="theme" role="switch" aria-checked="true" aria-label="Night mode" title="Light or night mode">
+          <span class="switch"><img src="icons/light.png" alt=""><img src="icons/night.png" alt=""></span>
+        </button>
         <strong id="profile-name" hidden></strong>
         <div class="career-heading">
           <strong id="career-tier" class="tier" aria-live="polite"></strong>
@@ -682,8 +671,8 @@
   <script src="difficulty.js?v=3"></script>
   <script src="player.js?v=13"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=121"></script>
-  <script src="account.js?v=9"></script>
+  <script src="game.js?v=125"></script>
+  <script src="account.js?v=10"></script>
   <script src="bullethell.js?v=96"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>
