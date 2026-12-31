@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=3"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=228">
+  <link rel="stylesheet" href="style.css?v=229">
   <link rel="stylesheet" href="player.css?v=12">
 </head>
 <body>
@@ -219,6 +219,7 @@
             <div class="actions">
               <button type="button" class="pill filled" id="card" data-opens="reward">Player card</button>
               <button type="button" class="pill" id="share">Share result</button>
+              <button type="button" class="pill" id="names" hidden>Show names</button>
               <button type="button" class="pill" data-opens="history" data-career-source="result">View Career</button>
             </div>
           </div>
@@ -347,7 +348,7 @@
     </div>
     <ul>
       <li><strong>Keep your games</strong> Sign in with Discord or Google to have your games, streak and rank on every device.</li>
-      <li><strong>Climb the leaderboard</strong> Reach Radiant to get a place in the top 100. Sign in to show your name.</li>
+      <li><strong>Climb the leaderboard</strong> Reach Radiant to get a place. Sign in to show your name.</li>
       <li><strong>Pick your look</strong> Choose an agent and a map for your profile.</li>
       <li><strong>Radiant requirements</strong> Be top 500 with 70% of all puzzles finished, plus 5 daily puzzles finished on the day they came out.</li>
     </ul>
@@ -368,7 +369,7 @@
       <h3>Your profile</h3>
       <ul>
         <li data-accounts hidden><strong>Accounts</strong> Sign in with Discord or Google to keep your games, streak and rank on every device.</li>
-        <li data-accounts hidden><strong>Leaderboard</strong> See the top 100 Radiant players. Sign in to show your name, or stay Anonymous.</li>
+        <li data-accounts hidden><strong>Leaderboard</strong> See every Radiant player. Sign in to show your name, or stay Anonymous.</li>
         <li data-accounts hidden><strong>Pictures and banners</strong> Pick an agent and a map for your profile.</li>
         <li><strong>Career</strong> Your stats now open from the profile button, with every past puzzle under Full career.</li>
         <li><strong>Radiant requirements</strong> Be top 500 with 70% of all puzzles finished, plus 5 daily puzzles finished on the day they came out.</li>
@@ -439,7 +440,7 @@
     <p>When you make your first guess or skip, the game tells us which puzzle you started. When you finish a puzzle, it sends us which puzzle it was, how many guesses it took, whether you solved it and which pros you guessed. When you press Share Result, it tells us which puzzle you shared, but not where you share it. The link in a shared result is marked, so when you first open one, the game tells us that and which puzzle it was for, but not who shared it. The first time you open Career with each button, the game tells us which button you used. The game reports the first time the player card offers Play Another Puzzle and the first time you press it. When you play Wingman's bullet hell, it tells us once a day that you played, but not your score. All of these come with a random code your browser makes up so each game counts once. We use them to show how hard each puzzle is and how many people guessed each pro, and to see how many people finish, share, keep a streak, open Career, come back on later days, find us through a shared link or play the bullet hell. We also check results for cheating, and suspicious ones may not count in the rankings. If we ban a player from Radiant, we save the random code, the date, a ban ID and the message if you appeal, and the game asks us whether its code is banned. They include no name, account or IP address, and nothing links them to you. To stop spam, we limit how many of these can come from one IP address each minute, but we don't save the address.</p>
     <h3>Accounts</h3>
     <p>Signing in is optional. When you sign in with Discord or Google, they tell us an ID for you, and that ID is all we keep from them. We don't ask for your email, and we don't keep your name or picture. With your account we save your games (your guesses and results), the random code described above, when you joined and, if you choose them, a public name and the agent and map on your profile.</p>
-    <p>If you are one of the top 100 Radiant players, the public leaderboard lists your rank and number of puzzles played. Without an account you are listed as Anonymous, and the game sends your random code to find your own place. With an account, saving a public name shows your name, picture and banner by default. Turn on Anonymous to hide them. Deleting your account takes these off the leaderboard, but your results can still be listed as Anonymous.</p>
+    <p>If you are Radiant, the public leaderboard lists your rank and number of puzzles played. Without an account you are listed as Anonymous, and the game sends your random code to find your own place. With an account, saving a public name shows your name, picture and banner by default. Turn on Anonymous to hide them. Deleting your account takes these off the leaderboard, but your results can still be listed as Anonymous.</p>
     <p>You can delete your account from the Account window. That deletes your saved games, your public name, your profile choices and the ID from Discord or Google. Results you already sent stay in the puzzle totals under the random code, with nothing that connects them to you. Discord's and Google's own privacy policies cover what they do when you sign in.</p>
     <h3>Cookies and analytics</h3>
     <p>We don't use advertising trackers. If you sign in, we set one cookie that keeps you signed in for up to 180 days, and one that lasts up to 10 minutes while you sign in. Without an account we don't set any. We use Cloudflare Web Analytics to count visits. It tells us totals such as how many visits we get, which site they came from, the country, the type of device, the browser and how fast the page loads. It doesn't use cookies, and we can't see who you are from it. An ad blocker may turn it off, and the game still works.</p>
@@ -743,7 +744,7 @@
   <script src="difficulty.js?v=3"></script>
   <script src="player.js?v=14"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=133"></script>
+  <script src="game.js?v=134"></script>
   <script src="account.js?v=18"></script>
   <script src="bullethell.js?v=96"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
