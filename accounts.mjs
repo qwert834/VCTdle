@@ -201,13 +201,14 @@ async function update(account, body, env) {
   if (typeof board !== "boolean") return json({ error: "Bad request" }, 400);
   if (board && account.board === -1) return json({ error: "Your name was removed from the leaderboard. Contact us if you think that's a mistake." }, 403);
   let clean = account.name;
-  if (name !== undefined) {
+  if (name === null) clean = null; // taken away: listed as Anonymous
+  else if (name !== undefined) {
     clean = typeof name === "string" ? name.normalize("NFKC").trim() : "";
     if (!NAME.test(clean)) return json({ error: "Use 3 to 20 letters or numbers. Single spaces, dots, dashes and underscores can go in between." }, 400);
     if (reserved(clean)) return json({ error: "That name is reserved. Pick another one." }, 400);
     if (offensive(clean)) return json({ error: "That name isn't allowed. Pick another one." }, 400);
   }
-  if (body.board === true && !clean) return json({ error: "Pick a name first." }, 400);
+  if (body.board === true && !clean && name !== null) return json({ error: "Pick a name first." }, 400);
   try {
     await env.RESULTS.prepare("UPDATE accounts SET name = ?, board = CASE board WHEN -1 THEN -1 ELSE ? END, picture = ?, banner = ? WHERE id = ?")
       .bind(clean, Number(board), picture, banner, account.id).run();
@@ -226,6 +227,13 @@ async function remove(account, db) {
     .concat(db.prepare("DELETE FROM accounts WHERE id = ?").bind(account.id)));
   forgetLeaderboard();
   return json({ deleted: true }, 200, { "Set-Cookie": cookie(SESSION, "", 0) });
+}
+
+// Whether the account that a browser's games belong to is still there. If it isn't, the browser has to keep them.
+// Only that account's own browsers know its id, which is random.
+async function exists({ id }, db) {
+  if (typeof id !== "string") return json({ error: "Bad request" }, 400);
+  return json({ exists: !!await db.prepare("SELECT 1 AS found FROM accounts WHERE id = ?").bind(id).first() });
 }
 
 /* ---------- Saved games ---------- */
@@ -258,14 +266,17 @@ export function checkGame(game, puzzle) {
 // that it's yours: the standings only show a hash. If both finished a puzzle, the account's own result stands.
 async function claim(account, player, db, puzzles) {
   if (player === account.player || await db.prepare("SELECT 1 AS taken FROM accounts WHERE player = ?").bind(player).first()) return account.player;
+  const ids = JSON.stringify(puzzles.map(p => p.id));
   if (!account.claimed) {
-    // A new account simply takes over the browser's id, so its rank carries straight on.
-    const taken = await db.prepare("UPDATE OR IGNORE accounts SET player = ?, claimed = 1 WHERE id = ? AND claimed = 0 RETURNING player")
-      .bind(player, account.id).first();
+    // A new account simply takes over the browser's id, so its rank carries straight on. One that has been played on
+    // keeps its own id, or its results would be left behind, and the browser's are moved to it below.
+    const played = ["results", "starts"].map(table => `NOT EXISTS (SELECT 1 FROM ${table} WHERE player = accounts.player
+      AND puzzle IN (SELECT value FROM json_each(?3)))`).join(" AND ");
+    const taken = await db.prepare(`UPDATE OR IGNORE accounts SET player = ?1, claimed = 1 WHERE id = ?2 AND claimed = 0 AND ${played} RETURNING player`)
+      .bind(player, account.id, ids).first();
     if (taken) return taken.player;
     account = await db.prepare("SELECT * FROM accounts WHERE id = ?").bind(account.id).first();
   }
-  const ids = JSON.stringify(puzzles.map(p => p.id));
   const mine = "player = ?2 AND puzzle IN (SELECT value FROM json_each(?3))";
   await db.batch([
     `UPDATE OR IGNORE picks SET player = ?1 WHERE ${mine}
@@ -400,7 +411,7 @@ export async function accounts(request, env) {
       const account = await signedIn(request, db);
       return json(account ? await describe(account, env) : { providers: offered(env), signedIn: false });
     }
-    if (!["/api/account", "/api/account/sync", "/api/account/delete", "/api/auth/logout", "/api/auth/logout-all"].includes(path)) return json({ error: "Not found" }, 404);
+    if (!["/api/account", "/api/account/sync", "/api/account/exists", "/api/account/delete", "/api/auth/logout", "/api/auth/logout-all"].includes(path)) return json({ error: "Not found" }, 404);
     if (request.method !== "POST") return json({ error: "Use POST" }, 405);
     // The cookie is SameSite=Lax too, but only our own pages may change anything.
     if (request.headers.get("Origin") !== url.origin) return json({ error: "Access denied" }, 403);
@@ -413,6 +424,7 @@ export async function accounts(request, env) {
     if (path === "/api/account/delete") return await remove(account, db);
     const body = await readBody(request);
     if (!body) return json({ error: "Bad request" }, 400);
+    if (path === "/api/account/exists") return await exists(body, db);
     return path === "/api/account/sync" ? await sync(account, body, env) : await update(account, body, env);
   } catch (error) {
     console.error("Accounts: " + error.message);

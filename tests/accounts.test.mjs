@@ -141,7 +141,7 @@ test("changes need a session and our own origin, sessions expire, and signing ou
   const a = visitor(env);
   assert.equal((await a.post("/api/account/sync", {})).status, 401);
   await a.signIn("discord", "1");
-  for (const path of ["/api/account", "/api/account/sync", "/api/account/delete", "/api/auth/logout", "/api/auth/logout-all"]) {
+  for (const path of ["/api/account", "/api/account/sync", "/api/account/exists", "/api/account/delete", "/api/auth/logout", "/api/auth/logout-all"]) {
     for (const headers of [{}, { Origin: "https://evil.test" }, { Origin: "null" }]) assert.equal((await a.post(path, {}, headers)).status, 403);
     if (path !== "/api/account") assert.equal((await a.send(path)).status, 405);
   }
@@ -243,6 +243,31 @@ test("a browser's earlier results move to the account once, and the account's ow
   assert.equal((await thief.post("/api/account/sync", { player: "no" })).status, 400);
 });
 
+test("adding a browser to an account that has been played on keeps the account's results and their dates", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-01T17:00:00Z") });
+  const { env, sql } = fixture(t);
+  const phone = visitor(env), laptop = visitor(env);
+  await phone.signIn("discord", "1");
+  const { player } = await phone.sync({ all: true }); // a new browser has no id of its own to send
+  for (const day of [1, 2, 3]) {
+    t.mock.timers.setTime(Date.parse(`2026-12-0${day}T17:00:00Z`));
+    await phone.sync({ games: [{ puzzle: day, game: win(day) }] });
+  }
+  await worker.fetch(new Request(origin + "/api/result", { method: "POST",
+    body: JSON.stringify({ puzzle: 1, player: browser("b"), guesses: 9, solved: true, picks: ["vlr:101"] }) }), env);
+  t.mock.timers.setTime(Date.parse("2026-12-04T17:00:00Z"));
+  await worker.fetch(new Request(origin + "/api/result", { method: "POST",
+    body: JSON.stringify({ puzzle: 4, player: browser("b"), guesses: 2, solved: true, picks: ["vlr:104"] }) }), env);
+  const totals = () => sql.prepare("SELECT puzzle, players FROM totals ORDER BY puzzle").all().map(row => [row.puzzle, row.players]);
+  const before = totals();
+  t.mock.timers.setTime(Date.parse("2026-12-05T17:00:00Z"));
+  await laptop.signIn("discord", "1");
+  assert.equal((await laptop.sync({ all: true, player: browser("b") })).player, player);
+  assert.deepEqual(sql.prepare("SELECT puzzle, guesses, date(finished) AS day FROM results WHERE player = ? ORDER BY puzzle").all(player)
+    .map(row => [row.puzzle, row.guesses, row.day]), [[1, 1, "2026-12-01"], [2, 1, "2026-12-02"], [3, 1, "2026-12-03"], [4, 2, "2026-12-04"]]);
+  assert.deepEqual(totals(), before); // nobody is counted twice
+});
+
 test("finished games that never reached the results are recorded once", async t => {
   const { env, sql } = fixture(t);
   const a = visitor(env);
@@ -282,6 +307,12 @@ test("public names are checked and unique, and moderation sticks", async t => {
   assert.equal(await set(b, { name: "demo one", board: true }), 409);
   for (const name of ["Patriot", "Chariot", "Riotous"]) assert.equal(await set(b, { name, board: false }), 200, name);
   assert.equal(await set(b, { name: "Zoë_2", board: false }), 200);
+  // Clearing a name frees it for someone else.
+  assert.equal(await set(b, { name: null, board: true }), 200);
+  assert.deepEqual([(await b.me()).name, (await b.me()).board], [null, true]);
+  const c = visitor(env);
+  await c.signIn("discord", "3");
+  assert.equal(await set(c, { name: "Zoë_2", board: true }), 200);
   sql.exec("UPDATE accounts SET board = -1, name = NULL WHERE name = 'Demo One'");
   assert.equal((await a.me()).removed, true);
   assert.equal(await set(a, { name: "Demo Two", board: true }), 403);
@@ -434,6 +465,26 @@ test("deleting an account removes everything that identifies someone and keeps t
   for (const table of ["accounts", "identities", "sessions", "account_games"]) assert.equal(sql.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table);
   assert.equal(sql.prepare("SELECT players FROM totals").get().players, 1);
   assert.equal((await a.me()).signedIn, false);
+});
+
+test("a browser can tell a deleted account from someone else's, and a new account takes over its games and rank", async t => {
+  const { env, sql } = fixture(t);
+  const phone = visitor(env), laptop = visitor(env), other = visitor(env);
+  const exists = async (who, id) => (await who.post("/api/account/exists", { id })).json();
+  await phone.signIn("discord", "1");
+  const { id } = await phone.me();
+  const { player } = await phone.sync({ player: browser("a"), games: [{ puzzle: 1, game: win(1) }] });
+  assert.equal((await laptop.post("/api/account/exists", { id })).status, 401);
+  await other.signIn("discord", "2");
+  assert.deepEqual(await exists(other, id), { exists: true });
+  for (const bad of [undefined, 5, {}, null]) assert.equal((await other.post("/api/account/exists", { id: bad })).status, 400);
+  await phone.post("/api/account/delete", {});
+  await laptop.signIn("discord", "1");
+  assert.notEqual((await laptop.me()).id, id);
+  assert.deepEqual(await exists(laptop, id), { exists: false });
+  const synced = await laptop.sync({ player, games: [{ puzzle: 1, game: win(1) }] });
+  assert.deepEqual([synced.player, synced.games.length], [player, 1]);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM results").get().n, 1);
 });
 
 test("account paths don't swallow the rest of the API", () => {
