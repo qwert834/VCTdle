@@ -169,6 +169,12 @@ async function signOut(request, db) {
   return json({ signedIn: false }, 200, { "Set-Cookie": cookie(SESSION, "", 0) });
 }
 
+// Ends every session of the account, on every device, including the one asking.
+async function signOutEverywhere(account, db) {
+  await db.prepare("DELETE FROM sessions WHERE account = ?").bind(account.id).run();
+  return json({ signedIn: false }, 200, { "Set-Cookie": cookie(SESSION, "", 0) });
+}
+
 /* ---------- The account ---------- */
 
 async function describe(account, env) {
@@ -209,6 +215,7 @@ async function update(account, body, env) {
     if (/UNIQUE/i.test(String(error?.message))) return json({ error: "Someone already has that name." }, 409);
     throw error;
   }
+  forgetLeaderboard(); // so that they see their own change
   return json(await describe({ ...account, name: clean, picture, banner, board: account.board === -1 ? -1 : Number(board) }, env));
 }
 
@@ -217,6 +224,7 @@ async function remove(account, db) {
   await db.batch(["account_games", "sessions", "identities"].map(table =>
     db.prepare(`DELETE FROM ${table} WHERE account = ?`).bind(account.id))
     .concat(db.prepare("DELETE FROM accounts WHERE id = ?").bind(account.id)));
+  forgetLeaderboard();
   return json({ deleted: true }, 200, { "Set-Cookie": cookie(SESSION, "", 0) });
 }
 
@@ -333,23 +341,39 @@ export async function refuseResult(request, env) {
 /* ---------- The leaderboard ---------- */
 
 const BOARD_SIZE = 100;
-// Career's standings, for players with an account. Scores refresh with Career, about every 15 minutes. Names are
-// read each time, so hiding one takes effect at once. Someone who hides theirs has no name, picture or banner here:
-// the page calls them Anonymous. you is the place on this list of whoever is asking, which only they are told.
-async function leaderboard(request, env) {
-  if (request.method !== "GET") return json({ error: "Use GET" }, 405);
-  const [{ data }, { results }, mine] = await Promise.all([
-    careerSnapshot(env.RESULTS, env.SCHEDULE.puzzles, Date.now()),
-    env.RESULTS.prepare(`SELECT id, CASE board WHEN 1 THEN name END AS name, CASE WHEN board = 1 AND name IS NOT NULL THEN picture END AS picture,
-      CASE WHEN board = 1 AND name IS NOT NULL THEN banner END AS banner FROM accounts WHERE board >= 0`).all(),
-    signedIn(request, env.RESULTS),
-  ]);
+const BOARD_SPARE = 20; // looked up as well, to fill the places of accounts removed since the standings were made
+const BOARD_AGE = 30_000;
+// Everyone gets the same list, so each running copy of the Worker keeps it for a while instead of reading the
+// database for every visitor. Only finished lists are kept: Workers can't share a request that's still going.
+let kept;
+export const forgetLeaderboard = () => { kept = undefined; };
+
+// Career's standings, for players with an account. Scores refresh with Career, about every 15 minutes, and names
+// within BOARD_AGE. Someone who hides theirs has no name, picture or banner here: the page calls them Anonymous.
+async function standings(env) {
+  if (kept && Date.now() < kept.until) return kept;
+  const { data } = await careerSnapshot(env.RESULTS, env.SCHEDULE.puzzles, Date.now());
+  const top = data.accounts.slice(0, BOARD_SIZE + BOARD_SPARE).map(([id]) => id);
+  const { results } = await env.RESULTS.prepare(`SELECT id, CASE board WHEN 1 THEN name END AS name,
+    CASE WHEN board = 1 AND name IS NOT NULL THEN picture END AS picture,
+    CASE WHEN board = 1 AND name IS NOT NULL THEN banner END AS banner
+    FROM accounts WHERE id IN (SELECT value FROM json_each(?)) AND board >= 0`).bind(JSON.stringify(top)).all();
   const shown = new Map(results.map(({ id, ...row }) => [id, row]));
-  const listed = data.accounts.filter(([id]) => shown.has(id));
+  const gone = new Set(top.filter(id => !shown.has(id)));
+  const listed = data.accounts.filter(([id]) => !gone.has(id));
   const players = listed.slice(0, BOARD_SIZE).map(([id, place, level, , played]) =>
     ({ ...shown.get(id), place, level, played }));
-  const you = mine ? listed.findIndex(([id]) => id === mine.id) + 1 : 0;
-  return json({ total: listed.length, players, ...(you && { you }) });
+  kept = { until: Date.now() + BOARD_AGE, ids: listed.map(([id]) => id), players };
+  return kept;
+}
+
+// you is the place on this list of whoever is asking, which only they are told.
+async function leaderboard(request, env) {
+  if (request.method !== "GET") return json({ error: "Use GET" }, 405);
+  if (!await allowed(env, "board " + connection(request))) return json({ error: "Too many requests. Try again in a minute." }, 429);
+  const [{ ids, players }, mine] = await Promise.all([standings(env), signedIn(request, env.RESULTS)]);
+  const you = mine && mine.board >= 0 ? ids.indexOf(mine.id) + 1 : 0;
+  return json({ total: ids.length, players, ...(you && { you }) });
 }
 
 /* ---------- Routes ---------- */
@@ -376,13 +400,15 @@ export async function accounts(request, env) {
       const account = await signedIn(request, db);
       return json(account ? await describe(account, env) : { providers: offered(env), signedIn: false });
     }
-    if (!["/api/account", "/api/account/sync", "/api/account/delete", "/api/auth/logout"].includes(path)) return json({ error: "Not found" }, 404);
+    if (!["/api/account", "/api/account/sync", "/api/account/delete", "/api/auth/logout", "/api/auth/logout-all"].includes(path)) return json({ error: "Not found" }, 404);
     if (request.method !== "POST") return json({ error: "Use POST" }, 405);
     // The cookie is SameSite=Lax too, but only our own pages may change anything.
     if (request.headers.get("Origin") !== url.origin) return json({ error: "Access denied" }, 403);
     if (path === "/api/auth/logout") return await signOut(request, db);
     const account = await signedIn(request, db);
     if (!account) return json({ error: "Sign in again" }, 401);
+    // Before the limit, so that someone with a stolen session can't use it up to stay signed in
+    if (path === "/api/auth/logout-all") return await signOutEverywhere(account, db);
     if (!await allowed(env, "account " + account.id)) return json({ error: "Too many requests. Try again in a minute." }, 429);
     if (path === "/api/account/delete") return await remove(account, db);
     const body = await readBody(request);

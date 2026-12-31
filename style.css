@@ -1573,9 +1573,9 @@ dialog.sheet {
 #account-linked .discord img { background: #5865f2; }
 #account-linked small { color: var(--good); font-size: 0.875rem; font-weight: 700; }
 #account-linked .pill { min-height: 34px; }
-.leave { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; }
+.leave { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
 .leave[hidden] { display: none; }
-#account-delete { color: var(--muted); }
+#account-delete { margin-left: auto; color: var(--muted); }
 #account-confirm { margin-top: 20px; padding: 14px; border-left: 3px solid var(--red); background: var(--row); }
 #stats .danger { background: var(--wrong); color: #fff; }
 #stats .danger:hover { filter: brightness(1.15); }

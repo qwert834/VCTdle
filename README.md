@@ -57,8 +57,8 @@ Signing in with Discord or Google is optional. It keeps games, streaks and rank 
 - **What we keep** is the ID Discord or Google gives us, the games, a random player ID, the date the account was made, the chosen name, and the agent and map picked as a picture and banner. We don't ask for an email address, and never save a provider's name, picture or token.
 - **First sign-in** takes over the browser's games, results and rank. If the account already has games, the player chooses whether to add this browser's or keep them separate until they sign out.
 - **Two saves of one puzzle** keep the finished one, then the one finished on release day, then the one with more turns. The first result sent still counts for the totals and rank.
-- **Signing out** removes the account's games from the browser. **Deleting** the account removes everything above and keeps the anonymous results in the totals.
-- **The leaderboard** lists the top 100 players with an account, in Career order. Players need five finished puzzles. Anonymous is off for new accounts. Until players save a name, or while Anonymous is on, the leaderboard hides their name, picture and banner. Scores refresh with Career, and hiding a name works at once. Guests aren't listed.
+- **Signing out** removes the account's games from the browser. **Sign out everywhere** ends the account's sign-ins on every device, including this one. It doesn't disconnect Discord or Google. **Deleting** the account removes everything above and keeps the anonymous results in the totals.
+- **The leaderboard** lists the top 100 players with an account, in Career order. Players need five finished puzzles. Anonymous is off for new accounts. Until players save a name, or while Anonymous is on, the leaderboard hides their name, picture and banner. Scores refresh with Career. The list is kept for 30 seconds, so changing or hiding a name can take that long to show for everyone. One connection can open it 60 times a minute. Guests aren't listed.
 
 The Worker works out from the guesses whether an account's game was solved, and only takes results for an account from a browser signed in to it. This stops people from posting scores for someone else. It can't stop someone who looks up the answer first, because released answers are in `/puzzles.js` and anyone can play as a guest before signing in. Career's check for fast first-guess runs applies to the leaderboard too.
 
@@ -76,7 +76,7 @@ To turn accounts off, delete the secrets. Saved accounts stay in D1.
 
 Offensive public names are refused when someone saves them. The word lists are in [names.mjs](names.mjs).
 
-To take a player off the leaderboard for good, run this in the D1 console: `UPDATE accounts SET board = -1, name = NULL WHERE name = 'the name'`
+To take a player off the leaderboard for good, run this in the D1 console: `UPDATE accounts SET board = -1, name = NULL WHERE name = 'the name'`. They disappear within 30 seconds.
 
 ### Try accounts locally
 
@@ -202,7 +202,7 @@ A random browser ID lets the Worker count each browser once per puzzle. A player
 | `GET /api/difficulty/<puzzle-id>` | Returns finish totals and counts of finished games that guessed each pro. |
 | `GET /api/career` | Returns combined daily and archive winner averages, the bonus per completed puzzle, counts of ranked browsers by adjusted score, the Radiant order, the number of released puzzles and browsers left out of the standings, with a hash in place of each player ID. |
 | `GET /api/leaderboard` | Returns the top 100 players with an account, with rank, puzzles finished and, for those who show it, name. Someone signed in also gets their own place. |
-| `/api/auth/…` | Signs in with Discord or Google, and signs out. |
+| `/api/auth/…` | Signs in with Discord or Google, and signs out here or everywhere. |
 | `/api/account…` | Returns or changes the account, saves its games, or deletes it. |
 | `POST /api/share` | Counts a Share Result press once per browser per puzzle. |
 | `POST /api/arrival` | Counts a visit through a shared `?s` link once per browser. |
