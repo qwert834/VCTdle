@@ -1720,3 +1720,32 @@ dialog#leaderboard { width: min(40em, 100% - 24px); max-height: min(96svh, 60em)
   #board-list img { width: 2rem; height: 2rem; }
 }
 @media (prefers-reduced-motion: reduce) { .anonymous-switch :is(svg, .diamond) { transition: none; } }
+
+/* The full-screen notice for banned cheaters, after the game's own. The same red in both themes. */
+#ban { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; overflow-y: auto; background: #d3383a; color: #fff; text-align: center; }
+#ban::before, #ban::after { content: none; }
+#ban form { position: relative; display: flex; flex-direction: column; align-items: center; min-height: calc(100% - 9.4svh); margin: 4.7svh 2.4vw; padding: 5.5svh 12px 16px; border-block: 1px solid rgb(255 255 255 / 0.75); }
+.ban-logo { width: auto; height: clamp(110px, 25svh, 273px); fill: #fff; }
+#ban h2 { margin: clamp(20px, 7svh, 80px) 0 0; padding: 0; border: 0; background: none; color: #ffeaea; font: 700 clamp(2.1rem, 4.3vw, 5rem)/1.1 var(--font-text); letter-spacing: 0.07em; text-transform: uppercase; }
+#ban h3 { margin: clamp(14px, 3svh, 36px) 0 0; color: #fff; font: 500 clamp(1.4rem, 2.1vw, 2.5rem)/1.2 var(--font-text); text-transform: uppercase; }
+#ban p { margin: 4px 0 0; font-size: clamp(0.9375rem, 1.05vw, 1.25rem); line-height: 1.4; text-transform: uppercase; }
+.ban-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: auto; padding-top: 32px; }
+.ban-button { display: grid; place-items: center; width: 240px; min-height: 62px; border: 1px solid rgb(255 255 255 / 0.45); background: rgb(255 255 255 / 0.22); color: #fff; font: 500 1.5rem/1 var(--font-text); text-decoration: none; text-transform: uppercase; cursor: pointer; }
+.ban-button:hover { background: rgb(255 255 255 / 0.34); }
+#ban :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.ban-button:disabled { opacity: 0.7; cursor: default; }
+#appeal-form { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; margin: 0; }
+#appeal-form :is(label, textarea, p) { grid-column: 1 / -1; margin: 0; }
+#appeal-cancel { grid-column: 2; }
+#appeal-message { width: 100%; padding: 10px 14px; resize: vertical; border: 1px solid var(--muted); border-radius: 0; background: var(--row); color: inherit; font: inherit; font-size: 1rem; }
+#appeal-message:focus { border-color: var(--text); outline: 1px solid var(--text); }
+#appeal-note { min-height: 1.4em; color: var(--red, #ff4655); }
+#ban .ban-contact { margin-top: 14px; font-size: 0.875rem; text-transform: none; }
+#ban-id { user-select: all; }
+.ban-back { position: absolute; top: 18px; right: 2vw; display: flex; align-items: center; gap: 22px; min-height: 48px; border: 0; background: none; color: #ffeaea; font: 700 1rem/1 var(--font-text); letter-spacing: 0.22em; text-transform: uppercase; cursor: pointer; }
+.ban-back svg { width: 26px; height: 44px; fill: none; stroke: currentColor; }
+@media (max-width: 700px) {
+  #ban form { padding-top: 76px; }
+  .ban-back { top: 10px; gap: 12px; }
+  .ban-back svg { height: 30px; }
+}

@@ -154,7 +154,25 @@ function hourlyChart({ day, hours, nonce }, firstDay, today) {
     <tbody>${hours.map(h => `<tr><th scope="row">${h.label}</th><td>${count(h.users)}</td></tr>`).join("")}</tbody></table></details></section>`;
 }
 
-export function render({ editor, today, firstDay, activity, totals, rows, weeks = [], dailyGames, games, shares, streaks, arrivals, sources, bulletHell, career, rankedPlayers }, puzzles, upcoming = [], photos = {}) {
+const moment = utc => new Date(utc.replace(" ","T")+"Z").toLocaleString("en-US",{timeZone:"America/New_York",dateStyle:"medium",timeStyle:"short"}) + " ET";
+function appealCard({ tag, message, sent, decision, banned, name, finished, first }) {
+  const button = (action,label) => `<button name="action" value="${action}">${label}</button>`;
+  return `<li><div class="line"><b>${name ? escape(name) : "No name"}</b><small>${decision ? decision === "lifted" ? "Ban lifted · " : "Ban kept · " : ""}Sent ${moment(sent)}</small></div>
+    <blockquote>${escape(message)}</blockquote>
+    <small>Banned ${moment(banned)} · ${number(finished)} puzzles finished, ${number(first)} on the first guess · Ban ID ${escape(tag)}</small>
+    <form method="post" action="/analytics"><input type="hidden" name="ban" value="${escape(tag)}">${
+      decision !== "lifted" ? button("lifted","Lift ban") : ""}${decision !== "kept" ? button("kept",decision ? "Ban again" : "Keep ban") : ""}</form></li>`;
+}
+function appealsSection(appeals) {
+  const open = appeals?.filter(a => !a.decision) ?? [], done = appeals?.filter(a => a.decision) ?? [];
+  const list = rows => `<ul class="appeals">${rows.map(appealCard).join("")}</ul>`;
+  return `<section id="appeals"><div class="line"><h2>Ban appeals</h2>${appeals ? `<div class="key"><span><b>${number(open.length)}</b> waiting</span></div>` : ""}</div>
+${!appeals ? "<p>Ban appeals unavailable. Run results.sql to create the table.</p>" : open.length ? list(open) : "<p>No appeals waiting.</p>"}
+${done.length ? `<details><summary>Answered (${number(done.length)})</summary>${list(done)}</details>` : ""}
+<p>Messages from players banned from Radiant. A lifted ban lets them back in within about 15 minutes, and the automatic check won't ban them again.</p></section>`;
+}
+
+export function render({ appeals, editor, today, firstDay, activity, totals, rows, weeks = [], dailyGames, games, shares, streaks, arrivals, sources, bulletHell, career, rankedPlayers }, puzzles, upcoming = [], photos = {}) {
   const current = rows.at(-1) ?? { active: 0, fresh: 0 };
   const complete = rows.slice(0,-2);
   const sum = key => complete.reduce((n,r) => n + r[key],0);
@@ -251,6 +269,9 @@ section>.stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px
 .sources ul{list-style:none;margin:0;padding:0}.sources li{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-top:12px}
 .sources span{overflow-wrap:anywhere;min-width:0}.sources li b{color:white;font-weight:normal}.sources i{grid-column:1/-1;height:8px;border-radius:0 4px 4px 0;background:#52e2ca}
 @media(max-width:660px){.sources{grid-template-columns:1fr}}
+#appeals{scroll-margin-top:16px}.appeals{list-style:none;margin:0;padding:0}.appeals li{margin-top:14px;padding:14px 16px;background:#0b1218}
+.appeals blockquote{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}.appeals form{display:flex;gap:8px;margin-top:12px}
+.appeals button{font:inherit;padding:7px 14px;border:0;background:#293947;color:white;cursor:pointer}.appeals button:hover{background:#425260}
 .card nav{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}
 </style>
 <main><header><a href="/">VCTdle</a><span>PRIVATE ANALYTICS</span>
@@ -258,6 +279,7 @@ section>.stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px
 <div class="line"><h1>Unique players</h1><small>${today} · Eastern time · <a href="/analytics">Refresh</a></small></div>
 <div class="grid">${cards.map(([label,value,returning])=>`<article>${label}<strong>${number(value)}</strong><span>${number(returning)} returning${share(returning,value)}</span></article>`).join("")}</div>
 <p>Returning players were active during the period and had played on an earlier Eastern calendar day. The percentage is their share of all players in that period. Each player counts once per card.</p>
+${appeals === undefined ? "" : appealsSection(appeals)}
 <section><div class="line"><h2>Daily activity</h2><div class="key"><span>Today</span>${series.map(([name,title,value]) => `<span><i class="${name}"></i> <b>${number(value(current))}</b> ${title.toLowerCase()}${name === "returning" ? share(value(current),current.active) : ""}</span>`).join("")}</div></div>
 <p>${rows.length ? date(rows[0].day) + (rows.length > 1 ? " – " + date(today) : "") : "No activity yet"} · Peak ${number(Math.max(0,...rows.map(r=>r.active)))} players</p>
 ${chart}

@@ -2,7 +2,7 @@
 // The tables are in accounts.sql. Without a provider's two secrets that provider isn't offered, and without
 // any the game hides accounts altogether.
 import { connection, playedAt, saveResult, PLAYER, PICK } from "./worker.js";
-import { careerSnapshot } from "./analytics.mjs";
+import { careerSnapshot, tagOf } from "./analytics.mjs";
 import { offensive } from "./names.mjs";
 import "./rules.js";
 
@@ -266,9 +266,11 @@ async function claim(account, player, db, puzzles) {
     `UPDATE OR IGNORE starts SET player = ?1 WHERE ${mine}`,
     `UPDATE OR IGNORE shares SET player = ?1 WHERE ${mine}`,
   ].map(sql => db.prepare(sql).bind(account.player, player, ids)));
-  // Leaving a browser out of the standings by hand still counts after it joins an account.
-  await db.prepare("INSERT OR IGNORE INTO career_exclusions (player) SELECT ? FROM career_exclusions WHERE player = ?")
-    .bind(account.player, player).run();
+  // A ban, or leaving a browser out of the standings by hand, still counts after it joins an account.
+  await db.batch([
+    "INSERT OR IGNORE INTO career_exclusions (player) SELECT ? FROM career_exclusions WHERE player = ?",
+    "INSERT OR IGNORE INTO bans (player, tag, banned) SELECT ?, tag, banned FROM bans WHERE player = ? AND lifted = 0",
+  ].map(sql => db.prepare(sql).bind(account.player, player)));
   return account.player;
 }
 
@@ -332,10 +334,11 @@ export async function refuseResult(request, env) {
 
 /* ---------- The leaderboard ---------- */
 
-const BOARD_SIZE = 100;
-// Career's standings, for players with an account. Scores refresh with Career, about every 15 minutes. Names are
-// read each time, so hiding one takes effect at once. Someone who hides theirs has no name, picture or banner here:
-// the page calls them Anonymous. you is the place on this list of whoever is asking, which only they are told.
+const BOARD_SIZE = 100, RADIANT = 9;
+// The top Radiant players, in Career's order. Scores refresh with Career, about every 15 minutes. Names are read each
+// time, so hiding one takes effect at once. Guests and players who hide theirs have no name, picture or banner here:
+// the page calls them Anonymous. you is the place on this list of whoever is asking, which only they are told. A guest
+// asks with their browser's random id in a header.
 async function leaderboard(request, env) {
   if (request.method !== "GET") return json({ error: "Use GET" }, 405);
   const [{ data }, { results }, mine] = await Promise.all([
@@ -345,10 +348,13 @@ async function leaderboard(request, env) {
     signedIn(request, env.RESULTS),
   ]);
   const shown = new Map(results.map(({ id, ...row }) => [id, row]));
-  const listed = data.accounts.filter(([id]) => shown.has(id));
-  const players = listed.slice(0, BOARD_SIZE).map(([id, place, level, , played]) =>
-    ({ ...shown.get(id), place, level, played }));
-  const you = mine ? listed.findIndex(([id]) => id === mine.id) + 1 : 0;
+  const guest = { name: null, picture: null, banner: null };
+  // An account that isn't shown was removed from the leaderboard by us, or deleted.
+  const listed = data.accounts.map(([id, played], i) => ({ id, played, tag: data.top[i][3] })).filter(({ id }) => !id || shown.has(id));
+  const players = listed.slice(0, BOARD_SIZE).map(({ id, played }, i) => ({ ...(id ? shown.get(id) : guest), place: i + 1, level: RADIANT, played }));
+  const player = request.headers.get("X-VCTdle-Player") ?? "";
+  const tag = !mine && PLAYER.test(player) ? await tagOf(player) : null;
+  const you = listed.findIndex(row => mine ? row.id === mine.id : !row.id && row.tag === tag) + 1;
   return json({ total: listed.length, players, ...(you && { you }) });
 }
 
