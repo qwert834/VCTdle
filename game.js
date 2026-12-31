@@ -1509,7 +1509,11 @@
   function updateClock() {
     clearTimeout(clockTimer);
     const remaining = midnight - Date.now();
-    if (remaining <= 0) return location.reload();
+    if (remaining <= 0) {
+      // Today's puzzle can have its number in the address, which would hide the new one.
+      if (isDaily) history.replaceState(null, "", location.pathname);
+      return location.reload();
+    }
     const counting = $("reward").open && !document.hidden;
     // Roll only from one second to the next; on opening, the wheels just show the time.
     if (counting) showClock(rules.countdown(remaining).slice(-8), clockShown);
