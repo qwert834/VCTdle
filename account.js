@@ -17,8 +17,10 @@
   const LATER = MINE + "later"; // games started after that, until whoever signs in next says whose they are
   const SWITCHED = MINE + "switched"; // when an account last signed in, signed out or was deleted in this browser
   const PLAYER = MINE + "player";
+  const ALSO = MINE + "also"; // older random ids of this browser, which still have results of games that are here
+  const JOINING = MINE + "joining"; // the ids whose results an account is taking over, until it says it has them
   // What belongs to whoever is playing. Settings such as the theme and volume stay with the browser.
-  const PERSONAL = /^guess-the-pro:(daily:|started:|sent:|shared:|player$|rank$|career-means)/;
+  const PERSONAL = /^guess-the-pro:(daily:|started:|sent:|shared:|player$|also$|joining$|rank$|career-means)/;
   const LABELS = { discord: "Discord", google: "Google" };
 
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -45,16 +47,19 @@
   class Refused extends Error {
     constructor(status, message) { super(message); this.status = status; }
   }
+  const PATIENCE = 30_000; // on a bad connection a request can hang for ever
   async function ask(path, body, options) {
-    let response;
+    let response, answer;
     try {
-      response = await fetch(path, body === undefined ? { cache: "no-store", ...options } : {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), ...options,
+      response = await fetch(path, body === undefined ? { cache: "no-store", signal: AbortSignal.timeout?.(PATIENCE), ...options } : {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout?.(PATIENCE), ...options,
       });
-    } catch { throw new Refused(0, "You seem to be offline. Try again later."); }
-    const answer = await response.json().catch(() => ({}));
+      answer = await response.json().catch(error => { if (error.name === "TimeoutError") throw error; });
+    } catch (error) {
+      throw new Refused(0, error.name === "TimeoutError" ? "That took too long. Check your connection and try again." : "You seem to be offline. Try again later.");
+    }
     if (response.status === 412) reloadAfterSync(); // another account signed in, so this page shows the wrong games
-    if (!response.ok) throw new Refused(response.status, answer.error || "Something went wrong. Try again later.");
+    if (!response.ok || !answer) throw new Refused(response.ok ? 0 : response.status, answer?.error || "Something went wrong. Try again later.");
     return answer;
   }
 
@@ -82,9 +87,30 @@
 
   const same = (a, b) => a.guesses.length === b.guesses.length && !!a.finished === !!b.finished && a.dailyResult === b.dailyResult;
 
+  // Every save goes through here. If the page closed while the account was taking over this browser's results, the next
+  // save asks for that again first. Otherwise the same games would be counted again, as if they were finished today.
+  async function sync(body, options) {
+    const joining = read(JOINING), players = joining?.account === me.id ? joining.players : [];
+    const send = async part => {
+      const answer = await askAs("/api/account/sync", part, options);
+      if (read(OWNER) !== me.id) { // another tab signed out while this was on its way, so none of it belongs here any more
+        reloadAfterSync();
+        throw new Refused(0, "You signed out in another tab.");
+      }
+      return answer;
+    };
+    for (const player of players.slice(0, -1)) await send({ player });
+    const answer = await send(players.length ? { ...body, player: players.at(-1) } : body);
+    if (players.length) {
+      write(PLAYER, answer.player);
+      localStorage.removeItem(JOINING);
+    }
+    return answer;
+  }
+
   // Gets the account's games, then sends the ones that are further along here.
-  async function syncAll(extra = {}) {
-    const answer = await askAs("/api/account/sync", { all: true, ...extra });
+  async function syncAll() {
+    const answer = await sync({ all: true });
     const theirs = new Map(answer.games.map(({ puzzle: id, game }) => [id, game]));
     const ahead = localGames().filter(({ puzzle: id, game }) => {
       const stored = theirs.get(id);
@@ -92,7 +118,7 @@
     });
     let changed = apply(answer);
     try {
-      if (ahead.length) changed = apply(await askAs("/api/account/sync", { games: ahead })) || changed;
+      if (ahead.length) changed = apply(await sync({ games: ahead })) || changed;
     } catch (error) { throw Object.assign(error, { loaded: true }); } // the account's games are here already
     return changed;
   }
@@ -128,7 +154,7 @@
     if (!me.signedIn || read(OWNER) !== me.id) return;
     inTurn(() => {
       const game = read(gameKey(byId.get(detail.puzzle)));
-      return game && askAs("/api/account/sync", { games: [{ puzzle: detail.puzzle, game }] }, { keepalive: true });
+      return game && sync({ games: [{ puzzle: detail.puzzle, game }] }, { keepalive: true });
     }).then(() => { state = "saved"; render(); }, failed);
   });
   document.addEventListener("visibilitychange", () => {
@@ -201,7 +227,11 @@
   function putBack(from) {
     const saved = read(from) ?? {};
     // Without games here, this browser's random id is a new one. The old one has the results of the games that return.
-    if (from !== KEPT + me.id && saved[PLAYER] && !localGames().length) localStorage.setItem(PLAYER, saved[PLAYER]);
+    if (from !== KEPT + me.id && saved[PLAYER]) {
+      const here = read(PLAYER);
+      if (!localGames().length) localStorage.setItem(PLAYER, saved[PLAYER]);
+      else if (here && saved[PLAYER] !== localStorage.getItem(PLAYER)) write(ALSO, [...read(ALSO) ?? [], JSON.parse(saved[PLAYER])]);
+    }
     bring(saved);
     localStorage.removeItem(from);
   }
@@ -228,19 +258,22 @@
 
   // The first time this browser sees the account. adding says whether its own games join the account.
   async function adopt(adding) {
-    const player = adding ? read(PLAYER) : undefined;
+    const players = adding ? [...new Set([read(PLAYER), ...read(ALSO) ?? []])].filter(id => /^[a-z0-9]{16,40}$/.test(id)) : [];
     if (!adding) setAside(GUEST);
-    if (!write(OWNER, me.id)) {
+    if (players.length && !write(JOINING, { account: me.id, players }) || !write(OWNER, me.id)) {
+      localStorage.removeItem(JOINING);
       if (!adding) restoreGuest();
       throw new Refused(0, "This browser doesn't let sites save anything, so your games can't be loaded here.");
     }
     try {
-      await inTurn(() => syncAll(/^[a-z0-9]{16,40}$/.test(player) ? { player } : {}));
+      await inTurn(() => syncAll());
+      localStorage.removeItem(ALSO);
     } catch (error) {
       // Once the account's games are in this browser, it's theirs. The ones that weren't sent follow after the reload.
       if (!error.loaded) {
         // Leave things as they were, so that the next visit asks again.
         localStorage.removeItem(OWNER);
+        localStorage.removeItem(JOINING);
         if (!adding) restoreGuest();
         throw error;
       }
@@ -592,9 +625,18 @@
     document.querySelector(`#${id} [data-stays]`).addEventListener("click", () => { say(""); confirmLeaving(); button.focus(); });
   }
   onPress("account-delete-yes", async () => {
-    await askAs("/api/account/delete", {});
-    // The games stay here as a guest's, since they may be the only copy left. Any that were kept separate join them.
-    try { localStorage.removeItem(OWNER); putBack(GUEST); } catch { /* storage is off or full */ }
+    if (read(JOINING)) await inTurn(() => syncAll());
+    // The games stay here as a guest's, since they may be the only copy left. Any that were kept separate join them, and
+    // the server puts the results of both under one id, so that they keep one rank and don't count twice later.
+    let guest;
+    try { guest = JSON.parse(read(GUEST)?.[PLAYER] ?? "null"); } catch { /* not an id */ }
+    const { player } = await askAs("/api/account/delete", guest ? { player: guest } : {});
+    try {
+      localStorage.removeItem(OWNER);
+      putBack(GUEST);
+      write(PLAYER, player);
+      localStorage.removeItem(ALSO);
+    } catch { /* storage is off or full */ }
     switched();
     location.reload();
   });

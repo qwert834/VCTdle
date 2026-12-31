@@ -129,7 +129,7 @@
       if (over()) openReward();
       else if (matchMedia("(pointer: fine)").matches) $("player").focus({ preventScroll: true }); // no keyboard pop-up on phones
     }, { once: true });
-    $("home-play").focus();
+    $("home-play").focus({ preventScroll: true });
 
     const menu = $("home-menu"), menuButton = $("home-menu-open");
     const setMenu = open => {
@@ -963,10 +963,20 @@
     save(RANK_KEY, { text, level, top, at: level ? Date.now() : 0 });
   }
 
+  // Gives up after a while, so that nothing keeps loading for ever on a bad connection. signal can stop it sooner.
+  const PATIENCE = 15_000;
+  function fetchSoon(path, { signal, ...options } = {}) {
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(), PATIENCE);
+    if (signal?.aborted) stop.abort();
+    signal?.addEventListener("abort", () => stop.abort(), { once: true });
+    return fetch(path, { ...options, signal: stop.signal });
+  }
+
   async function careerStandings(saves, signal) {
     let standings;
     try {
-      const response = await fetch("/api/career", { signal });
+      const response = await fetchSoon("/api/career", { signal });
       if (response.ok) standings = await response.json();
     } catch { /* The preview or an offline game may have no standings. */ }
     if (signal.aborted) return;
@@ -982,7 +992,7 @@
         means[p.id] = cached[p.id];
         if (p.id === puzzle.id) {
           try {
-            const response = await fetch(`/api/difficulty/${p.id}`, { signal });
+            const response = await fetchSoon(`/api/difficulty/${p.id}`, { signal });
             if (response.ok) {
               const { guesses, solved } = await response.json();
               if (solved > 0) means[p.id] = guesses / solved;
@@ -998,7 +1008,7 @@
 
   // This browser's ban from Radiant, once the server tells it: its ID, and "sent" or "kept" after an appeal. Asked once per page.
   let banAnswer;
-  const askBan = () => banAnswer ??= fetch("/api/ban", {
+  const askBan = () => banAnswer ??= fetchSoon("/api/ban", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ player: playerId() }),
   }).then(async response => {
     const answer = response.ok ? await response.json() : {};
@@ -1025,7 +1035,7 @@
     const request = new AbortController();
     careerRequest = request;
     try {
-      await sending;
+      await Promise.race([sending, new Promise(done => setTimeout(done, PATIENCE))]);
       if (request.signal.aborted) return;
       const [data, banned] = await Promise.all([careerStandings(saves, request.signal), askBan()]);
       if (request.signal.aborted) return;
@@ -1457,7 +1467,7 @@
     $("appeal-send").disabled = true;
     say("", "appeal-note");
     try {
-      const response = await fetch("/api/ban/appeal", {
+      const response = await fetchSoon("/api/ban/appeal", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ player: playerId(), message: $("appeal-message").value }),
       });

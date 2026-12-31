@@ -1,7 +1,7 @@
 // Optional accounts: signing in with Discord or Google, saved games on every device, and the leaderboard.
 // The tables are in accounts.sql. Without a provider's two secrets that provider isn't offered, and without
 // any the game hides accounts altogether.
-import { connection, playedAt, saveResult, PLAYER, PICK } from "./worker.js";
+import { connection, dayInNewYork, playedAt, saveResult, PLAYER, PICK } from "./worker.js";
 import { careerSnapshot, tagOf } from "./analytics.mjs";
 import { offensive } from "./names.mjs";
 import "./rules.js";
@@ -220,15 +220,17 @@ async function update(account, body, env) {
 }
 
 // Finished games stay in the totals, like any browser's, but nothing connects them to a person any more. If we removed
-// the player from the leaderboard, their results stay off it.
-async function remove(account, db) {
+// the player from the leaderboard, their results stay off it. player is the id of games that were kept separate in this
+// browser. They stay there together with the account's, so their results join the account's first.
+async function remove(account, { player }, { RESULTS: db, SCHEDULE }) {
+  const id = PLAYER.test(player ?? "") ? await claim(account, player, db, SCHEDULE.puzzles) : account.player;
   await db.batch([
     db.prepare("INSERT OR REPLACE INTO left_out (player, why) SELECT player, 'removed' FROM accounts WHERE id = ? AND board = -1").bind(account.id),
     ...["account_games", "sessions", "identities"].map(table => db.prepare(`DELETE FROM ${table} WHERE account = ?`).bind(account.id)),
     db.prepare("DELETE FROM accounts WHERE id = ?").bind(account.id),
   ]);
   forgetLeaderboard();
-  return json({ deleted: true }, 200, { "Set-Cookie": cookie(SESSION, "", 0) });
+  return json({ deleted: true, player: id }, 200, { "Set-Cookie": cookie(SESSION, "", 0) });
 }
 
 // Whether the account that a browser's games belong to is still there. If it isn't, the browser has to keep them.
@@ -265,7 +267,8 @@ export function checkGame(game, puzzle) {
 }
 
 // A browser's results from before it signed in become the account's. Knowing a browser's random id is the proof
-// that it's yours: the standings only show a hash. If both finished a puzzle, the account's own result stands.
+// that it's yours: the standings only show a hash. If both finished a puzzle, the account's own result stands, unless only
+// the browser's was on release day. mergeGames() picks the same one, so Career shows the result that counts.
 async function claim(account, player, db, puzzles) {
   if (player === account.player || await db.prepare("SELECT 1 AS taken FROM accounts WHERE player = ?").bind(player).first()) return account.player;
   const ids = JSON.stringify(puzzles.map(p => p.id));
@@ -290,13 +293,21 @@ async function claim(account, player, db, puzzles) {
     account = await db.prepare("SELECT * FROM accounts WHERE id = ?").bind(account.id).first();
   }
   const mine = "player = ?2 AND puzzle IN (SELECT value FROM json_each(?3))";
-  await db.batch([
+  const both = (await db.prepare(`SELECT puzzle, ours.finished AS ours, theirs.finished AS theirs
+    FROM results AS theirs JOIN results AS ours USING (puzzle) WHERE theirs.player = ? AND ours.player = ?`).bind(player, account.player).all()).results;
+  const dates = new Map(puzzles.map(p => [p.id, p.date]));
+  const onDay = (puzzle, at) => dayInNewYork(Date.parse(at.replace(" ", "T") + "Z")) === dates.get(puzzle);
+  const swapped = JSON.stringify(both.filter(row => onDay(row.puzzle, row.theirs) && !onDay(row.puzzle, row.ours)).map(row => row.puzzle));
+  const swap = swapped === "[]" ? [] : ["results", "picks"].flatMap(table =>
+    [[account.player, "swapping"], [player, account.player], ["swapping", player]].map(([from, to]) =>
+      db.prepare(`UPDATE ${table} SET player = ? WHERE player = ? AND puzzle IN (SELECT value FROM json_each(?))`).bind(to, from, swapped)));
+  await db.batch([...swap, ...[
     `UPDATE OR IGNORE picks SET player = ?1 WHERE ${mine}
       AND NOT EXISTS (SELECT 1 FROM results WHERE results.puzzle = picks.puzzle AND results.player = ?1)`,
     `UPDATE OR IGNORE results SET player = ?1 WHERE ${mine}`,
     `UPDATE OR IGNORE starts SET player = ?1 WHERE ${mine}`,
     `UPDATE OR IGNORE shares SET player = ?1 WHERE ${mine}`,
-  ].map(sql => db.prepare(sql).bind(account.player, player, ids)));
+  ].map(sql => db.prepare(sql).bind(account.player, player, ids))]);
   // Leaving a browser out of the standings by hand still counts after it joins an account. A ban doesn't follow by itself,
   // because the browser may be someone else's: we get to review the account instead. Being cleared does follow.
   const tag = await tagOf(account.player);
@@ -314,7 +325,7 @@ async function claim(account, player, db, puzzles) {
 }
 
 const readGames = async (account, db) => new Map((await db.prepare("SELECT puzzle, game FROM account_games WHERE account = ?")
-  .bind(account.id).all()).results.map(row => [row.puzzle, JSON.parse(row.game)]));
+  .bind(account.id).all()).results.map(row => [row.puzzle, row.game]));
 
 // Finished games that never reached the results, for example because the browser was offline.
 // They count toward the same kind of limit as results the game sends, so a script can't flood the totals this way. The
@@ -342,22 +353,32 @@ async function sync(account, body, env, from) {
   if (!Array.isArray(games) || games.length > puzzles.length || player !== undefined && !PLAYER.test(player)) return json({ error: "Bad games" }, 400);
   const id = player ? await claim(account, player, db, puzzles) : account.player;
   const byId = new Map(puzzles.map(p => [p.id, p]));
-  const stored = await readGames(account, db);
-  const changed = [], sent = new Set();
-  for (const entry of games) {
-    const puzzle = byId.get(entry?.puzzle);
-    const game = puzzle && checkGame(entry.game, puzzle);
-    if (!game) continue; // The rest still count. The browser keeps its own copy of this one.
-    const before = stored.get(puzzle.id), merged = mergeGames(before, game);
-    sent.add(puzzle.id);
-    if (merged === before) continue;
-    stored.set(puzzle.id, merged);
-    changed.push({ puzzle: puzzle.id, game: merged });
-  }
-  if (changed.length) {
-    await db.prepare(`INSERT INTO account_games (account, puzzle, game)
-      SELECT ?1, json_extract(value, '$.puzzle'), json_extract(value, '$.game') FROM json_each(?2) WHERE true
-      ON CONFLICT (account, puzzle) DO UPDATE SET game = excluded.game`).bind(account.id, JSON.stringify(changed)).run();
+  let stored, sent;
+  // Another device may save the same puzzle between reading and writing. Then its save is still there, this one isn't
+  // written, and both are compared again.
+  for (let tries = 1; ; tries++) {
+    const texts = await readGames(account, db), changed = [];
+    stored = new Map([...texts].map(([puzzle, text]) => [puzzle, JSON.parse(text)]));
+    sent = new Set();
+    for (const entry of games) {
+      const puzzle = byId.get(entry?.puzzle);
+      const game = puzzle && checkGame(entry.game, puzzle);
+      if (!game) continue; // The rest still count. The browser keeps its own copy of this one.
+      const before = stored.get(puzzle.id), merged = mergeGames(before, game);
+      sent.add(puzzle.id);
+      if (merged === before) continue;
+      stored.set(puzzle.id, merged);
+      changed.push(puzzle.id);
+    }
+    if (!changed.length) break;
+    const { results } = await db.prepare(`INSERT INTO account_games (account, puzzle, game)
+      SELECT ?1, json_extract(value, '$.puzzle'), json_extract(value, '$.game') FROM json_each(?2)
+      WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?1)
+        AND (SELECT game FROM account_games WHERE account = ?1 AND puzzle = json_extract(value, '$.puzzle')) IS json_extract(value, '$.before')
+      ON CONFLICT (account, puzzle) DO UPDATE SET game = excluded.game RETURNING puzzle`)
+      .bind(account.id, JSON.stringify(changed.map(id => ({ puzzle: id, game: stored.get(id), before: texts.get(id) ?? null })))).all();
+    if (results.length === changed.length) break;
+    if (tries === 4) throw new Error("Games kept changing, or the account was deleted"); // the browser tries again later
   }
   const answer = [...stored].filter(([puzzle]) => all || sent.has(puzzle));
   await recordResults(id, answer, env, from);
@@ -458,7 +479,7 @@ export async function accounts(request, env) {
     // The page says whose games it shows. Another tab may have signed in to a different account since, and one person's
     // games must not end up with the other's.
     if (body.account !== undefined && body.account !== account.id) return json({ error: "Another account signed in. Reload the page." }, 412);
-    if (path === "/api/account/delete") return await remove(account, db);
+    if (path === "/api/account/delete") return await remove(account, body, env);
     if (path === "/api/account/exists") return await exists(body, db);
     return path === "/api/account/sync" ? await sync(account, body, env, connection(request)) : await update(account, body, env);
   } catch (error) {

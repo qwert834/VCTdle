@@ -81,7 +81,7 @@ const firstDay = "2026-12-21";
 // Slot 1 holds the private report. Slot 2 caches aggregate career standings.
 const RANK_INTERVAL = 15 * 60_000;
 const MAX_COMPLETION_BONUS = 0.75;
-const SCORING = "placements-8-" + MAX_COMPLETION_BONUS;
+const SCORING = "placements-9-" + MAX_COMPLETION_BONUS;
 
 // Someone who already knows the answers gets even the hard puzzles on the first guess, seconds apart. A puzzle is
 // hard when under a tenth of players solve it first try. All of these must hold, so a good player keeps their
@@ -145,7 +145,7 @@ async function screen(db, rows, rates, released, now, salt, gone) {
         SELECT json_extract(value, '$.player'), json_extract(value, '$.tag'), ? FROM json_each(?)`).bind(stamp(now), JSON.stringify(found)).run();
     } catch (error) { console.error("Ban reviews: " + error.message); } // they are left out either way
   }
-  return { ranked, out: await Promise.all(left.map(row => tagOf(row.player, salt))) };
+  return { ranked, caught: caught.map(row => row.player), out: await Promise.all(left.map(row => tagOf(row.player, salt))) };
 }
 
 // Counts per score, and the Radiant players in order. The browser finds itself by its tag.
@@ -207,12 +207,12 @@ export async function careerSnapshot(db, puzzles, now, refresh = false) {
     }
     const rows = distribution.results.filter(row => row.puzzle === null);
     const salt = crypto.randomUUID();
-    const { ranked, out } = await screen(db, rows, rates, dates.length, now, salt, await unranked(db));
+    const { ranked, caught, out } = await screen(db, rows, rates, dates.length, now, salt, await unranked(db));
     const { groups, top } = await placements(ranked, salt);
     // For the leaderboard: each player in top, and their puzzles finished. Whose account that is gets looked up when the
     // list is made, so a new name doesn't wait for new standings. This stays on the server: the ids are secret.
     const radiant = ranked.filter(row => row.radiant).map(row => [row.player, row.played]);
-    data = { scoring: SCORING, today, salt, means, groups, top, out, bonusPerGame, released: dates.length, radiant };
+    data = { scoring: SCORING, today, salt, means, groups, top, out, bonusPerGame, released: dates.length, radiant, caught };
     expires = now + RANK_INTERVAL;
     await db.prepare("INSERT OR REPLACE INTO saved_report (id, made, report) VALUES (2, ?, ?)").bind(now, JSON.stringify(data)).run();
   }
@@ -412,26 +412,37 @@ export async function savedReport(db, now = Date.now(), puzzles = [], env = {}) 
   return data;
 }
 
+// Everyone who is Radiant in the latest standings, or would be if the check hadn't caught them. Only they can be banned.
+async function radiants(db) {
+  const saved = await db.prepare("SELECT report FROM saved_report WHERE id = 2").first();
+  const { radiant = [], caught = [] } = saved ? JSON.parse(saved.report) : {};
+  return JSON.stringify([...radiant.map(([player]) => player), ...caught]);
+}
+
 // Decides about someone the check caught at Radiant. Either answer can be changed later. An answered appeal is
 // changed under Ban appeals instead.
 async function review(db, tag, action) {
   const lifted = Number(action === "clear");
-  await db.batch([db.prepare(`INSERT INTO bans (player, tag, banned, lifted) SELECT player, tag, ?, ? FROM ban_reviews WHERE tag = ?
+  await db.batch([db.prepare(`INSERT INTO bans (player, tag, banned, lifted) SELECT player, tag, ?1, ?2 FROM ban_reviews
+      WHERE tag = ?3 AND (?2 = 1 OR player IN (SELECT value FROM json_each(?4)))
     ON CONFLICT (player) DO UPDATE SET banned = CASE WHEN lifted = 1 AND excluded.lifted = 0 THEN excluded.banned ELSE banned END, lifted = excluded.lifted
       WHERE NOT EXISTS (SELECT 1 FROM ban_appeals WHERE tag = bans.tag AND decision IS NOT NULL)`)
-    .bind(stamp(Date.now()), lifted, tag),
+    .bind(stamp(Date.now()), lifted, tag, await radiants(db)),
     // That also answers an appeal that is still waiting.
     db.prepare("UPDATE ban_appeals SET decision = 'lifted' WHERE tag = ? AND decision IS NULL AND ? = 1").bind(tag, lifted)]);
 }
 
-// The players the check caught at Radiant, undecided first, with how they did. Null before the table exists.
+// The players the check caught, undecided first, with how they did. Someone who isn't Radiant any more is only listed if
+// we decided about them, and radiant says whether they can be banned. Null before the table exists.
 async function banReviews(db) {
   try {
     const { results } = await db.prepare(`SELECT ban_reviews.player, ban_reviews.tag, found,
-        CASE bans.lifted WHEN 0 THEN 'ban' WHEN 1 THEN 'clear' END AS decision
+        CASE bans.lifted WHEN 0 THEN 'ban' WHEN 1 THEN 'clear' END AS decision,
+        ban_reviews.player IN (SELECT value FROM json_each(?)) AS radiant
       FROM ban_reviews LEFT JOIN bans USING (player) LEFT JOIN ban_appeals ON ban_appeals.tag = bans.tag
       WHERE ban_appeals.decision IS NULL AND EXISTS (SELECT 1 FROM results WHERE results.player = ban_reviews.player)
-      ORDER BY bans.lifted IS NOT NULL, found DESC LIMIT 200`).all();
+        AND (radiant OR bans.player IS NOT NULL)
+      ORDER BY bans.lifted IS NOT NULL, found DESC LIMIT 200`).bind(await radiants(db)).all();
     return await withResults(db, results);
   } catch { return null; }
 }
@@ -449,8 +460,10 @@ async function withResults(db, rows) {
     name: names.find(n => n.player === player)?.name ?? null, ...row, player: undefined }));
 }
 
-// Answers an appeal. Either answer can be changed later.
+// Answers an appeal. Either answer can be changed later, but only a Radiant player can be banned again.
 async function decide(db, tag, decision) {
+  if (decision === "kept" && await db.prepare("SELECT 1 AS found FROM bans WHERE tag = ? AND lifted = 1 AND player NOT IN (SELECT value FROM json_each(?))")
+    .bind(tag, await radiants(db)).first()) return;
   await db.batch([
     db.prepare("UPDATE bans SET lifted = ? WHERE tag = ? AND EXISTS (SELECT 1 FROM ban_appeals WHERE tag = bans.tag)").bind(Number(decision === "lifted"), tag),
     db.prepare("UPDATE ban_appeals SET decision = ? WHERE tag = ?").bind(decision, tag),
@@ -460,8 +473,9 @@ async function decide(db, tag, decision) {
 // Appeals for the dashboard, unanswered first, with how the player did. Null before the table exists.
 async function banAppeals(db) {
   try {
-    const { results } = await db.prepare(`SELECT tag, message, sent, decision, banned, player FROM ban_appeals JOIN bans USING (tag)
-      ORDER BY decision IS NOT NULL, sent DESC LIMIT 200`).all();
+    const { results } = await db.prepare(`SELECT tag, message, sent, decision, banned, player,
+        player IN (SELECT value FROM json_each(?)) AS radiant FROM ban_appeals JOIN bans USING (tag)
+      ORDER BY decision IS NOT NULL, sent DESC LIMIT 200`).bind(await radiants(db)).all();
     return await withResults(db, results);
   } catch { return null; }
 }

@@ -159,20 +159,20 @@ function hourlyChart({ day, hours, nonce }, firstDay, today) {
 }
 
 const moment = utc => new Date(utc.replace(" ","T")+"Z").toLocaleString("en-US",{timeZone:"America/New_York",dateStyle:"medium",timeStyle:"short"}) + " ET";
-function appealCard({ tag, message, sent, decision, banned, name, finished, first }) {
+function appealCard({ tag, message, sent, decision, banned, name, finished, first, radiant }) {
   const button = (action,label) => `<button name="action" value="${action}">${label}</button>`;
   return `<li><div class="line"><b>${name ? escape(name) : "No name"}</b><small>${decision ? decision === "lifted" ? "Ban lifted · " : "Ban kept · " : ""}Sent ${moment(sent)}</small></div>
     <blockquote>${escape(message)}</blockquote>
     <small>Banned ${moment(banned)} · ${number(finished)} puzzles finished, ${number(first)} on the first guess · Ban ID ${escape(tag)}</small>
     <form method="post" action="/analytics"><input type="hidden" name="ban" value="${escape(tag)}">${
-      decision !== "lifted" ? button("lifted","Lift ban") : ""}${decision !== "kept" ? button("kept",decision ? "Ban again" : "Keep ban") : ""}</form></li>`;
+      decision !== "lifted" ? button("lifted","Lift ban") : ""}${decision !== "kept" && (radiant || !decision) ? button("kept",decision ? "Ban again" : "Keep ban") : ""}</form></li>`;
 }
-function reviewCard({ tag, found, decision, name, finished, first }) {
+function reviewCard({ tag, found, decision, name, finished, first, radiant }) {
   const button = (action,label) => `<button name="action" value="${action}">${label}</button>`;
   return `<li><div class="line"><b>${name ? escape(name) : "No name"}</b><small>${decision ? decision === "ban" ? "Banned · " : "Cleared · " : ""}Found ${moment(found)}</small></div>
     <small>${number(finished)} puzzles finished, ${number(first)} on the first guess · Ban ID ${escape(tag)}</small>
     <form method="post" action="/analytics"><input type="hidden" name="player" value="${escape(tag)}">${
-      decision !== "ban" ? button("ban","Ban from Radiant") : ""}${decision !== "clear" ? button("clear",decision ? "Lift ban" : "Not cheating") : ""}</form></li>`;
+      decision !== "ban" && radiant ? button("ban","Ban from Radiant") : ""}${decision !== "clear" ? button("clear",decision ? "Lift ban" : "Not cheating") : ""}</form></li>`;
 }
 function reviewsSection(reviews) {
   const open = reviews?.filter(r => !r.decision) ?? [], done = reviews?.filter(r => r.decision) ?? [];
@@ -180,7 +180,7 @@ function reviewsSection(reviews) {
   return `<section id="reviews"><div class="line"><h2>Suspicious players</h2>${reviews ? `<div class="key"><span><b>${number(open.length)}</b> to review</span></div>` : ""}</div>
 ${!reviews ? "<p>Reviews unavailable. Run results.sql to create the table.</p>" : open.length ? list(open) : "<p>Nobody to review.</p>"}
 ${done.length ? `<details><summary>Reviewed (${number(done.length)})</summary>${list(done)}</details>` : ""}
-<p>Players the automatic check caught at Radiant, for solving hard puzzles on the first guess, seconds apart. They don't count in the standings while their results look suspicious. Nobody is banned until you ban them here. <b>Not cheating</b> lets them back in within about 15 minutes, and they aren't checked again.</p></section>`;
+<p>Players the automatic check caught at Radiant, for solving hard puzzles on the first guess, seconds apart. They don't count in the standings while their results look suspicious. Nobody is banned until you ban them here, and only players who are still Radiant can be. <b>Not cheating</b> lets them back in within about 15 minutes, and they aren't checked again.</p></section>`;
 }
 function appealsSection(appeals) {
   const open = appeals?.filter(a => !a.decision) ?? [], done = appeals?.filter(a => a.decision) ?? [];
