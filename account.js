@@ -85,7 +85,9 @@
       return !stored || rules.mergeGames(stored, game) === game && !same(stored, game);
     });
     let changed = apply(answer);
-    if (ahead.length) changed = apply(await ask("/api/account/sync", { games: ahead })) || changed;
+    try {
+      if (ahead.length) changed = apply(await ask("/api/account/sync", { games: ahead })) || changed;
+    } catch (error) { throw Object.assign(error, { loaded: true }); } // the account's games are here already
     return changed;
   }
 
@@ -187,10 +189,13 @@
     try {
       await inTurn(() => syncAll(/^[a-z0-9]{16,40}$/.test(player) ? { player } : {}));
     } catch (error) {
-      // Leave things as they were, so that the next visit asks again.
-      localStorage.removeItem(OWNER);
-      if (!adding) restoreGuest();
-      throw error;
+      // Once the account's games are in this browser, it's theirs. The ones that weren't sent follow after the reload.
+      if (!error.loaded) {
+        // Leave things as they were, so that the next visit asks again.
+        localStorage.removeItem(OWNER);
+        if (!adding) restoreGuest();
+        throw error;
+      }
     }
     try { putBack(KEPT + me.id); } catch { /* out of space: they stay aside */ }
     switched(); // only now, so that other tabs can't sync before this browser's id has joined the account
@@ -198,8 +203,11 @@
   }
 
   function reloadAfterSync() {
-    const homeAccount = $("stats").open && !$("home").hidden && !$("home").inert;
-    history.replaceState(homeAccount ? { homeAccount: true } : { accountSync: puzzle.id }, "");
+    try { localStorage.removeItem(MINE + "rank"); } catch { /* storage is off */ } // other games can mean another rank
+    const atHome = !$("home").hidden && !$("home").inert;
+    if (atHome) history.replaceState($("stats").open ? { homeAccount: true } : null, "");
+    // The puzzle's number keeps the start screen from coming back over it.
+    else history.replaceState({ accountSync: puzzle.id, typed: $("player").value }, "", `${location.pathname}#${puzzle.number}`);
     location.reload();
   }
 
