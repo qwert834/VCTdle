@@ -29,8 +29,6 @@
 
   const rules = window.VCTRules;
   const today = rules.dayKey();
-  const holiday = today >= "2026-12-02" && today < "2027-01-01";
-  document.documentElement.classList.toggle("holiday", holiday);
   const { released, puzzle } = rules.schedule(window.PUZZLES, today, location.hash);
   if (!puzzle) {
     $("home").hidden = true;
@@ -1283,7 +1281,7 @@
     for (const id of Object.keys(CLUES)) $(id).hidden = id !== name;
     if (name === "video" && !video) {
       video = window.createPlayer($("video"), {
-        clip: puzzle.clip, blurs: puzzle.blurs, tags: puzzle.tags, hide: puzzle.hide, ...videoAccess(),
+        clip: puzzle.clip, ...videoAccess(),
         transition: REVEAL,
       });
     }
@@ -1461,62 +1459,16 @@
   document.addEventListener("visibilitychange", updateClock);
   updateClock();
 
-  /* ---------- The spike by the question: a countdown to the New Year ---------- */
+  /* ---------- The spike by the question ---------- */
 
-  // The holiday artwork and countdown end together at the January 1 puzzle reset.
   (() => {
-    if (!holiday) return;
     const spike = $("spike");
-    const newYear = rules.nextMidnight("2026-12-31");
-    const left = () => newYear - Date.now();
-    spike.hidden = false;
-    const showSpikeClock = makeClock($("spike-clock"));
-    // The numbers are handwritten: each wheel sits on its spot in the note and has its own handwriting.
-    $("spike-clock").querySelectorAll(".wheel").forEach((wheel, i) => {
-      wheel.style.setProperty("--x", [566, 597, 636, 667, 708, 739][i]);
-      wheel.style.setProperty("--set", i);
-      for (const digit of wheel.firstChild.children) digit.style.setProperty("--d", digit.textContent);
-    });
-    function showDays(days) {
-      const said = el("span", { className: "sr", textContent: `${days} days` });
-      const digits = [...String(days)];
-      $("spike-days").replaceChildren(said, ...digits.map((d, i) => {
-        const day = el("span", { className: "day" });
-        day.style.setProperty("--x", 446 - 25 * (digits.length - 1 - i));
-        day.style.setProperty("--set", i + 2);
-        day.style.setProperty("--d", d);
-        return day;
-      }));
-    }
-    let rolled = false, shownDays;
-    function tick() {
-      const ms = Math.max(0, left());
-      const days = Math.floor(Math.ceil(ms / 1000) / 86400);
-      if (days !== shownDays) showDays(shownDays = days);
-      showSpikeClock(rules.countdown(ms % 86400000 || (ms ? 86400000 : 0)).slice(-8), rolled);
-      rolled = true;
-      if (ms) setTimeout(tick, ms % 1000 || 1000);
-    }
-    function beep() {
-      const ms = left();
-      if (ms <= 0) return;
-      spike.classList.remove("beep");
-      void spike.offsetWidth;
-      spike.classList.add("beep");
-      setTimeout(beep, 2000);
-    }
-    tick();
-    beep();
-    // Each click spins it. Phones have nothing to point with, so there a tap also shows the countdown,
-    // and a tap anywhere else hides it.
     const picture = spike.querySelector("img");
     const FAST = 5; // clicks a second
     let spins = 0;
     let clicks = [];
     spike.addEventListener("click", event => {
-      event.stopPropagation();
       if (spike.classList.contains("gone")) return;
-      if (!matchMedia("(hover: hover)").matches) spike.classList.toggle("open");
       spike.style.setProperty("--spins", ++spins);
       if (!event.detail) return; // holding Enter down isn't clicking
       clicks = [...clicks, event.timeStamp].slice(-FAST);
@@ -1558,7 +1510,6 @@
           spike.style.visibility = "hidden";
         };
     }
-    document.addEventListener("click", () => spike.classList.remove("open"));
   })();
 
   /* ---------- Start ---------- */

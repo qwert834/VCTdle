@@ -107,7 +107,7 @@
       const changed = await inTurn(() => syncAll());
       state = "saved";
       render();
-      if (changed) location.reload();
+      if (changed) reloadAfterSync();
     } catch (error) { failed(error); }
   }
 
@@ -156,7 +156,12 @@
       if (!adding) restoreGuest();
       throw error;
     }
-    history.replaceState({ accountSync: puzzle.id }, "");
+    reloadAfterSync();
+  }
+
+  function reloadAfterSync() {
+    const homeAccount = $("stats").open && !$("home").hidden && !$("home").inert;
+    history.replaceState(homeAccount ? { homeAccount: true } : { accountSync: puzzle.id }, "");
     location.reload();
   }
 
@@ -194,9 +199,14 @@
     other?.close();
     document.dispatchEvent(new Event("vct-account"));
   }
-  // Today's game also needs a return target, even when opened from the home screen.
-  const signInLink = (provider, link) =>
-    `/api/auth/${provider}?${link ? "link&" : ""}puzzle=${puzzle.number}`;
+  // Playing today's puzzle hides Home without changing the URL.
+  const signInLink = (provider, link) => {
+    const url = new URL(`/api/auth/${provider}`, location.origin);
+    if (link) url.searchParams.set("link", "");
+    if ($("home").hidden || $("home").inert) url.searchParams.set("puzzle", puzzle.number);
+    return url.href;
+  };
+  $("home-play").addEventListener("click", render, { once: true });
 
   // A name that is too wide for the button gets smaller letters.
   function fitName() {
@@ -433,7 +443,8 @@
   /* ---------- Start ---------- */
 
   const outcome = new URLSearchParams(location.search).get("account");
-  if (outcome) history.replaceState(null, "", location.pathname + location.hash);
+  const returnToHomeAccount = !location.hash && (outcome === "in" || history.state?.homeAccount);
+  if (outcome || history.state?.homeAccount) history.replaceState(null, "", location.pathname + location.hash);
   const MESSAGES = {
     cancelled: "Sign-in was cancelled.", failed: "Sign-in didn't work. Try again.", linked: "Connected. You can sign in with either one.",
     busy: "Too many tries. Wait a minute and try again.", taken: "That one already has its own VCTdle account, so it can't be connected to this one.",
@@ -448,6 +459,7 @@
     }
     if (!me.signedIn) return;
     fillForm();
+    if (returnToHomeAccount) open();
     await firstVisit();
   })();
 })();
