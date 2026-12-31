@@ -1439,6 +1439,37 @@ dialog.sheet {
 .patch ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .patch li { padding-left: 12px; border-left: 2px solid var(--line); color: var(--muted); font-size: 0.9375rem; line-height: 1.4; }
 .patch li strong { display: block; color: var(--text); }
+/* What's new: the popup that introduces a patch */
+#whats-new { width: min(28rem, 100% - 24px); padding-top: 16px; }
+#whats-new > form { top: -8px; }
+#whats-new .patch-when strong { background: #ff4655; color: #0f1923; }
+#whats-new h2 { padding: 8px 0 14px; font: 400 2.25rem/1.1 var(--font-display); text-transform: uppercase; }
+#whats-new ul { display: grid; gap: 12px; margin: 18px 0 0; padding: 0; list-style: none; }
+#whats-new li { color: var(--muted); font-size: 0.9375rem; line-height: 1.4; }
+#whats-new li strong { display: block; color: var(--text); font-size: 1.0625rem; }
+#whats-new .actions { margin-top: 20px; }
+#whats-new .actions .pill { min-height: 46px; }
+.news-rows { display: grid; gap: 5px; }
+/* Always dark, like the leaderboard's rows, because the banners are behind the words. */
+.news-row { position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; height: 52px; margin-inline: 14px; padding: 0 12px; overflow: hidden; border-left: 4px solid #5d7788; background: #20303e; color: #f6f8fa; filter: brightness(0.55); }
+.news-row::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgb(12 19 24 / 0.85), rgb(12 19 24 / 0.5) 50%, rgb(12 19 24 / 0.1)); }
+.news-banner { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.news-row > span:last-child { display: grid; line-height: 1.25; }
+.news-row small { font-size: 0.8125rem; }
+.news-rows .news-row .tier { color: var(--tier, rgb(255 255 255 / 0.85)); } /* the dark theme's rank colors in both themes */
+.news-face { position: relative; flex: none; width: 36px; aspect-ratio: 1; }
+.news-face i { position: absolute; inset: 0; border-radius: 50%; }
+.news-face img { position: absolute; right: -18%; bottom: -14%; width: 55%; height: 55%; object-fit: contain; }
+.news-you { height: 84px; margin-inline: 0; border-color: #4be9c3; filter: none; }
+.news-you .news-face { width: 60px; }
+.news-you strong { font: 400 1.5rem/1.2 var(--font-display); text-transform: uppercase; }
+.news-you small { font-size: 0.9375rem; }
+/* The second and third look each cover the one before, and the third stays. */
+@media (prefers-reduced-motion: no-preference) {
+  .news-you :is(.news-banner, i):nth-of-type(2) { animation: news-look 0.45s 1.3s backwards; }
+  .news-you :is(.news-banner, i):nth-of-type(3) { animation: news-look 0.45s 2.8s backwards; }
+}
+@keyframes news-look { from { opacity: 0; } }
 #account-note:empty, #board-note:empty { display: none; }
 #account-note { position: sticky; z-index: 2; top: 8px; margin-top: 14px; padding: 10px 12px; border-left: 3px solid var(--red); background: #2f343c; }
 [data-theme="light"] #account-note { background: #d9d5ce; }

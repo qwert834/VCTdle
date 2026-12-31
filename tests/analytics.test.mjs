@@ -90,7 +90,7 @@ test("five archive games or mixed finishes earn a rank using the same averages a
   delete rest.out;
   assert.equal(top.length,0); // three players leave nobody above eight ninths
   assert.deepEqual(rest, {means:{1:4,2:4,3:4,4:4,5:4},
-    bonusPerGame:0.15,groups:[{score:-2.75,players:1},{score:1.25,players:1},{score:5.25,players:1}]});
+    bonusPerGame:0.15,released:5,groups:[{score:-2.75,players:1},{score:1.25,players:1},{score:5.25,players:1}]});
   sql.close();
 });
 
@@ -131,7 +131,7 @@ test("only fast, near-perfect first-guess runs leave the standings", async () =>
     sql.close();
     assert.equal(saved,guesses.length); // Nothing is deleted.
     const counted = data.groups.reduce((sum,g)=>sum+g.players,0);
-    assert.equal(data.top.some(([,,,tag])=>tag===tagOf("someone")),counted===61);
+    if (counted!==61) assert.ok(!data.top.some(([,,,tag])=>tag===tagOf("someone")));
     assert.deepEqual(data.out,counted===61 ? [] : [tagOf("someone")]);
     assert.ok(!JSON.stringify(data).includes("someone"));
     return counted===61;
@@ -175,15 +175,43 @@ test("Radiant ties go to release-day finishes, then to whoever got there first, 
   crowd(add, releases);
   const last = releases.at(-1);
   for (const [name,time] of [["late","2026-12-26 20"],["early","2026-12-26 15"],["loyal","2026-12-26 22"]]) {
-    releases.forEach(({id},i) => add(id,name,2,1,name==="loyal"&&id===last.id ? last.date+" 18:00:00" : `${time}:${10+i*3}:00`));
+    releases.forEach(({id},i) => add(id,name,2,1,i<5||name==="loyal"&&id===last.id ? releases[i].date+" 18:00:00" : `${time}:${10+i*3}:00`));
   }
   const data = await standing(db);
   assert.deepEqual(data.top.slice(0,3).map(row=>row[3]),["loyal","early","late"].map(tagOf));
-  const saves = daily => new Map(releases.map((p,i)=>[p,{finished:"Solved",guesses:[{},{}],...(i===7&&daily&&{dailyResult:"won"})}]));
+  const saves = daily => new Map(releases.map((p,i)=>[p,{finished:"Solved",guesses:[{},{}],...((i<5||i===7&&daily)&&{dailyResult:"won"})}]));
   const place = (name,daily) => rules.careerRank(saves(daily),data,tagOf(name)).placement;
   assert.deepEqual([place("loyal",true),place("early"),place("late")],[1,2,3]);
   assert.equal(place("left out"),4);        // sees where they would be
   assert.equal(place("left out",true),2);
+  sql.close();
+});
+
+test("Radiant takes a top 500 place, 70% of released puzzles and 5 release-day finishes", async () => {
+  const {db,sql} = fixture();
+  const statement = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  const add = (...row) => statement.run(...row);
+  crowd(add, releases);
+  // Of 8 released: 6 are enough and 5 are not. All of these are in the top ninth by score.
+  const plays = { ready:[6,5], few:[5,5], archive:[8,4] };
+  for (const [name,[played,daily]] of Object.entries(plays)) {
+    releases.slice(0,played).forEach(({id,date},i) => add(id,name,2,1,i<daily ? date+" 18:00:00" : `2026-12-26 20:${10+i*3}:00`));
+  }
+  const data = await standing(db);
+  assert.equal(data.released,8);
+  assert.deepEqual(data.top.map(row=>row[3]),[tagOf("ready")]);
+  const rank = name => {
+    const [played,daily] = plays[name];
+    const saves = new Map(releases.slice(0,played).map((p,i)=>[p,{finished:"Solved",guesses:[{},{}],...(i<daily&&{dailyResult:"won"})}]));
+    const {level,placement} = rules.careerRank(saves,data,tagOf(name));
+    return [level,placement];
+  };
+  assert.deepEqual([rank("ready"),rank("few"),rank("archive")],[[9,1],[8,undefined],[8,undefined]]);
+  assert.deepEqual([rules.isRadiant(499,6,5,8),rules.isRadiant(500,6,5,8)],[true,false]);
+  // Someone in the top 500 is Radiant even below the top ninth, and stops at Immortal without the rest.
+  const saves = daily => new Map(releases.map((p,i)=>[p,{finished:"Solved",guesses:[{},{}],...(i<daily&&{dailyResult:"won"})}]));
+  const wide = ahead => ({means:Object.fromEntries(releases.map(p=>[p.id,2])),released:8,top:[],groups:[{score:-1,players:ahead},{score:1,players:3000-ahead}]});
+  assert.deepEqual([[499,5],[500,5],[499,4],[100,4]].map(([ahead,daily])=>rules.careerRank(saves(daily),wide(ahead)).level),[9,8,8,8]);
   sql.close();
 });
 
@@ -756,7 +784,8 @@ test("manual exclusions survive refresh and leave puzzle results intact", async 
   for (const time of [now,now+900000]) {
     const data = await ranks(time);
     assert.deepEqual(data.out,[tagOf("player0")]);
-    assert.equal(data.top.length,0);
+    assert.equal(data.top.length,9); // everyone else is in the top 500 and played every day
+    assert.ok(!data.top.some(([,,,tag])=>tag===tagOf("player0")));
     assert.equal(data.groups[0].players,9);
     assert.equal(data.means[0],2.8);
   }

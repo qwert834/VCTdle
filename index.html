@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=3"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=218">
+  <link rel="stylesheet" href="style.css?v=219">
   <link rel="stylesheet" href="player.css?v=11">
   <link rel="stylesheet" href="holiday.css?v=8">
 </head>
@@ -312,6 +312,31 @@
     <form method="dialog"><button class="pill filled">Close</button></form>
   </dialog>
 
+  <!-- Introduces the newest patch once, to people who have played before. account.js opens it. For the next patch,
+       change data-patch and the words. The pictures show one row of the leaderboard trying on three looks. -->
+  <dialog id="whats-new" class="sheet" data-patch="1.4" aria-labelledby="whats-new-title">
+    <form method="dialog">
+      <button aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg></button>
+    </form>
+    <p class="patch-when"><strong>1.4</strong> What's new</p>
+    <h2 id="whats-new-title" tabindex="-1" autofocus>Accounts are here</h2>
+    <div class="news-rows" aria-hidden="true">
+      <div class="news-row"><img class="news-banner" src="https://media.valorant-api.com/maps/2bee0dc9-4ffe-519b-1cbd-7fbe763a6047/listviewicon.png" alt="" loading="lazy"><span class="news-face"><i class="sheet-face" style="background-position: 60% 75%"></i><img src="https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/26/largeicon.png" alt="" loading="lazy"></span><span><strong>Eco round</strong><small class="tier" data-level="8">Immortal</small></span></div>
+      <div class="news-row news-you"><img class="news-banner" src="https://media.valorant-api.com/maps/e2ad5c54-4114-a870-9641-8ea21279579a/listviewicon.png" alt="" loading="lazy"><img class="news-banner" src="https://media.valorant-api.com/maps/2fe4ed3a-450a-948b-6d6b-e89a78e680a9/listviewicon.png" alt="" loading="lazy"><img class="news-banner" src="https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/listviewicon.png" alt="" loading="lazy"><span class="news-face"><i class="sheet-face" style="background-position: 100% 50%"></i><i class="sheet-face" style="background-position: 80% 50%"></i><i class="sheet-face" style="background-position: 0% 50%"></i><img class="me-emblem" alt=""></span><span><strong>You</strong><small id="news-rank" class="tier">Unranked</small></span></div>
+      <div class="news-row"><img class="news-banner" src="https://media.valorant-api.com/maps/2c9d57ec-4431-9c5e-2939-8f9ef6dd5cba/listviewicon.png" alt="" loading="lazy"><span class="news-face"><i class="sheet-face" style="background-position: 40% 50%"></i><img src="https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/20/largeicon.png" alt="" loading="lazy"></span><span><strong>Spike rush</strong><small class="tier" data-level="6">Diamond</small></span></div>
+    </div>
+    <ul>
+      <li><strong>Keep your games</strong> Sign in with Discord or Google to have your games, streak and rank on every device.</li>
+      <li><strong>Climb the leaderboard</strong> Finish 5 puzzles to get a place. You can stay anonymous.</li>
+      <li><strong>Pick your look</strong> Choose an agent and a map for your profile.</li>
+      <li><strong>Radiant requirements</strong> Be top 500 with 70% of all puzzles finished, plus 5 daily puzzles finished on the day they came out.</li>
+    </ul>
+    <div class="actions">
+      <button type="button" class="pill filled" data-opens="stats">Set up your profile</button>
+      <button type="button" class="pill" data-opens="patch-notes">All patch notes</button>
+    </div>
+  </dialog>
+
   <!-- Newest first. "Latest" stands in for the date until the update is out. -->
   <dialog id="patch-notes" class="sheet" aria-labelledby="patch-notes-title">
     <form method="dialog">
@@ -326,6 +351,7 @@
         <li data-accounts hidden><strong>Leaderboard</strong> See how you rank against other players with an account. Turn on Anonymous to hide your profile.</li>
         <li data-accounts hidden><strong>Pictures and banners</strong> Pick an agent and a map for your profile.</li>
         <li><strong>Career</strong> Your stats now open from the profile button, with every past puzzle under Full career.</li>
+        <li><strong>Radiant requirements</strong> Be top 500 with 70% of all puzzles finished, plus 5 daily puzzles finished on the day they came out.</li>
         <li><strong>New layout</strong> Archive, How to play and Ko-fi have moved under the guess box on computers.</li>
       </ul>
     </section>
@@ -444,7 +470,7 @@
           <strong id="career-tier" class="tier" aria-live="polite"></strong>
           <span id="career-top"></span>
           <button type="button" class="rank-help" aria-label="How career ranks work" aria-describedby="career-tip">?</button>
-          <span id="career-tip" class="rank-tip" role="tooltip" hidden>Finish 5 daily or archive puzzles to rank. +/− is your guesses minus the puzzle average. Lower is better. Giving up scores at least +5. For rank only, we subtract 0.75 × (puzzles finished ÷ puzzles released). Radiant ties go to whoever finished more puzzles on release day, then whoever got there first.</span>
+          <span id="career-tip" class="rank-tip" role="tooltip" hidden>Finish 5 daily or archive puzzles to rank. +/− is your guesses minus the puzzle average. Lower is better. Giving up scores at least +5. For rank only, we subtract 0.75 × (puzzles finished ÷ puzzles released). Radiant is the top 500 with 70% of puzzles finished and 5 finished on release day. Radiant ties go to whoever finished more puzzles on release day, then whoever got there first.</span>
         </div>
         <p id="career-progress" hidden></p>
       </div>
@@ -667,12 +693,12 @@
   <script src="players.js?v=6"></script>
   <script src="puzzles.js"></script>
   <script src="intel.js?v=7"></script>
-  <script src="rules.js?v=26"></script>
+  <script src="rules.js?v=27"></script>
   <script src="difficulty.js?v=3"></script>
   <script src="player.js?v=13"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=125"></script>
-  <script src="account.js?v=10"></script>
+  <script src="game.js?v=126"></script>
+  <script src="account.js?v=11"></script>
   <script src="bullethell.js?v=96"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>

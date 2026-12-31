@@ -1,6 +1,9 @@
 import { editorData, saveOrder } from "./ordering.mjs";
 import { releaseDay } from "./worker.js";
 import { render, login } from "./analytics-view.mjs";
+import "./rules.js";
+
+const { isRadiant } = globalThis.VCTRules;
 
 const cookie = "__Host-vctdle-analytics";
 const lifetime = 4 * 60 * 60;
@@ -68,7 +71,7 @@ const firstDay = "2026-12-21";
 // Slot 1 holds the private report. Slot 2 caches aggregate career standings.
 const RANK_INTERVAL = 15 * 60_000;
 const MAX_COMPLETION_BONUS = 0.75;
-const SCORING = "placements-4-" + MAX_COMPLETION_BONUS;
+const SCORING = "placements-5-" + MAX_COMPLETION_BONUS;
 
 // Someone who already knows the answers gets even the hard puzzles on the first guess, seconds apart. A puzzle is
 // hard when under a tenth of players solve it first try. All of these must hold, so a good player keeps their
@@ -100,19 +103,14 @@ async function tagOf(player) {
 
 // Counts per score, and the Radiant players in order: best score, then most puzzles finished on release day,
 // then whoever got there first. The browser finds itself by its tag.
-async function placements(ranked) {
+async function placements(ranked, released) {
   ranked.sort((a, b) => a.score - b.score || b.daily - a.daily || a.reached - b.reached || (a.player < b.player ? -1 : 1));
-  const groups = [], radiant = [];
+  const groups = [];
   for (const row of ranked) {
     if (groups.at(-1)?.score === row.score) groups.at(-1).players++;
     else groups.push({ score: row.score, players: 1 });
   }
-  let beaten = ranked.length, start = 0;
-  for (const { players } of groups) {
-    beaten -= players;
-    if (Math.floor(9 * beaten / ranked.length) < 8) break;
-    radiant.push(...ranked.slice(start, start += players));
-  }
+  const radiant = ranked.filter((row, ahead) => isRadiant(ahead, row.played, row.daily, released));
   const top = await Promise.all(radiant.map(async ({ score, daily, reached, player }) =>
     [score, daily, reached, await tagOf(player)]));
   return { groups, top };
@@ -120,8 +118,8 @@ async function placements(ranked) {
 
 // Where the players with an account stand, for the leaderboard: account, place, rank from 1 to 9, average score as
 // Career shows it, and puzzles finished. This stays on the server,
-// because the ids would tell who is Anonymous.
-async function accountPlaces(db, ranked, groups, bonusPerGame) {
+// because the ids would tell who is Anonymous. Radiant players come before better scores that can't be Radiant yet.
+async function accountPlaces(db, ranked, groups, bonusPerGame, released) {
   let owners;
   try { owners = new Map((await db.prepare("SELECT id, player FROM accounts WHERE board >= 0").all()).results.map(row => [row.player, row.id])); }
   catch { return []; } // accounts.sql hasn't been run
@@ -131,8 +129,11 @@ async function accountPlaces(db, ranked, groups, bonusPerGame) {
     beaten -= players;
     levels.set(score, Math.min(9, 1 + Math.floor(9 * beaten / ranked.length)));
   }
-  return ranked.flatMap(({ player, score, played }, i) => owners.has(player)
-    ? [[owners.get(player), i + 1, levels.get(score), Number((score + bonusPerGame * played).toFixed(4)), played]] : []);
+  const placed = ranked.map((row, ahead) => ({
+    ...row, level: isRadiant(ahead, row.played, row.daily, released) ? 9 : Math.min(8, levels.get(row.score)),
+  })).sort((a, b) => b.level - a.level); // keeps the order within a rank
+  return placed.flatMap(({ player, score, played, level }, i) => owners.has(player)
+    ? [[owners.get(player), i + 1, level, Number((score + bonusPerGame * played).toFixed(4)), played]] : []);
 }
 
 export async function careerSnapshot(db, puzzles, now) {
@@ -171,9 +172,9 @@ export async function careerSnapshot(db, puzzles, now) {
       if (row.excluded || (row.games && suspicious(JSON.parse(row.games), rates))) out.push(await tagOf(row.player));
       else ranked.push(row);
     }
-    const { groups, top } = await placements(ranked);
-    const accounts = await accountPlaces(db, ranked, groups, bonusPerGame);
-    data = { scoring: SCORING, today, means, groups, top, out, bonusPerGame, accounts };
+    const { groups, top } = await placements(ranked, dates.length);
+    const accounts = await accountPlaces(db, ranked, groups, bonusPerGame, dates.length);
+    data = { scoring: SCORING, today, means, groups, top, out, bonusPerGame, released: dates.length, accounts };
     expires = now + RANK_INTERVAL;
     await db.prepare("INSERT OR REPLACE INTO saved_report (id, made, report) VALUES (2, ?, ?)").bind(now, JSON.stringify(data)).run();
   }
@@ -184,7 +185,7 @@ export async function careerRanks(request, db, puzzles, now = Date.now()) {
   if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
   const { data, expires } = await careerSnapshot(db, puzzles, now);
   const ttl = eastern.format(expires) === data.today ? Math.floor((expires - now) / 1000) : 0;
-  return Response.json({ means: data.means, groups: data.groups, top: data.top, out: data.out, bonusPerGame: data.bonusPerGame }, { headers: {
+  return Response.json({ means: data.means, groups: data.groups, top: data.top, out: data.out, bonusPerGame: data.bonusPerGame, released: data.released }, { headers: {
     "Cache-Control": "public, max-age=" + ttl,
     "Access-Control-Allow-Origin": "*",
   } });
