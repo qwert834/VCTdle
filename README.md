@@ -8,7 +8,7 @@ Guess which pro made a VALORANT Champions Tour play. Puzzles unlock at **midnigh
 
 ## How to play
 
-Start with the agent, map and event. Tap the agent wheel to skip the animation. For regional leagues and stages, the event clue says **Regional**, shows all four league logos and hides the location. International events keep their own details.
+Start with the agent, map and event. Tap the agent wheel to skip the animation. When an event name has a region in it, the event clue says **Regional** instead, shows all four league logos and hides the location. International events keep their own details.
 
 Search by player name, alias, team name or VLR tag. For example, `kangkang` finds ZmjjKK and `EDG` finds current and former EDward Gaming players. Each suggestion shows the player's latest team in the roster.
 
@@ -192,7 +192,7 @@ node --test
 
 ## Deployment
 
-Pushes to `main` trigger the `vctdle` Cloudflare Workers build. [wrangler.jsonc](wrangler.jsonc) runs [build.mjs](build.mjs), which copies public assets to `dist/` and generates `schedule.mjs` for [site.mjs](site.mjs). Keep the full schedule out of static assets.
+Pushes to `main` trigger the `vctdle` Cloudflare Workers build. [wrangler.jsonc](wrangler.jsonc) runs [build.mjs](build.mjs), which copies public assets to `dist/` and generates `schedule.mjs` for [site.mjs](site.mjs). It also makes the page at [/privacy](https://vctdle.org/privacy) from the Privacy Policy window in [index.html](index.html), so edit the policy only there. Keep the full schedule out of static assets.
 
 - **Schedule** — The Worker serves a filtered `/puzzles.js` with a one-minute allowance for clock differences. Results follow the same allowance. The browser checks the release date again.
 - **R2** — `CLIPS` binds the private `vctdle-clips` bucket. The Worker supports byte ranges for seeking. Both masked and unblurred clips are public by URL as soon as they are uploaded. Anyone who guesses a numbered URL can see a future answer before release.
@@ -231,6 +231,8 @@ A random browser ID lets the Worker count each browser once per puzzle. A player
 The [private dashboard](https://vctdle.org/analytics) uses a one-minute report cache. It measures activity by browser ID and Eastern calendar day.
 
 - **Activity and retention** count starts or finishes, first-time and returning players, and returns exactly one or seven days later. Weekly new-player totals run Monday through Sunday.
+- **Non-unique players** counts a browser once for every puzzle, on the day it first started or finished it.
+- **Monthly players** compares each month's unique and non-unique players with the projections in `PROJECTIONS` in [analytics-view.mjs](analytics-view.mjs). These are fixed estimates. Update them by hand.
 - **Streaks** count consecutive release-day wins through today or yesterday.
 - **Daily games per player** groups unique browsers by the exact number of puzzles they started or finished on release day. Wins, losses and unfinished attempts count once per puzzle. Archive plays are excluded.
 - **Where visits come from** lists the sites, apps and countries behind the last 7 days of visits, read from Cloudflare Web Analytics.
