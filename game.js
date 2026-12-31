@@ -1242,6 +1242,7 @@
   let opened = 0; // how many are unlocked on the page
   let clue; // the one on screen
   let video; // made once the clip is unlocked, so that it can't load before then
+  let namesShown = false;
 
   // Sign-in returns through the provider callback and can reload again after syncing games.
   const returningFromAccount = new URLSearchParams(location.search).has("account") || history.state?.accountSync === puzzle.id;
@@ -1316,6 +1317,7 @@
     if (!over()) return;
     showClue("video");
     if (!video?.canReveal) return;
+    namesShown = true;
     video.showNames(true, replay);
     renderClues();
     if (replay) scrollTo({ top: 0, behavior: "smooth" });
@@ -1327,6 +1329,8 @@
       button.setAttribute("aria-pressed", String(button.dataset.clue === clue));
     }
     const next = available[unlocked().length];
+    $("names").hidden = !over() || !video?.canReveal;
+    $("names").textContent = namesShown ? "Hide names" : "Show names";
     $("hint").textContent = clue !== "video"
       ? next === "video" ? "A wrong guess or a skip unlocks the clip." : ""
       : canUnmute()
@@ -1346,7 +1350,17 @@
     button.addEventListener("click", () => showClue(name));
     return button;
   }));
-  $("video").addEventListener("maskchange", renderClues);
+  $("video").addEventListener("maskchange", () => {
+    namesShown = false;
+    renderClues();
+  });
+  $("names").addEventListener("click", () => {
+    if (!over() || !video?.canReveal) return;
+    showClue("video");
+    namesShown = !namesShown;
+    video.showNames(namesShown);
+    renderClues();
+  });
 
   /* ---------- After the game ---------- */
 

@@ -355,31 +355,30 @@ export async function refuseResult(request, env) {
 
 /* ---------- The leaderboard ---------- */
 
-const BOARD_SIZE = 100, RADIANT = 9;
-const BOARD_SPARE = 20; // looked up as well, to fill the places of accounts removed since the standings were made
+const RADIANT = 9;
 const BOARD_AGE = 30_000;
 // Everyone gets the same list, so each running copy of the Worker keeps it for a while instead of reading the
 // database for every visitor. Only finished lists are kept: Workers can't share a request that's still going.
 let kept;
 export const forgetLeaderboard = () => { kept = undefined; };
 
-// The top Radiant players, in Career's order. Scores refresh with Career, about every 15 minutes, and names within
+// Every Radiant player, 500 at most, in Career's order. Scores refresh with Career, about every 15 minutes, and names within
 // BOARD_AGE. Guests and players who hide theirs have no name, picture or banner here: the page calls them Anonymous.
 async function standings(env) {
   if (kept && Date.now() < kept.until) return kept;
   const { data } = await careerSnapshot(env.RESULTS, env.SCHEDULE.puzzles, Date.now());
   const ranked = data.accounts.map(([id, played], i) => ({ id, played, tag: data.top[i][3] }));
-  const top = ranked.slice(0, BOARD_SIZE + BOARD_SPARE).flatMap(({ id }) => id ?? []);
+  const owned = ranked.flatMap(({ id }) => id ?? []);
   const { results } = await env.RESULTS.prepare(`SELECT id, CASE board WHEN 1 THEN name END AS name,
     CASE WHEN board = 1 AND name IS NOT NULL THEN picture END AS picture,
     CASE WHEN board = 1 AND name IS NOT NULL THEN banner END AS banner
-    FROM accounts WHERE id IN (SELECT value FROM json_each(?)) AND board >= 0`).bind(JSON.stringify(top)).all();
+    FROM accounts WHERE id IN (SELECT value FROM json_each(?)) AND board >= 0`).bind(JSON.stringify(owned)).all();
   const shown = new Map(results.map(({ id, ...row }) => [id, row]));
   const guest = { name: null, picture: null, banner: null };
   // An account that isn't shown was removed from the leaderboard by us, or deleted.
-  const gone = new Set(top.filter(id => !shown.has(id)));
+  const gone = new Set(owned.filter(id => !shown.has(id)));
   const listed = ranked.filter(({ id }) => !gone.has(id));
-  const players = listed.slice(0, BOARD_SIZE).map(({ id, played }, i) =>
+  const players = listed.map(({ id, played }, i) =>
     ({ ...(id ? shown.get(id) : guest), place: i + 1, level: RADIANT, played }));
   kept = { until: Date.now() + BOARD_AGE, listed, players };
   return kept;

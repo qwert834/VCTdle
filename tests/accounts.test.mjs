@@ -425,7 +425,7 @@ test("many visitors to the leaderboard cost the database next to nothing", async
   const board = async (who = guest) => (await who.send("/api/leaderboard")).json();
 
   const first = await board();
-  assert.deepEqual([first.players.length, first.total, first.players[0].name, first.players[99].name], [100, 130, "Name 0", "Name 99"]);
+  assert.deepEqual([first.players.length, first.total, first.players[0].name, first.players.at(-1).name], [130, 130, "Name 0", "Name 129"]);
   const lookup = queries.find(query => /FROM accounts WHERE id IN/.test(query));
   const plan = sql.prepare("EXPLAIN QUERY PLAN " + lookup).all("[]").map(row => row.detail).join("; ");
   assert.match(plan, /SEARCH accounts USING INDEX/);
@@ -443,7 +443,7 @@ test("many visitors to the leaderboard cost the database next to nothing", async
   assert.equal(queries.length, 1);
   assert.match(queries[0], /FROM sessions/);
 
-  // A removed account makes room for the next one, and nobody else's place is off.
+  // A removed account moves everyone below it up a place.
   sql.exec("UPDATE accounts SET board = -1, name = NULL WHERE id = 'id0'");
   sql.prepare("UPDATE sessions SET account = 'id120'").run();
   assert.equal((await board()).you, 121);
@@ -451,7 +451,7 @@ test("many visitors to the leaderboard cost the database next to nothing", async
   assert.equal((await board()).players[0].name, "Name 0");
   t.mock.timers.tick(1);
   const later = await board();
-  assert.deepEqual([later.players.length, later.total, later.players[0].name, later.players[99].name, later.you], [100, 129, "Name 1", "Name 100", 120]);
+  assert.deepEqual([later.players.length, later.total, later.players[0].name, later.players[119].name, later.you], [129, 129, "Name 1", "Name 120", 120]);
   assert.ok(id && !JSON.stringify(later).includes('"id'));
 
   // The limit is per connection, and comes before the database.
@@ -482,7 +482,7 @@ test("a browser left out of the standings by hand stays out after joining an acc
   assert.deepEqual(await names(), []);
 });
 
-test("the leaderboard lists the top 100 Radiant players and nobody below or banned", async t => {
+test("the leaderboard lists every Radiant player and nobody below or banned", async t => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
   const { env, sql } = fixture(t);
   const result = sql.prepare("INSERT INTO results VALUES (?, ?, ?, 1, ?)");
@@ -494,7 +494,7 @@ test("the leaderboard lists the top 100 Radiant players and nobody below or bann
   }
   sql.prepare("INSERT INTO bans (player, tag, banned) VALUES (?, 'abc', '2026-12-06 12:00:00')").run(player(1));
   const { total, players } = await (await visitor(env).send("/api/leaderboard")).json();
-  assert.deepEqual([total, players.length, players[0].name, players[0].place, players.at(-1).name], [103, 100, "Player 2", 1, "Player 101"]);
+  assert.deepEqual([total, players.length, players[0].name, players[0].place, players.at(-1).name], [103, 103, "Player 2", 1, "Player 104"]);
   assert.ok(players.every(({ level }) => level === 9));
 });
 
