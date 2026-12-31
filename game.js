@@ -793,7 +793,7 @@
       $("reward-diamonds").replaceChildren(...Array.from({ length: rules.PLACEMENTS },
         (_, i) => el("span", { className: i < played ? "complete" : "" })));
       say(`Complete ${remaining} more ${remaining === 1 ? "puzzle" : "puzzles"} to reveal your rank`, "reward-remaining");
-    }
+    } else if (!load(RANK_KEY, {}).level) renderStats(); // the header gets the rank this game revealed
     const next = rules.nextArchive(saves, today);
     $("reward-another").hidden = !next;
     if (next) {
@@ -960,7 +960,8 @@
   }
   function keepRank(text, level, top = "") {
     showMe({ text, level, top });
-    save(RANK_KEY, { text, level, top, at: Date.now() });
+    // Unranked can end with the next game, so it never counts as fresh.
+    save(RANK_KEY, { text, level, top, at: level ? Date.now() : 0 });
   }
 
   async function careerStandings(saves, signal) {
@@ -1244,7 +1245,10 @@
 
   // Sign-in returns through the provider callback and can reload again after syncing games.
   const returningFromAccount = new URLSearchParams(location.search).has("account") || history.state?.accountSync === puzzle.id;
-  if (history.state?.accountSync != null) history.replaceState(null, "");
+  if (history.state?.accountSync != null) {
+    if (returningFromAccount) $("player").value = history.state.typed ?? "";
+    history.replaceState(null, "");
+  }
   let stopIntel = () => {};
   function startIntel(resuming = false) {
     stopIntel();
