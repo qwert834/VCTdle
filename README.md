@@ -44,24 +44,37 @@ A win waits for a recorded winner average. A defeat counts as +5 while the avera
 
 Your displayed **+/−** is the average of your puzzle scores. For rank, subtract **0.75 × completed puzzles ÷ released puzzles** from that average. Daily and archive wins and defeats all count. Finishing 10 of 15 puzzles earns a 0.50 bonus, so a displayed −1.20 ranks as −1.70. Each new release increases the denominator.
 
-**Top X%** is 100 minus the percentage of ranked browsers with a strictly higher, worse score, rounded up (to one decimal inside the top 1%). **Radiant** is the top 500 by score who also finished 70% of released puzzles, and 5 on their release day (`RADIANT` in [rules.js](rules.js)). Everyone else is split by nine equal percentile bands from Iron up, and the top two bands are both Immortal. Radiant players see their exact placement beside their rank. Tied scores go to whoever finished more puzzles on release day, then to whoever reached the score first. Standings refresh about every 15 minutes. The Worker uses the Eastern date when it receives a finish, so delayed submissions can differ from local history.
+**Top X%** is 100 minus the percentage of ranked browsers with a strictly higher, worse score, rounded up (to one decimal inside the top 1%). **Radiant** is the top 500 by score who also finished 70% of released puzzles and 5 on their release day (`RADIANT` in [rules.js](rules.js)). Everyone else is split by nine equal percentile bands from Iron up, and the top two bands are both Immortal. Radiant players see their exact placement beside their rank. Tied scores go to whoever finished more puzzles on release day, then to whoever reached the score first. Standings refresh about every 15 minutes. The Worker uses the Eastern date when it receives a finish, so delayed submissions can differ from local history.
 
 **Played** counts daily and archive wins and defeats. **Daily Streak** and **Best Streak** track release-day wins. Solve on consecutive Eastern dates to build a streak. An archive win cannot repair a missed day.
 
 Every completed puzzle counts toward rank, including games played before a previous rank reset.
 
+### Bans
+
+Whenever the standings refresh, the Worker looks for fast runs of unlikely first-guess solves (`SUSPECT` in [analytics.mjs](analytics.mjs)). Nobody it catches counts in anyone else's rank, place or Top X%, but they can keep playing, and their results stay in the puzzle totals.
+
+- **Below Radiant**, a player is **shadowbanned**. They still see the rank they would have, with a dot beside the Career title. This is worked out again each time, so they come back once their games stop looking suspicious.
+- **At Radiant**, a player is **banned** and saved in `bans` until we lift it. They leave the leaderboard at once. Two days later their own Career stops at Immortal, and the game shows them the **Cheater detected** screen once by itself. After that, a **Ban appeal** button at the bottom left of the leaderboard opens it. They see the rank they would have, up to Immortal. Nothing tells them that they stopped counting: they get no dot, and `/api/career` doesn't list them.
+
+**Appeal ban** opens a popup where they can write one message, up to 1,000 characters. It shows up in **Analytics → Ban appeals**, with their name and results. **Lift ban** lets them back into Radiant at the next refresh, and stops the check from banning them again. **Keep ban** changes their button to "Appeal denied". Either answer can be changed later under **Answered**.
+
+Players added to `career_exclusions` by hand are shadowbanned until they are removed from it.
+
+**Before deploying**, create the `bans` and `ban_appeals` tables by running [results.sql](results.sql): `npx wrangler d1 execute vctdle-results --remote --file results.sql`. Career, the leaderboard and account sync fail without it.
+
 ## Accounts
 
-Signing in with Discord or Google is optional. It keeps games, streaks and rank the same on every device, and gives a player a place on the **leaderboard**, as Anonymous or under a name they choose.
+Signing in with Discord or Google is optional. It keeps games, streaks and rank the same on every device, and lets Radiant players show a name, picture and banner on the **leaderboard**.
 
 - **What we keep** is the ID Discord or Google gives us, the games, a random player ID, the date the account was made, the chosen name, and the agent and map picked as a picture and banner. We don't ask for an email address, and never save a provider's name, picture or token.
 - **First sign-in** takes over the browser's games, results and rank. If the account already has games, the player chooses whether to add this browser's or keep them separate until they sign out.
 - **Two saves of one puzzle** keep the finished one, then the one finished on release day, then the one with more turns. The first result sent still counts for the totals and rank.
 - **Signing out** removes the account's games from the browser. **Sign out everywhere** ends the account's sign-ins on every device, including this one. It doesn't disconnect Discord or Google. **Deleting** the account removes everything above and keeps the anonymous results in the totals. Browsers that have its games keep them as a guest's, together with any that were kept separate, and a new account can take them over.
 - **Signing in to another account** after a sign-in has ended sets the first account's games aside in that browser. They come back, and any unsaved ones are saved, when the first account signs in there again. If that account was deleted, they become a guest's the next time someone signs in there.
-- **The leaderboard** lists the top 100 players with an account, in Career order. Players need five finished puzzles. Anonymous is off for new accounts. Until players save a name, after they clear it, or while Anonymous is on, the leaderboard hides their name, picture and banner. Scores refresh with Career. The list is kept for 30 seconds, so changing or hiding a name can take that long to show for everyone. One connection can open it 60 times a minute. Guests aren't listed.
+- **The leaderboard** lists the top 100 Radiant players, in Career order. Anonymous is off for new accounts. Until players save a name, after they clear it, or while Anonymous is on, the leaderboard hides their name, picture and banner. Scores refresh with Career. The list is kept for 30 seconds, so changing or hiding a name can take that long to show for everyone. One connection can open it 60 times a minute. Guests are listed as Anonymous.
 
-The Worker works out from the guesses whether an account's game was solved, and only takes results for an account from a browser signed in to it. This stops people from posting scores for someone else. It can't stop someone who looks up the answer first, because released answers are in `/puzzles.js` and anyone can play as a guest before signing in. Career's check for fast first-guess runs applies to the leaderboard too.
+The Worker works out from the guesses whether an account's game was solved, and only takes results for an account from a browser signed in to it. This stops people from posting scores for someone else. It can't stop someone who looks up the answer first, because released answers are in `/puzzles.js` and anyone can play as a guest before signing in. Bans apply to the leaderboard too.
 
 ### Set up accounts
 
@@ -201,8 +214,10 @@ A random browser ID lets the Worker count each browser once per puzzle. A player
 | `POST /api/start` | Records the first guess or skip for an unfinished game. First-turn wins count through the result. |
 | `POST /api/result` | Records the first finish, turn count, outcome and distinct pros guessed. |
 | `GET /api/difficulty/<puzzle-id>` | Returns finish totals and counts of finished games that guessed each pro. |
-| `GET /api/career` | Returns combined daily and archive winner averages, the bonus per completed puzzle, counts of ranked browsers by adjusted score, the Radiant order, the number of released puzzles and browsers left out of the standings, with a hash in place of each player ID. |
-| `GET /api/leaderboard` | Returns the top 100 players with an account, with rank, puzzles finished and, for those who show it, name. Someone signed in also gets their own place. |
+| `GET /api/career` | Returns combined daily and archive winner averages, the bonus per completed puzzle, counts of ranked browsers by adjusted score, the Radiant order, the number of released puzzles and shadowbanned browsers, with a hash in place of each player ID. |
+| `POST /api/ban` | Returns the ban ID of a browser that was banned at least two days ago and the state of its appeal, or null. |
+| `POST /api/ban/appeal` | Saves the one message a banned browser can send. |
+| `GET /api/leaderboard` | Returns the top 100 Radiant players, with rank, puzzles finished and, for those who show it, name. Someone signed in, or a guest who sends their browser ID in `X-VCTdle-Player`, also gets their own place. |
 | `/api/auth/…` | Signs in with Discord or Google, and signs out here or everywhere. |
 | `/api/account…` | Returns or changes the account, saves its games, says whether an account still exists, or deletes it. |
 | `POST /api/share` | Counts a Share Result press once per browser per puzzle. |
@@ -222,7 +237,7 @@ The [private dashboard](https://vctdle.org/analytics) uses a one-minute report c
 - **Shared links** tracks opens, first-time visitors and how many subsequently played. Share tracking began December 24, 2026.
 - **Bullet hell players** counts browsers that pressed Play today, in the last 7 days and overall.
 - **Career visits** shows the percentage of unique players who opened Career among those who started or finished a puzzle since tracking began. The per-button counts can overlap.
-- **Ranked players** shows the current Career standings count and its percentage of all unique players since tracking began. Tied players count individually. Flagged players are excluded from the ranked count.
+- **Ranked players** shows the current Career standings count and its percentage of all unique players since tracking began. Tied players count individually. Banned and shadowbanned players are excluded.
 - **Puzzle performance** shows the three newest releases by default. Expand the table for all released puzzles. Totals include archive plays, and turns include skips.
 - **Upcoming puzzles** shows scheduled answers, difficulty predictions, stats, stills and puzzle numbers. Keep the dashboard private.
 

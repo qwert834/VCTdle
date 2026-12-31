@@ -46,6 +46,9 @@ function fixture(t, extra = {}) {
   return { sql, env, calls };
 }
 
+// Radiant needs 5 finishes on release day, and the leaderboard only lists Radiant players.
+const onReleaseDay = (sql, player = "%") => sql.prepare("UPDATE results SET finished = '2026-12-0' || puzzle || ' 18:00:00' WHERE player LIKE ?").run(player);
+
 // A browser that keeps cookies
 function visitor(env) {
   const jar = new Map();
@@ -342,10 +345,11 @@ test("public names are checked and unique, and moderation sticks", async t => {
 
 test("a picture and banner are saved, shown on the leaderboard and checked", async t => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
-  const { env } = fixture(t);
+  const { env, sql } = fixture(t);
   const a = visitor(env);
   await a.signIn("discord", "1");
   await a.sync({ player: browser("a"), games: puzzles.map(p => ({ puzzle: p.id, game: win(p.id) })) });
+  onReleaseDay(sql);
   const set = async body => (await a.post("/api/account", body)).status;
   assert.equal(await set({ picture: "KAY/O", banner: "Icebox" }), 200);
   const [unnamed] = (await (await a.send("/api/leaderboard")).json()).players;
@@ -376,6 +380,7 @@ test("the leaderboard follows Career's order and only names players who chose to
     await who.post("/api/account", { name, board: name !== "Shy", picture: "Sage", banner: "Icebox" });
     visitors.push(who);
   }
+  onReleaseDay(sql);
   const board = async (who = visitor(env)) => (await who.send("/api/leaderboard")).json();
   const shown = await board();
   assert.ok(shown.players.every(player => !("score" in player)));
@@ -413,6 +418,7 @@ test("many visitors to the leaderboard cost the database next to nothing", async
     account.run("id" + i, player, "Name " + i);
     if (i < 130) for (const { id } of puzzles) result.run(id, player, Math.min(100, 2 + i));
   }
+  onReleaseDay(sql);
   const queries = [], { prepare } = env.RESULTS;
   env.RESULTS.prepare = query => { queries.push(query); return prepare(query); };
   const guest = visitor(env);
@@ -467,12 +473,54 @@ test("a browser left out of the standings by hand stays out after joining an acc
   await who.signIn("discord", "1");
   await who.sync({ player: browser("a"), games: puzzles.map(p => ({ puzzle: p.id, game: win(p.id, 1) })) });
   await who.post("/api/account", { name: "Sneaky", board: true });
+  onReleaseDay(sql);
   const names = async () => (await (await who.send("/api/leaderboard")).json()).players.map(p => p.name);
   assert.deepEqual(await names(), ["Sneaky"]);
   await who.sync({ player: browser("b") });
   sql.exec("DELETE FROM saved_report");
   forgetLeaderboard();
   assert.deepEqual(await names(), []);
+});
+
+test("the leaderboard lists the top 100 Radiant players and nobody below or banned", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
+  const { env, sql } = fixture(t);
+  const result = sql.prepare("INSERT INTO results VALUES (?, ?, ?, 1, ?)");
+  const player = i => "p" + String(i).padStart(23, "0");
+  for (let i = 0; i < 105; i++) {
+    // The best score, 0, only played the archive, and the next one, 1, is banned.
+    for (const { id } of puzzles) result.run(id, player(i), 1 + i, i ? `2026-12-0${id} 18:00:00` : "2026-12-06 12:00:00");
+    sql.prepare("INSERT INTO accounts (id, player, name, board) VALUES (?, ?, ?, 1)").run("a" + i, player(i), "Player " + i);
+  }
+  sql.prepare("INSERT INTO bans (player, tag, banned) VALUES (?, 'abc', '2026-12-06 12:00:00')").run(player(1));
+  const { total, players } = await (await visitor(env).send("/api/leaderboard")).json();
+  assert.deepEqual([total, players.length, players[0].name, players[0].place, players.at(-1).name], [103, 100, "Player 2", 1, "Player 101"]);
+  assert.ok(players.every(({ level }) => level === 9));
+});
+
+test("Radiant guests are on the leaderboard as Anonymous, and only they are told which one they are", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
+  const { env, sql } = fixture(t);
+  const result = sql.prepare("INSERT INTO results VALUES (?, ?, ?, 1, ?)");
+  for (const [i, letter] of ["a", "b", "c"].entries()) for (const { id, date } of puzzles) result.run(id, browser(letter), 1 + i, date + " 18:00:00");
+  sql.prepare("INSERT INTO accounts (id, player, name, board) VALUES ('x', ?, 'Named', 1)").run(browser("a"));
+  const board = async player => (await visitor(env).send("/api/leaderboard", { headers: player ? { "X-VCTdle-Player": player } : {} })).json();
+  const shown = await board();
+  assert.deepEqual(shown.players.map(p => [p.name, p.place]), [["Named", 1], [null, 2], [null, 3]]);
+  assert.deepEqual([shown.you, (await board(browser("c"))).you, (await board("bad")).you], [undefined, 3, undefined]);
+  assert.equal((await board(browser("a"))).you, undefined); // an account's place takes signing in
+  assert.ok(!/[abc]{24}/.test(JSON.stringify(shown)));
+});
+
+test("a ban follows a browser into an account", async t => {
+  const { env, sql } = fixture(t);
+  sql.prepare("INSERT INTO bans (player, tag, banned) VALUES (?, 'abc', '2026-12-01 12:00:00')").run(browser("b"));
+  const who = visitor(env);
+  await who.signIn("discord", "1");
+  await who.sync({ player: browser("a") });
+  await who.sync({ player: browser("b") });
+  const ask = await worker.fetch(new Request(origin + "/api/ban", { method: "POST", body: JSON.stringify({ player: browser("a") }) }), env);
+  assert.deepEqual(await ask.json(), { ban: "abc", appeal: null });
 });
 
 test("deleting an account removes everything that identifies someone and keeps the totals", async t => {

@@ -922,6 +922,8 @@
       $(`${place}-emblem`).src = level ? rankIcon(level - 1) : placementIcon;
     }
   }
+
+  // A dot by the title marks someone left out of the standings. A ban from Radiant doesn't show it.
   const markOut = out => { for (const id of ["stats-title", "history-title"]) $(id).classList.toggle("out", out); };
 
   $("history-tip").textContent = $("career-tip").textContent;
@@ -995,6 +997,15 @@
     return { means, standings, provisional };
   }
 
+  // This browser's ban from Radiant, once the server tells it: its ID, and "sent" or "kept" after an appeal. Asked once per page.
+  let banAnswer;
+  const askBan = () => banAnswer ??= fetch("/api/ban", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ player: playerId() }),
+  }).then(async response => {
+    const answer = response.ok ? await response.json() : {};
+    return answer.ban ? answer : null;
+  }).catch(() => null); // offline, or the local preview
+
   let careerRequest;
   function showPlacements(played) {
     const remaining = rules.PLACEMENTS - played;
@@ -1017,11 +1028,11 @@
     try {
       await sending;
       if (request.signal.aborted) return;
-      const [data, tag] = await Promise.all([careerStandings(saves, request.signal), playerTag()]);
+      const [data, tag, banned] = await Promise.all([careerStandings(saves, request.signal), playerTag(), askBan()]);
       if (request.signal.aborted) return;
       const { means, standings, provisional } = data;
       markOut(!!standings?.out?.includes(tag));
-      const rank = standings && rules.careerRank(saves, standings, tag);
+      const rank = standings && rules.careerRank(saves, { ...standings, banned: !!banned }, tag);
       const summary = provisional ? rules.careerRank(saves, { means, groups: [] }) : rank;
       if (summary) {
         const score = summary.score.toLocaleString(undefined, {
@@ -1382,6 +1393,7 @@
       }
       if (button.dataset.opens === "archive") renderArchive();
       $(button.dataset.opens).showModal();
+      if (button.dataset.opens === "leaderboard") showBanButton();
       if (button.dataset.careerSource) sendOnce("career-visit", button.dataset.careerSource);
     });
   }
@@ -1401,6 +1413,52 @@
     });
   }
   window.addEventListener("hashchange", () => location.reload());
+
+  // Someone banned from Radiant is told once. After that, a button on the leaderboard opens the same screen.
+  const BAN_SEEN = "guess-the-pro:ban-seen"; // the ID of the ban this browser was told about
+  // Only ranked browsers need to ask.
+  const myBan = async () => rules.rankedSaves(careerSaves()).size < rules.PLACEMENTS ? null : askBan();
+  async function showBanButton() {
+    const banned = !!await myBan();
+    $("board-ban").hidden = !banned;
+    $("board-you").hidden = banned; // it says how to get on the leaderboard
+  }
+  $("board-ban").addEventListener("click", () => showBan(true));
+  async function showBan(again) {
+    const answer = await myBan();
+    if (!answer || $("ban").open || !again && load(BAN_SEEN, "") === answer.ban) return;
+    say(answer.ban, "ban-id");
+    showAppeal(answer.appeal);
+    $("ban").showModal();
+  }
+  function showAppeal(appeal) {
+    say(appeal === "kept" ? "Appeal denied" : appeal ? "Appeal sent" : "Appeal ban", "ban-appeal");
+    $("ban-appeal").disabled = !!appeal;
+  }
+  $("ban-appeal").addEventListener("click", () => { say("", "appeal-note"); $("appeal").showModal(); });
+  $("appeal-cancel").addEventListener("click", () => $("appeal").close());
+  $("appeal-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    $("appeal-send").disabled = true;
+    say("", "appeal-note");
+    try {
+      const response = await fetch("/api/ban/appeal", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ player: playerId(), message: $("appeal-message").value }),
+      });
+      const answer = await response.json();
+      if (!response.ok) say(answer.error, "appeal-note");
+      else {
+        banAnswer = Promise.resolve(answer);
+        showAppeal(answer.appeal);
+        $("appeal").close();
+      }
+    } catch { say("Your message couldn't be sent. Try again later.", "appeal-note"); }
+    $("appeal-send").disabled = false;
+  });
+  // The close event can come after a quick reload, so the buttons count too.
+  for (const event of ["submit", "close"]) $("ban").addEventListener(event, () => save(BAN_SEEN, $("ban-id").textContent));
+  showBan();
 
   // The daily puzzle and the player card share the same Eastern midnight.
   const midnight = rules.nextMidnight(today);

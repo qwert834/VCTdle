@@ -26,7 +26,7 @@ const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York" })
 const released = base.puzzles.filter(p => p.date <= today);
 for (let i = 0; i < 40; i++) {
   const player = "demo" + String(i).padStart(20, "0");
-  for (const p of released.slice(0, 8)) {
+  for (const p of released.slice(0, i % 4 ? released.length : 8)) { // every fourth stops short of Radiant
     sql.prepare("INSERT INTO results (puzzle, player, guesses, solved, finished) VALUES (?, ?, ?, 1, ?)").run(p.id, player, 2 + (i * 7 + p.id) % 9, p.date + " 18:00:00");
   }
   if (i % 3 === 0) sql.prepare("INSERT INTO accounts (id, player, claimed, name, board) VALUES (?, ?, 1, ?, ?)").run("demo" + i, player, "Demo player " + i, i % 2);

@@ -47,7 +47,7 @@ globalThis.VCTRules = (() => {
 
   const PLACEMENTS = 5;
   // Radiant is for the best scores that also finished a share of every released puzzle, and some on their release day.
-  // Everyone else stops at Immortal. ahead is how many ranked players are in front. The page and the server both use this.
+  // A ban rules it out, which the callers check. Everyone else stops at Immortal. ahead is how many ranked players are in front. The page and the server both use this.
   const RADIANT = { places: 500, share: 0.7, daily: 5 };
   const isRadiant = (ahead, played, daily, released) =>
     ahead < RADIANT.places && played / released >= RADIANT.share && daily >= RADIANT.daily;
@@ -78,7 +78,7 @@ globalThis.VCTRules = (() => {
   }
 
   // Match the server's scoring and precision so floating point noise cannot break ties.
-  function careerRank(saves, { means, groups, top, released, bonusPerGame = 0 }, tag) {
+  function careerRank(saves, { means, groups, top, released, banned, bonusPerGame = 0 }, tag) {
     let sum = 0, games = 0, daily = 0;
     for (const [puzzle, game] of saves) {
       const contribution = careerScore(game, means[puzzle.id]);
@@ -101,13 +101,12 @@ globalThis.VCTRules = (() => {
     if (!total) return { score };
     let level = Math.min(9, 1 + Math.floor(9 * beaten / total));
     // Standings saved before this rule don't say how many puzzles were out.
-    if (released) level = isRadiant(ahead, games, daily, released) ? 9 : Math.min(8, level);
+    if (released) level = !banned && isRadiant(ahead, games, daily, released) ? 9 : Math.min(8, level);
     if (level === 9 && top) {
       // Ties go to more puzzles finished on release day, then to whoever got there first. A score that is
       // newer than the standings waits behind its ties until the next refresh.
-      const [, days, since] = top.find(([s, , , t]) => t === tag && s === rankScore) ?? [0, daily, Infinity];
-      ahead = top.filter(([s, d, at, t]) => t !== tag
-        && (s < rankScore || s === rankScore && (d > days || d === days && (at < since || at === since && t < tag)))).length;
+      const own = top.findIndex(([s, , , t]) => t === tag && s === rankScore);
+      ahead = own >= 0 ? own : top.filter(([s, d, , t]) => t !== tag && (s < rankScore || s === rankScore && d >= daily)).length;
     }
     return { score, level, percent: 100 * beaten / total, ...(level === 9 && { placement: ahead + 1 }) };
   }
