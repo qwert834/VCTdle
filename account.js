@@ -522,12 +522,11 @@
 
   /* ---------- What's new ---------- */
 
-  // Introduces the newest patch once, on the start screen. Someone new to the game has nothing to catch up on.
+  // Introduces the newest patch once, on the start screen, to new players as well.
   const PATCH = MINE + "patch"; // the last one this browser was told about
   function introduce() {
     const news = $("whats-new"), home = $("home"), { patch } = news.dataset;
     if (!me.providers.length || read(PATCH) === patch) return;
-    if (!localGames().length) return write(PATCH, patch);
     if (home.hidden || home.classList.contains("gone") || document.querySelector("dialog[open]")) return; // next time
     // The close event can come late, after a quick click has already left the page.
     for (const event of ["click", "close"]) news.addEventListener(event, () => write(PATCH, patch));
