@@ -269,10 +269,12 @@ async function claim(account, player, db, puzzles) {
   const ids = JSON.stringify(puzzles.map(p => p.id));
   if (!account.claimed) {
     // A new account simply takes over the browser's id, so its rank carries straight on. One that has been played on
-    // keeps its own id, or its results would be left behind, and the browser's are moved to it below.
+    // keeps its own id, or its results would be left behind, and the browser's are moved to it below. So does one that
+    // is signed in somewhere else: that page still sends results under the account's id.
     const played = ["results", "starts"].map(table => `NOT EXISTS (SELECT 1 FROM ${table} WHERE player = accounts.player
       AND puzzle IN (SELECT value FROM json_each(?3)))`).join(" AND ");
-    const taken = await db.prepare(`UPDATE OR IGNORE accounts SET player = ?1, claimed = 1 WHERE id = ?2 AND claimed = 0 AND ${played} RETURNING player`)
+    const taken = await db.prepare(`UPDATE OR IGNORE accounts SET player = ?1, claimed = 1 WHERE id = ?2 AND claimed = 0 AND ${played}
+      AND (SELECT COUNT(*) FROM sessions WHERE account = ?2) < 2 RETURNING player`)
       .bind(player, account.id, ids).first();
     if (taken) return taken.player;
     account = await db.prepare("SELECT * FROM accounts WHERE id = ?").bind(account.id).first();
