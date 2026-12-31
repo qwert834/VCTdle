@@ -426,7 +426,7 @@ test("many visitors to the leaderboard cost the database next to nothing", async
 
   const first = await board();
   assert.deepEqual([first.players.length, first.total, first.players[0].name, first.players.at(-1).name], [130, 130, "Name 0", "Name 129"]);
-  const lookup = queries.find(query => /FROM accounts WHERE id IN/.test(query));
+  const lookup = queries.find(query => /FROM accounts WHERE player IN/.test(query));
   const plan = sql.prepare("EXPLAIN QUERY PLAN " + lookup).all("[]").map(row => row.detail).join("; ");
   assert.match(plan, /SEARCH accounts USING INDEX/);
   assert.doesNotMatch(plan, /SCAN accounts/); // never every account
@@ -512,15 +512,78 @@ test("Radiant guests are on the leaderboard as Anonymous, and only they are told
   assert.ok(!/[abc]{24}/.test(JSON.stringify(shown)));
 });
 
-test("a ban follows a browser into an account", async t => {
+test("a banned browser puts the account it joins up for review, and a cleared one clears it", async t => {
   const { env, sql } = fixture(t);
-  sql.prepare("INSERT INTO bans (player, tag, banned) VALUES (?, 'abc', '2026-12-01 12:00:00')").run(browser("b"));
+  const add = sql.prepare("INSERT INTO bans (player, tag, banned, lifted) VALUES (?, ?, '2026-12-01 12:00:00', ?)");
+  add.run(browser("b"), "abc", 0);
+  add.run(browser("c"), "def", 1);
+  const banOf = async letter => (await (await worker.fetch(new Request(origin + "/api/ban", { method: "POST", body: JSON.stringify({ player: browser(letter) }) }), env)).json()).ban;
   const who = visitor(env);
   await who.signIn("discord", "1");
   await who.sync({ player: browser("a") });
   await who.sync({ player: browser("b") });
-  const ask = await worker.fetch(new Request(origin + "/api/ban", { method: "POST", body: JSON.stringify({ player: browser("a") }) }), env);
-  assert.deepEqual(await ask.json(), { ban: "abc", appeal: null });
+  assert.equal(await banOf("a"), null);
+  assert.deepEqual(sql.prepare("SELECT player FROM ban_reviews").all().map(row => row.player), [browser("a")]);
+  // Being cleared wins, also over a ban of the account's own.
+  add.run(browser("a"), "own", 0);
+  assert.equal(await banOf("a"), "own");
+  await who.sync({ player: browser("c") });
+  assert.equal(await banOf("a"), null);
+  assert.deepEqual({ ...sql.prepare("SELECT tag, lifted FROM bans WHERE player = ?").get(browser("a")) }, { tag: "own", lifted: 1 });
+  // A new account takes over a banned browser's own id, and its ban with it.
+  const other = visitor(env);
+  await other.signIn("discord", "2");
+  assert.equal((await other.sync({ player: browser("b") })).player, browser("b"));
+  assert.equal(await banOf("b"), "abc");
+});
+
+test("a page that shows another account's games can't save, change or delete anything", async t => {
+  const { env, sql } = fixture(t);
+  const who = visitor(env);
+  await who.signIn("discord", "1");
+  const { id: first } = await who.me();
+  await who.signIn("discord", "2"); // in another tab
+  const { id: second } = await who.me();
+  for (const [path, body] of [["/api/account/sync", { games: [{ puzzle: 1, game: win(1) }] }], ["/api/account", { name: "Wrong" }], ["/api/account/delete", {}]]) {
+    assert.equal((await who.post(path, { account: first, ...body })).status, 412, path);
+  }
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM account_games").get().n, 0);
+  assert.equal((await who.me()).name, null);
+  assert.equal((await who.post("/api/account/sync", { account: second, games: [{ puzzle: 1, game: win(1) }] })).status, 200);
+});
+
+test("results saved with an account's games are limited per connection, and the rest follow later", async t => {
+  const keys = [];
+  let left = 2;
+  const { env, sql } = fixture(t, { RESULT_LIMIT: { limit: async ({ key }) => { keys.push(key); return { success: left-- > 0 }; } } });
+  const who = visitor(env), count = () => sql.prepare("SELECT COUNT(*) AS n FROM results").get().n;
+  await who.signIn("discord", "1");
+  const headers = { Origin: origin, "CF-Connecting-IP": "192.0.2.7" };
+  const first = await who.post("/api/account/sync", { games: puzzles.map(p => ({ puzzle: p.id, game: win(p.id) })) }, headers);
+  assert.equal((await first.json()).games.length, 5); // every game is saved
+  assert.deepEqual([count(), new Set(keys)], [2, new Set(["sync 192.0.2.7"])]);
+  left = 10;
+  await who.post("/api/account/sync", { all: true }, headers);
+  assert.equal(count(), 5);
+  assert.equal(sql.prepare("SELECT COUNT(DISTINCT finished) AS n FROM results").get().n <= 2, true); // each batch has one time
+});
+
+test("a new name shows on the leaderboard without waiting for new standings", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
+  const { env, sql } = fixture(t);
+  const result = sql.prepare("INSERT INTO results VALUES (?, ?, ?, 1, ?)");
+  for (const [i, letter] of ["a", "b"].entries()) for (const { id, date } of puzzles) result.run(id, browser(letter), 1 + i, date + " 18:00:00");
+  const board = async (who = visitor(env)) => (await who.send("/api/leaderboard")).json();
+  assert.deepEqual((await board()).players.map(p => p.name), [null, null]);
+  const who = visitor(env);
+  await who.signIn("discord", "1");
+  await who.sync({ player: browser("a") });
+  await who.post("/api/account", { name: "Quick", board: true });
+  const shown = await board(who);
+  assert.deepEqual([shown.players.map(p => p.name), shown.you], [["Quick", null], 1]);
+  assert.ok(!/[ab]{24}/.test(JSON.stringify(shown)));
+  await who.post("/api/account/delete", {}); // listed as Anonymous from then on
+  assert.deepEqual((await board()).players.map(p => p.name), [null, null]);
 });
 
 test("deleting an account removes everything that identifies someone and keeps the totals", async t => {

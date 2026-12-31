@@ -276,7 +276,10 @@ async function claim(account, player, db, puzzles) {
     const taken = await db.prepare(`UPDATE OR IGNORE accounts SET player = ?1, claimed = 1 WHERE id = ?2 AND claimed = 0 AND ${played}
       AND (SELECT COUNT(*) FROM sessions WHERE account = ?2) < 2 RETURNING player`)
       .bind(player, account.id, ids).first();
-    if (taken) return taken.player;
+    if (taken) {
+      forgetLeaderboard(); // so that their name shows at once
+      return taken.player;
+    }
     account = await db.prepare("SELECT * FROM accounts WHERE id = ?").bind(account.id).first();
   }
   const mine = "player = ?2 AND puzzle IN (SELECT value FROM json_each(?3))";
@@ -287,11 +290,15 @@ async function claim(account, player, db, puzzles) {
     `UPDATE OR IGNORE starts SET player = ?1 WHERE ${mine}`,
     `UPDATE OR IGNORE shares SET player = ?1 WHERE ${mine}`,
   ].map(sql => db.prepare(sql).bind(account.player, player, ids)));
-  // A ban, or leaving a browser out of the standings by hand, still counts after it joins an account.
+  // Leaving a browser out of the standings by hand still counts after it joins an account. A ban doesn't follow by itself,
+  // because the browser may be someone else's: we get to review the account instead. Being cleared does follow.
+  const tag = await tagOf(account.player);
   await db.batch([
-    "INSERT OR IGNORE INTO career_exclusions (player) SELECT ? FROM career_exclusions WHERE player = ?",
-    "INSERT OR IGNORE INTO bans (player, tag, banned) SELECT ?, tag, banned FROM bans WHERE player = ? AND lifted = 0",
-  ].map(sql => db.prepare(sql).bind(account.player, player)));
+    ["INSERT OR IGNORE INTO career_exclusions (player) SELECT ? FROM career_exclusions WHERE player = ?", account.player, player],
+    [`INSERT INTO bans (player, tag, banned, lifted) SELECT ?, ?, banned, 1 FROM bans WHERE player = ? AND lifted = 1
+      ON CONFLICT (player) DO UPDATE SET lifted = 1`, account.player, tag, player],
+    ["INSERT OR IGNORE INTO ban_reviews (player, tag, found) SELECT ?, ?, datetime('now') FROM bans WHERE player = ? AND lifted = 0", account.player, tag, player],
+  ].map(([sql, ...values]) => db.prepare(sql).bind(...values)));
   return account.player;
 }
 
@@ -299,21 +306,27 @@ const readGames = async (account, db) => new Map((await db.prepare("SELECT puzzl
   .bind(account.id).all()).results.map(row => [row.puzzle, JSON.parse(row.game)]));
 
 // Finished games that never reached the results, for example because the browser was offline.
-async function recordResults(player, games, env) {
+// They count toward the same kind of limit as results the game sends, so a script can't flood the totals this way. The
+// rest follow the next time the account syncs. They all get the same time, which tells the standings that it isn't
+// when they were played.
+async function recordResults(player, games, env, from) {
   const finished = [...games].filter(([, game]) => game.finished && game.guesses.length && game.guesses.length <= 100);
   if (!finished.length) return;
   const { results } = await env.RESULTS.prepare("SELECT puzzle FROM results WHERE player = ? AND puzzle IN (SELECT value FROM json_each(?))")
     .bind(player, JSON.stringify(finished.map(([puzzle]) => puzzle))).all();
   const known = new Set(results.map(row => row.puzzle));
+  const now = Date.now();
   for (const [puzzle, game] of finished.filter(([id]) => !known.has(id)).slice(0, RESULTS_PER_SYNC)) {
-    const at = playedAt(puzzle, env);
-    if (at) await saveResult(env.RESULTS, { puzzle, player, guesses: game.guesses.length, solved: game.finished === "Solved",
+    const at = playedAt(puzzle, env, now);
+    if (!at) continue;
+    if (env.RESULT_LIMIT && !(await env.RESULT_LIMIT.limit({ key: "sync " + from })).success) return;
+    await saveResult(env.RESULTS, { puzzle, player, guesses: game.guesses.length, solved: game.finished === "Solved",
       picks: game.guesses.filter(Boolean).map(guess => guess.key), at });
   }
 }
 
 // Saves the games a browser sends, and answers with what the account has for them. all asks for every game.
-async function sync(account, body, env) {
+async function sync(account, body, env, from) {
   const { games = [], player, all = false } = body, db = env.RESULTS, { puzzles } = env.SCHEDULE;
   if (!Array.isArray(games) || games.length > puzzles.length || player !== undefined && !PLAYER.test(player)) return json({ error: "Bad games" }, 400);
   const id = player ? await claim(account, player, db, puzzles) : account.player;
@@ -336,7 +349,7 @@ async function sync(account, body, env) {
       ON CONFLICT (account, puzzle) DO UPDATE SET game = excluded.game`).bind(account.id, JSON.stringify(changed)).run();
   }
   const answer = [...stored].filter(([puzzle]) => all || sent.has(puzzle));
-  await recordResults(id, answer, env);
+  await recordResults(id, answer, env, from);
   return json({ player: id, games: answer.map(([puzzle, game]) => ({ puzzle, game })) });
 }
 
@@ -367,19 +380,15 @@ export const forgetLeaderboard = () => { kept = undefined; };
 async function standings(env) {
   if (kept && Date.now() < kept.until) return kept;
   const { data } = await careerSnapshot(env.RESULTS, env.SCHEDULE.puzzles, Date.now());
-  const ranked = data.accounts.map(([id, played], i) => ({ id, played, tag: data.top[i][3] }));
-  const owned = ranked.flatMap(({ id }) => id ?? []);
-  const { results } = await env.RESULTS.prepare(`SELECT id, CASE board WHEN 1 THEN name END AS name,
+  const { results } = await env.RESULTS.prepare(`SELECT id, player, board, CASE board WHEN 1 THEN name END AS name,
     CASE WHEN board = 1 AND name IS NOT NULL THEN picture END AS picture,
     CASE WHEN board = 1 AND name IS NOT NULL THEN banner END AS banner
-    FROM accounts WHERE id IN (SELECT value FROM json_each(?)) AND board >= 0`).bind(JSON.stringify(owned)).all();
-  const shown = new Map(results.map(({ id, ...row }) => [id, row]));
-  const guest = { name: null, picture: null, banner: null };
-  // An account that isn't shown was removed from the leaderboard by us, or deleted.
-  const gone = new Set(owned.filter(id => !shown.has(id)));
-  const listed = ranked.filter(({ id }) => !gone.has(id));
-  const players = listed.map(({ id, played }, i) =>
-    ({ ...(id ? shown.get(id) : guest), place: i + 1, level: RADIANT, played }));
+    FROM accounts WHERE player IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(data.radiant.map(([player]) => player))).all();
+  const owners = new Map(results.map(row => [row.player, row]));
+  const listed = data.radiant.map(([player, played], i) => ({ played, tag: data.top[i][3], owner: owners.get(player) }))
+    .filter(({ owner }) => !(owner?.board < 0)) // removed from the leaderboard by us
+    .map(({ owner, ...row }) => ({ ...row, id: owner?.id ?? null, name: owner?.name ?? null, picture: owner?.picture ?? null, banner: owner?.banner ?? null }));
+  const players = listed.map(({ name, picture, banner, played }, i) => ({ name, picture, banner, place: i + 1, level: RADIANT, played }));
   kept = { until: Date.now() + BOARD_AGE, listed, players };
   return kept;
 }
@@ -430,11 +439,14 @@ export async function accounts(request, env) {
     // Before the limit, so that someone with a stolen session can't use it up to stay signed in
     if (path === "/api/auth/logout-all") return await signOutEverywhere(account, db);
     if (!await allowed(env, "account " + account.id)) return json({ error: "Too many requests. Try again in a minute." }, 429);
-    if (path === "/api/account/delete") return await remove(account, db);
     const body = await readBody(request);
     if (!body) return json({ error: "Bad request" }, 400);
+    // The page says whose games it shows. Another tab may have signed in to a different account since, and one person's
+    // games must not end up with the other's.
+    if (body.account !== undefined && body.account !== account.id) return json({ error: "Another account signed in. Reload the page." }, 412);
+    if (path === "/api/account/delete") return await remove(account, db);
     if (path === "/api/account/exists") return await exists(body, db);
-    return path === "/api/account/sync" ? await sync(account, body, env) : await update(account, body, env);
+    return path === "/api/account/sync" ? await sync(account, body, env, connection(request)) : await update(account, body, env);
   } catch (error) {
     console.error("Accounts: " + error.message);
     return path.endsWith("/callback") ? back("failed") : json({ error: "Accounts are unavailable. Try again later." }, 503);

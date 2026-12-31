@@ -44,10 +44,9 @@ export const PICK = /^(vlr:\d{1,9}|[\p{L}\p{N} ._'-]{1,40})$/u;
 
 // When to save that a puzzle was played, in UTC like D1's datetime('now'), or null if it isn't out yet.
 // In the minute before its day starts, the time is moved into that day, because Career and streaks go by the date.
-export function playedAt(puzzle, { SCHEDULE }) {
+export function playedAt(puzzle, { SCHEDULE }, now = Date.now()) {
   const date = SCHEDULE.puzzles.find(({ id }) => id === puzzle)?.date;
   if (!date || date > releaseDay()) return null;
-  const now = Date.now();
   return new Date(date > dayInNewYork(now) ? now + EARLY : now).toISOString().slice(0, 19).replace("T", " ");
 }
 

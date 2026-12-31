@@ -123,7 +123,7 @@ test("ranked players counts tied players and excludes banned and unfinished plac
   sql.close();
 });
 
-test("fast, near-perfect first-guess runs stop counting, with a ban at Radiant and a dot below it", async () => {
+test("fast, near-perfect first-guess runs stop counting, with a review at Radiant and never a ban by itself", async () => {
   const run = async (guesses, seconds, daily=5, name="someone") => {
     const {db,sql} = fixture();
     const statement = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
@@ -132,50 +132,51 @@ test("fast, near-perfect first-guess runs stop counting, with a ban at Radiant a
     guesses.forEach((g,i) => add(i+1,name,g,1,at(i)));
     const data = await standing(db,sixteen);
     const saved = sql.prepare("SELECT COUNT(*) AS n FROM results WHERE player=?").get(name).n;
-    const bans = sql.prepare("SELECT * FROM bans").all().map(row => ({...row}));
+    const reviews = sql.prepare("SELECT * FROM ban_reviews").all().map(row => ({...row}));
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM bans").get().n,0);
     sql.close();
     assert.equal(saved,guesses.length); // Nothing is deleted.
-    const result = bans.length ? "banned" : data.out.length ? "dot" : "counts";
+    const result = reviews.length ? "review" : data.out.length ? "dot" : "counts";
     assert.equal(data.groups.reduce((sum,g)=>sum+g.players,0),result==="counts" ? 61 : 60);
-    assert.deepEqual(data.out,result==="dot" ? [tagOf(name)] : []);
-    if (bans.length) {
+    assert.deepEqual(data.out,result==="counts" ? [] : [tagOf(name)]);
+    if (reviews.length) {
       const saves = new Map(guesses.map((g,i)=>[sixteen[i],{finished:"Solved",guesses:Array(g).fill({}),...(i<daily&&{dailyResult:"won"})}]));
       const level = banned => rules.careerRank(saves,{...data,banned},tagOf("someone")).level;
       assert.deepEqual([level(false),level(true)],[9,8]);
     }
-    assert.deepEqual(bans,!bans.length ? [] : [{player:"someone",tag:tagOf("someone"),banned:"2026-12-28 17:00:00",lifted:0}]);
+    assert.deepEqual(reviews,!reviews.length ? [] : [{player:"someone",tag:tagOf("someone"),found:"2026-12-28 17:00:00"}]);
     assert.ok(!JSON.stringify(data).includes(name));
-    if (result==="banned") assert.ok(!JSON.stringify(data).includes(tagOf(name))); // the public standings don't give a ban away
     return result;
   };
   const ones = n => Array(n).fill(1);
-  assert.equal(await run(ones(16),10),"banned");
-  assert.equal(await run([3,...ones(15)],10),"banned");    // one slow start does not hide it
-  assert.equal(await run(ones(12),10),"banned");           // 75% of the puzzles is enough
+  assert.equal(await run(ones(16),10),"review");
+  assert.equal(await run([3,...ones(15)],10),"review");    // one slow start does not hide it
+  assert.equal(await run(ones(12),10),"review");           // 75% of the puzzles is enough
   assert.equal(await run(ones(11),10,4),"dot");        // not Radiant: too few puzzles and dailies
   assert.equal(await run(ones(11),10),"counts");       // half of the gaps are overnight, so it does not look fast
   assert.equal(await run(ones(16),10,4),"dot");        // not Radiant: four dailies
   assert.equal(await run(ones(16),120),"counts");         // took time to play
   assert.equal(await run([...ones(8),2,3,4,2,3,4,2,3],10),"counts"); // too many misses
+  assert.equal(await run(ones(12),0),"counts");            // saved together, so nobody knows how fast they were
 });
 
 test("first-guess solves count by how hard the puzzle is", async () => {
-  const banned = async guesses => {
+  const caught = async guesses => {
     const {db,sql} = fixture();
     const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)"), at = sitting(sixteen,5,5);
-    // Everyone gets the first 12 first try. Nobody gets the last 4.
-    for (let n=0;n<60;n++) for (const [i,{id}] of sixteen.entries()) add.run(id,"regular"+n,i<12?1:4+n%3,1,`2026-12-25 ${10+n%8}:${10+i}:00`);
+    // Everyone gets the first 11 first try. Nobody gets the last 5.
+    for (let n=0;n<60;n++) for (const [i,{id}] of sixteen.entries()) add.run(id,"regular"+n,i<11?1:4+n%3,1,`2026-12-25 ${10+n%8}:${10+i}:00`);
     guesses.forEach((g,i) => add.run(i+1,"someone",g,1,at(i)));
     await standing(db,sixteen);
-    const {n} = sql.prepare("SELECT COUNT(*) AS n FROM bans").get();
+    const {n} = sql.prepare("SELECT COUNT(*) AS n FROM ban_reviews").get();
     sql.close();
     return n===1;
   };
-  const easy = Array(12).fill(1);
-  assert.equal(await banned([...easy,1,1,1,1]),true);
-  assert.equal(await banned([2,2,2,2,...easy.slice(4),1,1,1,1]),true); // missing easy ones is no cover
-  assert.equal(await banned([...easy,1,1,3,4]),false); // half of the hard ones
-  assert.equal(await banned([...easy,1]),false);       // one hard puzzle is too little to judge
+  const easy = Array(11).fill(1);
+  assert.equal(await caught([...easy,1,1,1,1,1]),true);
+  assert.equal(await caught([2,2,2,2,...easy.slice(4),1,1,1,1,1]),true); // missing easy ones is no cover
+  assert.equal(await caught([...easy,1,1,1,3,4]),false); // three of the five hard ones
+  assert.equal(await caught([...easy,1,1,1,1]),false);   // four hard puzzles are too few to judge
 });
 
 test("a ban lasts, is announced after two days, and can be lifted for good", async t => {
@@ -190,7 +191,19 @@ test("a ban lasts, is announced after two days, and can be lifted for good", asy
   const ask = async (player, method="POST") => worker.fetch(new Request(origin+"/api/ban",
     method==="POST" ? {method,body:JSON.stringify({player})} : {}),{RESULTS:db});
   const ban = async player => (await (await ask(player)).json()).ban;
-  assert.equal(await radiant(rankNow),false);
+  assert.equal(await radiant(rankNow),false); // already left out, but nobody is banned until we say so
+  const review = async (action, cookie) => dashboard(new Request(origin+"/analytics",{method:"POST",
+    body:new URLSearchParams({action,player:tagOf(cheater)}),headers:{origin,...(cookie&&{cookie})}}),{...env,RESULTS:db},{puzzles:[]});
+  const cookie = (await dashboard(post({password}),env)).headers.get("Set-Cookie").split(";")[0];
+  const page = async () => (await dashboard(get(cookie),{...env,RESULTS:db},{puzzles:[]})).text();
+  assert.equal((await review("ban")).status,403);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM bans").get().n,0);
+  const html = await page();
+  assert.match(html,/<b>1<\/b> to review[\s\S]*16 puzzles finished, 16 on the first guess[\s\S]*Ban from Radiant[\s\S]*Not cheating/);
+  assert.ok(!html.includes(cheater));
+  const answered = await review("ban",cookie);
+  assert.deepEqual([answered.status,answered.headers.get("Location")],[303,"/analytics#reviews"]);
+  assert.match(await page(),/<b>0<\/b> to review[\s\S]*Reviewed \(1\)[\s\S]*Banned · Found[\s\S]*Lift ban/);
   assert.equal(await ban(cheater),null);
   t.mock.timers.setTime(rankNow+48*hour-1000);
   assert.equal(await ban(cheater),null);
@@ -206,10 +219,33 @@ test("a ban lasts, is announced after two days, and can be lifted for good", asy
   assert.equal(await radiant(rankNow+2*hour),false);
   assert.equal(sql.prepare("SELECT banned FROM bans").get().banned,"2026-12-28 17:00:00");
   // Lifted: Radiant again, and not banned again for the same games
-  sql.prepare("UPDATE bans SET lifted = 1 WHERE tag = ?").run(tagOf(cheater));
+  sql.prepare("INSERT INTO ban_appeals (tag, message) VALUES (?,'please')").run(tagOf(cheater));
+  await review("clear",(await dashboard(post({password}),env)).headers.get("Set-Cookie").split(";")[0]); // the first sign-in has run out
+  assert.equal(sql.prepare("SELECT decision FROM ban_appeals").get().decision,"lifted"); // answers a waiting appeal too
   assert.equal(await radiant(rankNow+3*hour),true);
   assert.equal(await radiant(rankNow+4*hour),true);
   assert.equal(await ban(cheater),null);
+  sql.close();
+});
+
+test("someone cleared in a review counts again and isn't checked again, and a missing table leaves everything else working", async t => {
+  const {db,sql} = fixture();
+  const player = "c".repeat(24), statement = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  crowd((...row) => statement.run(...row), sixteen);
+  const at = sitting(sixteen,5,10);
+  sixteen.forEach(({id},i) => statement.run(id,player,1,1,at(i)));
+  t.mock.timers.enable({apis:["Date"],now:rankNow});
+  const radiant = async now => (await (await careerRanks(get(),db,sixteen,now)).json()).top.some(([,,,tag])=>tag===tagOf(player));
+  assert.equal(await radiant(rankNow),false);
+  const cookie = (await dashboard(post({password}),env)).headers.get("Set-Cookie").split(";")[0];
+  const settings = {...env,RESULTS:db}, page = async () => (await dashboard(get(cookie),settings,{puzzles:[]})).text();
+  await dashboard(new Request(origin+"/analytics",{method:"POST",body:new URLSearchParams({action:"clear",player:tagOf(player)}),headers:{origin,cookie}}),settings,{puzzles:[]});
+  assert.match(await page(),/Reviewed \(1\)[\s\S]*Cleared · Found/);
+  assert.equal(await radiant(rankNow+3600_000),true);
+  sql.exec("DELETE FROM bans; DROP TABLE ban_reviews");
+  t.mock.method(console,"error",()=>{});
+  assert.equal(await radiant(rankNow+7200_000),false);
+  assert.match(await page(),/Reviews unavailable/);
   sql.close();
 });
 

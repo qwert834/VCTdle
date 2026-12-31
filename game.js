@@ -661,7 +661,7 @@
     return row;
   }
   // level counts from 1 (Iron); null shows no rank.
-  function showRank(level) {
+  function showCardRank(level) {
     for (const icon of rankRow().children) {
       const on = icon.title === window.VCTDifficulty.MODEL.levels[level - 1]?.label;
       icon.classList.toggle("on", on);
@@ -669,7 +669,6 @@
     }
     $("reward-ranks").hidden = !level;
   }
-
 
   // A rank picked by hand in the schedule, like prediction: "Gold". null if none, or not a rank's name.
   function pickedRank(label) {
@@ -708,14 +707,14 @@
     const showCount = n >= SHOW_PLAYER_COUNT_FROM;
     stats.hidden = !results || (!live && !showCount);
     if (live) {
-      showRank(live.level);
+      showCardRank(live.level);
       level.textContent = showCount ? `${live.label} · ${n.toLocaleString()} players` : live.label;
       stats.textContent = `${live.average.toLocaleString()} guesses on average · ${Math.round(100 * live.solvedShare)}% solved it`;
       const off = predicted ? Math.abs(predicted.level - live.level) : null;
       verdict.textContent = off === 0 ? "BANG!!!" : off >= 2 ? "lol" : "";
       return;
     }
-    showRank(predicted?.level ?? null);
+    showCardRank(predicted?.level ?? null);
     level.textContent = !predicted ? "Not rated yet" : results ? "Our predicted difficulty until enough players finish" : "Our predicted difficulty";
     stats.textContent = `${n.toLocaleString()} ${n === 1 ? "player has" : "players have"} finished so far`;
     verdict.textContent = results ? "We'll compare once enough players have finished." : "";

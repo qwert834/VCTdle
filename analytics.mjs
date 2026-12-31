@@ -46,6 +46,11 @@ async function submit(request, env, key, now, headers) {
     await decide(env.RESULTS, form.get("ban") ?? "", form.get("action"));
     return new Response(null, { status: 303, headers: { ...headers, Location: "/analytics#appeals" } });
   }
+  if (["ban","clear"].includes(form.get("action"))) {
+    if (!(await validSession(request, key, now))) return new Response("Access denied", { status: 403, headers });
+    await review(env.RESULTS, form.get("player") ?? "", form.get("action"));
+    return new Response(null, { status: 303, headers: { ...headers, Location: "/analytics#reviews" } });
+  }
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   if (!(await env.LOGIN_LIMIT.limit({ key: ip })).success)
     return new Response(login("Too many attempts. Try again in a minute."), {
@@ -76,16 +81,21 @@ const firstDay = "2026-12-21";
 // Slot 1 holds the private report. Slot 2 caches aggregate career standings.
 const RANK_INTERVAL = 15 * 60_000;
 const MAX_COMPLETION_BONUS = 0.75;
-const SCORING = "placements-6-" + MAX_COMPLETION_BONUS;
+const SCORING = "placements-7-" + MAX_COMPLETION_BONUS;
 
 // Someone who already knows the answers gets even the hard puzzles on the first guess, seconds apart. A puzzle is
 // hard when under a tenth of players solve it first try. All of these must hold, so a good player keeps their
-// rank: most of at least two hard puzzles first try, a run too unlikely to be luck, and a short usual gap in
-// seconds between finishes.
-const SUSPECT = { hard: 0.1, least: 2, share: 0.65, chance: 1 / 5_000, gap: 40 };
+// rank: most of at least five hard puzzles first try, a run too unlikely to be luck, and a short usual gap in
+// seconds between at least five finishes.
+const SUSPECT = { hard: 0.1, least: 5, share: 0.65, chance: 1 / 5_000, gap: 40 };
 function suspicious(games, rates) {
-  games.sort((a, b) => a[2] - b[2]);
-  const gaps = games.slice(1).map((game, i) => game[2] - games[i][2]).sort((a, b) => a - b);
+  // An account saves games that were finished earlier, such as offline, together and with the time they arrived. That
+  // says nothing about how fast they were played, so finishes in the same second don't count for the gaps.
+  const saved = {};
+  for (const [, , at] of games) saved[at] = (saved[at] ?? 0) + 1;
+  const times = games.map(game => game[2]).filter(at => saved[at] === 1).sort((a, b) => a - b);
+  if (times.length < SUSPECT.least) return false;
+  const gaps = times.slice(1).map((at, i) => at - times[i]).sort((a, b) => a - b);
   const middle = (gaps[(gaps.length - 1) >> 1] + gaps[gaps.length >> 1]) / 2;
   if (middle > SUSPECT.gap) return false;
   // odds[n] is the chance of n first-guess solves, from how often everyone gets each puzzle first try. Adding the
@@ -109,23 +119,28 @@ export async function tagOf(player) {
 // Best score, then most puzzles finished on release day, then whoever got there first
 const inOrder = (a, b) => a.score - b.score || b.daily - a.daily || a.reached - b.reached || (a.player < b.player ? -1 : 1);
 
-// Splits off everyone who shouldn't count in other people's ranks. Someone suspicious is banned from Radiant if they
-// would be Radiant among the players who count, and is only left out, in out, if not. That part is worked out again
-// each time, so they can come back. Banned players are never in out, which is public: they are only told that they
-// lost Radiant, not that they stopped counting. lifted is 1 for someone whose ban we took back, who isn't checked again.
+// Splits off everyone who shouldn't count in other people's ranks. Someone suspicious is left out, in out, and that is
+// worked out again each time, so they can come back. The check never bans anyone by itself: if they would be Radiant
+// among the players who count, they are put up for review in Analytics, where we decide. Banned players are never in
+// out, which is public: they are only told that they lost Radiant, not that they stopped counting. lifted is 1 for
+// someone we cleared or whose ban we took back, who isn't checked again.
 async function screen(db, rows, rates, released, now) {
   const ranked = [], left = [], caught = [];
   for (const row of rows.sort(inOrder)) {
     if (row.banned) continue;
     row.radiant = isRadiant(ranked.length, row.played, row.daily, released);
     if (row.excluded) left.push(row);
-    else if (!row.lifted && row.games && suspicious(JSON.parse(row.games), rates)) (row.radiant ? caught : left).push(row);
-    else ranked.push(row);
+    else if (!row.lifted && row.games && suspicious(JSON.parse(row.games), rates)) {
+      left.push(row);
+      if (row.radiant) caught.push(row);
+    } else ranked.push(row);
   }
   if (caught.length) {
-    const bans = await Promise.all(caught.map(async ({ player }) => ({ player, tag: await tagOf(player) })));
-    await db.prepare(`INSERT OR IGNORE INTO bans (player, tag, banned)
-      SELECT json_extract(value, '$.player'), json_extract(value, '$.tag'), ? FROM json_each(?)`).bind(stamp(now), JSON.stringify(bans)).run();
+    const found = await Promise.all(caught.map(async ({ player }) => ({ player, tag: await tagOf(player) })));
+    try {
+      await db.prepare(`INSERT OR IGNORE INTO ban_reviews (player, tag, found)
+        SELECT json_extract(value, '$.player'), json_extract(value, '$.tag'), ? FROM json_each(?)`).bind(stamp(now), JSON.stringify(found)).run();
+    } catch (error) { console.error("Ban reviews: " + error.message); } // they are left out either way
   }
   return { ranked, out: await Promise.all(left.map(row => tagOf(row.player))) };
 }
@@ -178,13 +193,10 @@ export async function careerSnapshot(db, puzzles, now) {
     const rows = distribution.results.filter(row => row.puzzle === null);
     const { ranked, out } = await screen(db, rows, rates, dates.length, now);
     const { groups, top } = await placements(ranked);
-    // For the leaderboard: the account of each player in top, or null for a guest, and their puzzles finished.
-    // This stays on the server, because the ids would tell who is Anonymous.
-    let owners = new Map();
-    try { owners = new Map((await db.prepare("SELECT id, player FROM accounts").all()).results.map(row => [row.player, row.id])); }
-    catch { /* accounts.sql hasn't been run */ }
-    const accounts = ranked.filter(row => row.radiant).map(row => [owners.get(row.player) ?? null, row.played]);
-    data = { scoring: SCORING, today, means, groups, top, out, bonusPerGame, released: dates.length, accounts };
+    // For the leaderboard: each player in top, and their puzzles finished. Whose account that is gets looked up when the
+    // list is made, so a new name doesn't wait for new standings. This stays on the server: the ids are secret.
+    const radiant = ranked.filter(row => row.radiant).map(row => [row.player, row.played]);
+    data = { scoring: SCORING, today, means, groups, top, out, bonusPerGame, released: dates.length, radiant };
     expires = now + RANK_INTERVAL;
     await db.prepare("INSERT OR REPLACE INTO saved_report (id, made, report) VALUES (2, ?, ?)").bind(now, JSON.stringify(data)).run();
   }
@@ -384,6 +396,43 @@ export async function savedReport(db, now = Date.now(), puzzles = [], env = {}) 
   return data;
 }
 
+// Decides about someone the check caught at Radiant. Either answer can be changed later. An answered appeal is
+// changed under Ban appeals instead.
+async function review(db, tag, action) {
+  const lifted = Number(action === "clear");
+  await db.batch([db.prepare(`INSERT INTO bans (player, tag, banned, lifted) SELECT player, tag, ?, ? FROM ban_reviews WHERE tag = ?
+    ON CONFLICT (player) DO UPDATE SET banned = CASE WHEN lifted = 1 AND excluded.lifted = 0 THEN excluded.banned ELSE banned END, lifted = excluded.lifted
+      WHERE NOT EXISTS (SELECT 1 FROM ban_appeals WHERE tag = bans.tag AND decision IS NOT NULL)`)
+    .bind(stamp(Date.now()), lifted, tag),
+    // That also answers an appeal that is still waiting.
+    db.prepare("UPDATE ban_appeals SET decision = 'lifted' WHERE tag = ? AND decision IS NULL AND ? = 1").bind(tag, lifted)]);
+}
+
+// The players the check caught at Radiant, undecided first, with how they did. Null before the table exists.
+async function banReviews(db) {
+  try {
+    const { results } = await db.prepare(`SELECT ban_reviews.player, ban_reviews.tag, found,
+        CASE bans.lifted WHEN 0 THEN 'ban' WHEN 1 THEN 'clear' END AS decision
+      FROM ban_reviews LEFT JOIN bans USING (player) LEFT JOIN ban_appeals ON ban_appeals.tag = bans.tag
+      WHERE ban_appeals.decision IS NULL AND EXISTS (SELECT 1 FROM results WHERE results.player = ban_reviews.player)
+      ORDER BY bans.lifted IS NOT NULL, found DESC LIMIT 200`).all();
+    return await withResults(db, results);
+  } catch { return null; }
+}
+
+// Adds how many puzzles each player finished, and their name, in place of their secret id.
+async function withResults(db, rows) {
+  if (!rows.length) return [];
+  const players = JSON.stringify(rows.map(row => row.player));
+  const games = (await db.prepare(`SELECT player, COUNT(*) AS finished, SUM(solved = 1 AND guesses = 1) AS first FROM results
+    WHERE player IN (SELECT value FROM json_each(?)) GROUP BY player`).bind(players).all()).results;
+  let names = [];
+  try { names = (await db.prepare("SELECT player, name FROM accounts WHERE player IN (SELECT value FROM json_each(?))").bind(players).all()).results; }
+  catch { /* accounts.sql hasn't been run */ }
+  return rows.map(({ player, ...row }) => ({ finished: 0, first: 0, ...games.find(g => g.player === player),
+    name: names.find(n => n.player === player)?.name ?? null, ...row, player: undefined }));
+}
+
 // Answers an appeal. Either answer can be changed later.
 async function decide(db, tag, decision) {
   await db.batch([
@@ -397,15 +446,7 @@ async function banAppeals(db) {
   try {
     const { results } = await db.prepare(`SELECT tag, message, sent, decision, banned, player FROM ban_appeals JOIN bans USING (tag)
       ORDER BY decision IS NOT NULL, sent DESC LIMIT 200`).all();
-    if (!results.length) return [];
-    const players = JSON.stringify(results.map(row => row.player));
-    const games = (await db.prepare(`SELECT player, COUNT(*) AS finished, SUM(solved = 1 AND guesses = 1) AS first FROM results
-      WHERE player IN (SELECT value FROM json_each(?)) GROUP BY player`).bind(players).all()).results;
-    let names = [];
-    try { names = (await db.prepare("SELECT player, name FROM accounts WHERE player IN (SELECT value FROM json_each(?))").bind(players).all()).results; }
-    catch { /* accounts.sql hasn't been run */ }
-    return results.map(({ player, ...row }) => ({ finished: 0, first: 0, ...games.find(g => g.player === player),
-      name: names.find(n => n.player === player)?.name ?? null, ...row, player: undefined }));
+    return await withResults(db, results);
   } catch { return null; }
 }
 
@@ -441,6 +482,7 @@ export async function dashboard(request, env, schedule) {
     schedule = await editorData(env.RESULTS, schedule, releaseDay());
     const data = await savedReport(env.RESULTS, Date.now(), schedule.puzzles, env);
     data.appeals = await banAppeals(env.RESULTS); // not kept with the report, so an answer shows at once
+    data.reviews = await banReviews(env.RESULTS);
     data.activity = hourlyActivity(data, new URL(request.url).searchParams.get("day"));
     const nonce = crypto.randomUUID();
     headers["Content-Security-Policy"] += `; script-src 'nonce-${nonce}'; connect-src 'self'`;

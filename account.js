@@ -13,6 +13,8 @@
   const OWNER = MINE + "account"; // the account this browser's games belong to
   const GUEST = MINE + "guest"; // games someone chose to keep out of the account, until it signs out
   const KEPT = MINE + "kept:"; // and an account's id: its games, for when it signs in here again
+  const ENDED = MINE + "ended"; // which games were here when the account's sign-in ended by itself
+  const LATER = MINE + "later"; // games started after that, until whoever signs in next says whose they are
   const SWITCHED = MINE + "switched"; // when an account last signed in, signed out or was deleted in this browser
   const PLAYER = MINE + "player";
   // What belongs to whoever is playing. Settings such as the theme and volume stay with the browser.
@@ -51,9 +53,13 @@
       });
     } catch { throw new Refused(0, "You seem to be offline. Try again later."); }
     const answer = await response.json().catch(() => ({}));
+    if (response.status === 412) reloadAfterSync(); // another account signed in, so this page shows the wrong games
     if (!response.ok) throw new Refused(response.status, answer.error || "Something went wrong. Try again later.");
     return answer;
   }
+
+  // Says which account this page is for, in case another tab has signed in to a different one.
+  const askAs = (path, body, options) => ask(path, { account: me.id, ...body }, options);
 
   /* ---------- Keeping games the same everywhere ---------- */
 
@@ -78,7 +84,7 @@
 
   // Gets the account's games, then sends the ones that are further along here.
   async function syncAll(extra = {}) {
-    const answer = await ask("/api/account/sync", { all: true, ...extra });
+    const answer = await askAs("/api/account/sync", { all: true, ...extra });
     const theirs = new Map(answer.games.map(({ puzzle: id, game }) => [id, game]));
     const ahead = localGames().filter(({ puzzle: id, game }) => {
       const stored = theirs.get(id);
@@ -86,7 +92,7 @@
     });
     let changed = apply(answer);
     try {
-      if (ahead.length) changed = apply(await ask("/api/account/sync", { games: ahead })) || changed;
+      if (ahead.length) changed = apply(await askAs("/api/account/sync", { games: ahead })) || changed;
     } catch (error) { throw Object.assign(error, { loaded: true }); } // the account's games are here already
     return changed;
   }
@@ -100,7 +106,10 @@
   }
   function failed(error) {
     state = error.status === 401 ? "expired" : "waiting";
-    if (state === "expired") me = { ...me, signedIn: false };
+    if (state === "expired") {
+      me = { ...me, signedIn: false };
+      noteEnded();
+    }
     render();
   }
 
@@ -119,7 +128,7 @@
     if (!me.signedIn || read(OWNER) !== me.id) return;
     inTurn(() => {
       const game = read(gameKey(byId.get(detail.puzzle)));
-      return game && ask("/api/account/sync", { games: [{ puzzle: detail.puzzle, game }] }, { keepalive: true });
+      return game && askAs("/api/account/sync", { games: [{ puzzle: detail.puzzle, game }] }, { keepalive: true });
     }).then(() => { state = "saved"; render(); }, failed);
   });
   document.addEventListener("visibilitychange", () => {
@@ -142,10 +151,22 @@
   function clearPersonal() {
     for (const key of personalKeys()) localStorage.removeItem(key);
   }
-  function stashGuest() {
-    // Games from a deleted account join any that were already put aside.
-    const saved = { ...read(GUEST), ...Object.fromEntries(personalKeys().map(key => [key, localStorage.getItem(key)])) };
-    if (!write(GUEST, saved)) throw new Refused(0, "This browser is out of space for saved games.");
+  const isGame = key => key.startsWith(MINE + "daily:");
+  // Of two saves of one puzzle, as text, the one to keep: the one further along, or the first
+  function further(first, second) {
+    const [a, b] = [first, second].map(text => {
+      try { const game = JSON.parse(text); return Array.isArray(game?.guesses) ? game : null; } catch { return null; }
+    });
+    return b && rules.mergeGames(a, b) === b ? second : first;
+  }
+  // Puts everything personal here away, together with what is already there.
+  function setAside(where) {
+    const saved = read(where) ?? {};
+    for (const key of personalKeys()) {
+      const value = localStorage.getItem(key);
+      saved[key] = isGame(key) && key in saved ? further(saved[key], value) : value;
+    }
+    if (!write(where, saved)) throw new Refused(0, "This browser is out of space for saved games.");
     clearPersonal();
   }
   function restoreGuest() {
@@ -156,32 +177,59 @@
     localStorage.removeItem(GUEST);
   }
 
-  // Another account signed in before this one signed out, so its latest games may not be saved yet.
-  function keepGames(owner) {
-    const games = personalKeys().filter(key => key.startsWith(MINE + "daily:")).map(key => [key, localStorage.getItem(key)]);
-    if (games.length && !write(KEPT + owner, { ...read(KEPT + owner), ...Object.fromEntries(games) })) {
-      throw new Refused(0, "This browser is out of space for saved games.");
+  // An account's sign-in can end by itself, and whoever plays on then may be someone else. Remembers which games were
+  // there, so that the ones started later can be told apart.
+  function noteEnded() {
+    const owner = read(OWNER);
+    if (owner && read(ENDED)?.owner !== owner) write(ENDED, { owner, games: personalKeys().filter(isGame) });
+  }
+  // Another account signed in before this one signed out. Its latest games may not be saved yet, so they wait here for it.
+  function makeRoom(owner) {
+    const ended = read(ENDED);
+    const later = ended?.owner === owner ? personalKeys().filter(key => isGame(key) && !ended.games.includes(key)) : [];
+    if (later.length) {
+      if (!write(LATER, { owner, games: Object.fromEntries(later.map(key => [key, localStorage.getItem(key)])) })) {
+        throw new Refused(0, "This browser is out of space for saved games.");
+      }
+      for (const key of later) localStorage.removeItem(key);
     }
-    clearPersonal();
+    setAside(KEPT + owner);
+    localStorage.removeItem(ENDED);
+    localStorage.removeItem(OWNER);
   }
   // Puts games that were kept aside back with the ones here. Of two saves of one puzzle, the one further along stays.
   function putBack(from) {
-    for (const [key, value] of Object.entries(read(from) ?? {})) {
-      if (!PERSONAL.test(key)) continue;
-      const here = read(key);
-      if (here === null) { localStorage.setItem(key, value); continue; }
-      if (!key.startsWith(MINE + "daily:")) continue;
-      let game;
-      try { game = JSON.parse(value); } catch { continue; }
-      if (Array.isArray(game?.guesses) && rules.mergeGames(here, game) === game) localStorage.setItem(key, value);
-    }
+    const saved = read(from) ?? {};
+    // Without games here, this browser's random id is a new one. The old one has the results of the games that return.
+    if (from !== KEPT + me.id && saved[PLAYER] && !localGames().length) localStorage.setItem(PLAYER, saved[PLAYER]);
+    bring(saved);
     localStorage.removeItem(from);
+  }
+  function bring(saved) {
+    for (const [key, value] of Object.entries(saved)) {
+      if (!PERSONAL.test(key)) continue;
+      const here = localStorage.getItem(key);
+      if (read(key) === null) localStorage.setItem(key, value);
+      else if (isGame(key) && further(here, value) === value) localStorage.setItem(key, value);
+    }
+  }
+  // The answer about games that were started after an account's sign-in had ended
+  function settleLater(mine) {
+    const later = read(LATER);
+    if (!later) return;
+    if (mine) bring(later.games);
+    else {
+      const kept = read(KEPT + later.owner) ?? {};
+      for (const [key, value] of Object.entries(later.games)) kept[key] = key in kept ? further(kept[key], value) : value;
+      if (!write(KEPT + later.owner, kept)) throw new Refused(0, "This browser is out of space for saved games.");
+    }
+    localStorage.removeItem(LATER);
   }
 
   // The first time this browser sees the account. adding says whether its own games join the account.
   async function adopt(adding) {
     const player = adding ? read(PLAYER) : undefined;
-    if (!adding) stashGuest();
+    if (!adding) setAside(GUEST);
     if (!write(OWNER, me.id)) {
       if (!adding) restoreGuest();
       throw new Refused(0, "This browser doesn't let sites save anything, so your games can't be loaded here.");
@@ -214,31 +262,63 @@
   const exists = async id => (await ask("/api/account/exists", { id })).exists;
   async function firstVisit() {
     const owner = read(OWNER);
-    if (owner === me.id) return catchUp();
+    if (owner === me.id) {
+      localStorage.removeItem(ENDED);
+      return catchUp();
+    }
     try {
       if (owner) {
-        // Another account's games. They make room for this one's until that account is back. If it was deleted on
-        // another device, this may be the only copy left: a guest's games from now on.
-        if (await exists(owner)) keepGames(owner);
-        localStorage.removeItem(OWNER);
+        // Another account's games. They make room for this one's until that account is back, before anything is asked, so
+        // that they can't get mixed if that fails. The page still shows them, so it starts over.
+        makeRoom(owner);
+        return reloadAfterSync();
       }
-      // The same goes for games that were set aside for an account that is gone by now.
+      // If that account was deleted on another device, this may be the only copy left: a guest's games from now on,
+      // together with any that were kept separate from it.
       for (const key of Object.keys(localStorage).filter(key => key.startsWith(KEPT) && key !== KEPT + me.id)) {
-        if (await exists(key.slice(KEPT.length))) continue;
-        try { putBack(key); } catch { /* out of space: the rest stay aside */ }
+        const id = key.slice(KEPT.length);
+        if (await exists(id)) continue;
+        try {
+          putBack(key);
+          if (read(LATER)?.owner === id) settleLater(true);
+          putBack(GUEST);
+        } catch { /* out of space: the rest stay aside */ }
+      }
+      const later = read(LATER);
+      if (later?.owner === me.id) settleLater(true);
+      else if (later) {
+        const n = Object.keys(later.games).length;
+        return choose("later", `${n} ${n === 1 ? "game was" : "games were"} played here after the last account was signed out`);
       }
       const mine = localGames().length;
       if (!mine) return await adopt(true);
-      const { games } = await ask("/api/account/sync", { all: true });
+      const { games } = await askAs("/api/account/sync", { all: true });
       if (!games.length) return await adopt(true);
-      state = "choose";
-      say(`This browser has ${mine} saved ${mine === 1 ? "game" : "games"} from before you signed in`, "account-choose-text");
-      render();
-      open();
+      choose("guest", `This browser has ${mine} saved ${mine === 1 ? "game" : "games"} from before you signed in`);
     } catch (error) {
       failed(error);
       say(error.message);
     }
+  }
+
+  // Asks whose games these are: a guest's from before signing in, or ones started after another account was signed out.
+  const CHOICES = {
+    guest: ["Your account already has games of its own. Do you want to combine them?", "Keep separate",
+      "You'll only see your account's games. What you played here comes back when you sign out."],
+    later: ["Was that you? If not, what was played stays here for the other account.", "That wasn't me",
+      "It's kept in this browser until the other account signs in here again."],
+  };
+  let asking = "";
+  function choose(what, text) {
+    asking = what;
+    state = "choose";
+    say(text, "account-choose-text");
+    const [question, no, result] = CHOICES[what];
+    say(question, "account-choose-why");
+    say(no, "account-separate-label");
+    say(result, "account-separate-why");
+    render();
+    open();
   }
 
   /* ---------- The account dialog ---------- */
@@ -271,6 +351,10 @@
   new ResizeObserver(fitName).observe($("me-name").parentElement);
   document.fonts.ready.then(fitName);
 
+  // The page itself says so when a sign-in has ended, because games are only saved here from then on.
+  let dismissed = false;
+  $("signed-out-close").addEventListener("click", () => { dismissed = true; $("signed-out").hidden = true; });
+
   function render() {
     const { providers, signedIn } = me;
     if (providers.length) {
@@ -295,7 +379,9 @@
     $("account-in").hidden = !signedIn || state === "choose";
     $("account-choose").hidden = state !== "choose";
     say(state === "expired" ? "You've been signed out" : "Keep your career", "account-pitch");
+    $("signed-out").hidden = state !== "expired" || !providers.length || dismissed;
     say(state === "expired" ? "Sign in again to keep saving your games. The ones in this browser are still here."
+      + (read(GUEST) ? " The games you kept separate are set aside. They come back when you sign in and then sign out." : "")
       : "Sign in to have your games, streak and rank on every device, and show your name on the leaderboard when you reach Radiant.", "account-why");
     $("account-providers").replaceChildren(...providers.map(provider =>
       el("a", { className: "provider " + provider, href: signInLink(provider) }, logo(provider), "Continue with " + LABELS[provider])));
@@ -394,7 +480,7 @@
     $("look-save").disabled = true;
     say("", "look-note");
     try {
-      me = await ask("/api/account", { picture: look.picture ?? null, banner: look.banner ?? null });
+      me = await askAs("/api/account", { picture: look.picture ?? null, banner: look.banner ?? null });
       render();
       $("look").close();
       open();
@@ -424,7 +510,7 @@
     const name = $("account-name").value.trim(), board = !$("account-board").checked;
     try {
       // An empty box takes the name away, if there is one.
-      me = await ask("/api/account", { board, ...(name ? { name } : me.name && { name: null }) });
+      me = await askAs("/api/account", { board, ...(name ? { name } : me.name && { name: null }) });
       fillForm();
       render();
       say(me.board && me.name ? `Saved. ${me.name} shows on the leaderboard while you're Radiant.` : me.removed ? "Saved." : "Saved. You're Anonymous on the leaderboard.", "account-note", true);
@@ -433,22 +519,34 @@
       say(error.message);
     }
   });
-  onPress("account-add", () => adopt(true));
-  onPress("account-separate", () => adopt(false));
+  onPress("account-add", () => {
+    settleLater(true);
+    return adopt(true);
+  });
+  onPress("account-separate", () => {
+    if (asking !== "later") return adopt(false);
+    settleLater(false);
+    return firstVisit(); // there may be a guest's games as well
+  });
   async function signOut(everywhere) {
     // Anything not saved yet would be lost with this browser's copy. Signing out everywhere can't wait for that, so
     // then the games stay here until the next sign-in.
     let saved = true;
     if (state !== "choose" && read(OWNER) === me.id) {
       try { await inTurn(() => syncAll()); } catch (error) {
-        if (!everywhere) throw error;
+        if (!everywhere || error.status === 412) throw error;
         saved = false;
       }
     }
     await ask(everywhere ? "/api/auth/logout-all" : "/api/auth/logout", {});
-    if (saved && read(OWNER)) {
+    const owner = read(OWNER);
+    if (saved && owner === me.id) {
       restoreGuest();
       localStorage.removeItem(OWNER);
+    } else if (owner && owner !== me.id) {
+      // These were never this account's, and may not be saved anywhere else.
+      makeRoom(owner);
+      restoreGuest();
     }
     switched();
     location.reload();
@@ -469,7 +567,7 @@
     document.querySelector(`#${id} [data-stays]`).addEventListener("click", () => { say(""); confirmLeaving(); button.focus(); });
   }
   onPress("account-delete-yes", async () => {
-    await ask("/api/account/delete", {});
+    await askAs("/api/account/delete", {});
     // The games stay here as a guest's, since they may be the only copy left. Any that were kept separate join them.
     try { localStorage.removeItem(OWNER); putBack(GUEST); } catch { /* storage is off or full */ }
     switched();
@@ -544,7 +642,10 @@
   };
   (async () => {
     try { me = await ask("/api/account"); } catch { return; } // the local preview, or offline: no accounts
-    if (!me.signedIn && read(OWNER)) state = "expired";
+    if (!me.signedIn && me.providers.length && read(OWNER)) {
+      state = "expired";
+      noteEnded();
+    }
     render();
     if (Object.hasOwn(MESSAGES, outcome ?? "")) {
       say(MESSAGES[outcome], "account-note", outcome === "linked");
