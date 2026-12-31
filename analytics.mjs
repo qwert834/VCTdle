@@ -81,7 +81,7 @@ const firstDay = "2026-12-21";
 // Slot 1 holds the private report. Slot 2 caches aggregate career standings.
 const RANK_INTERVAL = 15 * 60_000;
 const MAX_COMPLETION_BONUS = 0.75;
-const SCORING = "placements-7-" + MAX_COMPLETION_BONUS;
+const SCORING = "placements-8-" + MAX_COMPLETION_BONUS;
 
 // Someone who already knows the answers gets even the hard puzzles on the first guess, seconds apart. A puzzle is
 // hard when under a tenth of players solve it first try. All of these must hold, so a good player keeps their
@@ -110,9 +110,11 @@ function suspicious(games, rates) {
   return least <= SUSPECT.chance;
 }
 
-// Names a browser in the public standings without giving away its id.
-export async function tagOf(player) {
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(player)));
+// A code for a player that doesn't give away their id. Without a salt it never changes, and it's their ban ID. The public
+// standings use a new salt each time, so nobody can follow a player from one to the next, for example after they turn on
+// Anonymous. A browser finds itself with the salt and its own id. Matches playerTag() in game.js.
+export async function tagOf(player, salt = "") {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + player)));
   return [...hash.subarray(0, 8)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -123,11 +125,12 @@ const inOrder = (a, b) => a.score - b.score || b.daily - a.daily || a.reached - 
 // worked out again each time, so they can come back. The check never bans anyone by itself: if they would be Radiant
 // among the players who count, they are put up for review in Analytics, where we decide. Banned players are never in
 // out, which is public: they are only told that they lost Radiant, not that they stopped counting. lifted is 1 for
-// someone we cleared or whose ban we took back, who isn't checked again.
-async function screen(db, rows, rates, released, now) {
+// someone we cleared or whose ban we took back, who isn't checked again. gone has everyone we removed from the
+// leaderboard and every browser that joined an account. They don't count either, and aren't in out.
+async function screen(db, rows, rates, released, now, salt, gone) {
   const ranked = [], left = [], caught = [];
   for (const row of rows.sort(inOrder)) {
-    if (row.banned) continue;
+    if (row.banned || gone.has(row.player)) continue;
     row.radiant = isRadiant(ranked.length, row.played, row.daily, released);
     if (row.excluded) left.push(row);
     else if (!row.lifted && row.games && suspicious(JSON.parse(row.games), rates)) {
@@ -142,19 +145,30 @@ async function screen(db, rows, rates, released, now) {
         SELECT json_extract(value, '$.player'), json_extract(value, '$.tag'), ? FROM json_each(?)`).bind(stamp(now), JSON.stringify(found)).run();
     } catch (error) { console.error("Ban reviews: " + error.message); } // they are left out either way
   }
-  return { ranked, out: await Promise.all(left.map(row => tagOf(row.player))) };
+  return { ranked, out: await Promise.all(left.map(row => tagOf(row.player, salt))) };
 }
 
 // Counts per score, and the Radiant players in order. The browser finds itself by its tag.
-async function placements(ranked) {
+async function placements(ranked, salt) {
   const groups = [];
   for (const row of ranked) {
     if (groups.at(-1)?.score === row.score) groups.at(-1).players++;
     else groups.push({ score: row.score, players: 1 });
   }
-  const top = await Promise.all(ranked.filter(row => row.radiant).map(async ({ score, daily, reached, player }) =>
-    [score, daily, reached, await tagOf(player)]));
+  const top = await Promise.all(ranked.filter(row => row.radiant).map(async ({ score, daily, player }) =>
+    [score, daily, await tagOf(player, salt)]));
   return { groups, top };
+}
+
+// Players who are never ranked: removed from the leaderboard by us, or a browser whose results moved to an account.
+async function unranked(db) {
+  try {
+    const { results } = await db.prepare("SELECT player FROM accounts WHERE board = -1 UNION SELECT player FROM left_out").all();
+    return new Set(results.map(row => row.player));
+  } catch (error) {
+    if (/no such table/i.test(String(error?.message))) return new Set(); // Career works before accounts.sql has been run
+    throw error;
+  }
 }
 
 export async function careerSnapshot(db, puzzles, now) {
@@ -191,12 +205,13 @@ export async function careerSnapshot(db, puzzles, now) {
       if (row.puzzle !== null) [means[row.puzzle], rates[row.puzzle]] = [row.mean, row.rate];
     }
     const rows = distribution.results.filter(row => row.puzzle === null);
-    const { ranked, out } = await screen(db, rows, rates, dates.length, now);
-    const { groups, top } = await placements(ranked);
+    const salt = crypto.randomUUID();
+    const { ranked, out } = await screen(db, rows, rates, dates.length, now, salt, await unranked(db));
+    const { groups, top } = await placements(ranked, salt);
     // For the leaderboard: each player in top, and their puzzles finished. Whose account that is gets looked up when the
     // list is made, so a new name doesn't wait for new standings. This stays on the server: the ids are secret.
     const radiant = ranked.filter(row => row.radiant).map(row => [row.player, row.played]);
-    data = { scoring: SCORING, today, means, groups, top, out, bonusPerGame, released: dates.length, radiant };
+    data = { scoring: SCORING, today, salt, means, groups, top, out, bonusPerGame, released: dates.length, radiant };
     expires = now + RANK_INTERVAL;
     await db.prepare("INSERT OR REPLACE INTO saved_report (id, made, report) VALUES (2, ?, ?)").bind(now, JSON.stringify(data)).run();
   }
@@ -207,7 +222,7 @@ export async function careerRanks(request, db, puzzles, now = Date.now()) {
   if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
   const { data, expires } = await careerSnapshot(db, puzzles, now);
   const ttl = eastern.format(expires) === data.today ? Math.floor((expires - now) / 1000) : 0;
-  return Response.json({ means: data.means, groups: data.groups, top: data.top, out: data.out, bonusPerGame: data.bonusPerGame, released: data.released }, { headers: {
+  return Response.json({ salt: data.salt, means: data.means, groups: data.groups, top: data.top, out: data.out, bonusPerGame: data.bonusPerGame, released: data.released }, { headers: {
     "Cache-Control": "public, max-age=" + ttl,
     "Access-Control-Allow-Origin": "*",
   } });

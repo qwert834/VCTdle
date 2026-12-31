@@ -74,7 +74,7 @@ Signing in with Discord or Google is optional. It keeps games, streaks and rank 
 
 - **What we keep** is the ID Discord or Google gives us, the games, a random player ID, the date the account was made, the chosen name, and the agent and map picked as a picture and banner. We don't ask for an email address, and never save a provider's name, picture or token.
 - **First sign-in** takes over the browser's games, results and rank. If the account already has games, the player chooses whether to add this browser's or keep them separate until they sign out.
-- **Two saves of one puzzle** keep the finished one, then the one finished on release day, then the one with more turns. The first result sent still counts for the totals and rank.
+- **Two saves of one puzzle** keep the finished one, then the one finished on release day, then the one with more turns. The first result sent still counts for the totals and rank. If a browser that joins an account had finished the same puzzles, those results stay in the totals, but only the account is ranked (`left_out`).
 - **Signing out** removes the account's games from the browser. **Sign out everywhere** ends the account's sign-ins on every device, including this one. It doesn't disconnect Discord or Google. **Deleting** the account removes everything above and keeps the anonymous results in the totals. Browsers that have its games keep them as a guest's, together with any that were kept separate, and a new account can take them over.
 - **When a sign-in ends by itself**, the page says "You've been signed out", and new games are only saved in that browser. If the same account signs in again, they are saved to it.
 - **Signing in to another account** after that sets the first account's games aside in that browser. Games started after the sign-in ended may be the new person's, so the game asks. If they aren't, they wait with the first account's. All of them come back, and any unsaved ones are saved, when the first account signs in there again. If that account was deleted, they become a guest's the next time someone signs in there, together with any that were kept separate from it.
@@ -97,7 +97,7 @@ To turn accounts off, delete the secrets. Saved accounts stay in D1.
 
 Offensive public names are refused when someone saves them. The word lists are in [names.mjs](names.mjs).
 
-To take a player off the leaderboard for good, run this in the D1 console: `UPDATE accounts SET board = -1, name = NULL WHERE name = 'the name'`. They disappear within 30 seconds.
+To take a player off the leaderboard for good, run this in the D1 console: `UPDATE accounts SET board = -1, name = NULL WHERE name = 'the name'`. They disappear within 30 seconds, and everyone below moves up a place in Career too when the standings refresh, within 15 minutes. They still see the rank they would have. It lasts if they delete the account and join a new one from a browser that has their old results. To undo it, run `UPDATE accounts SET board = 1 WHERE id = 'the id'`.
 
 ### Try accounts locally
 
@@ -219,7 +219,7 @@ Merging to `main` puts the new Worker live within minutes, so the database has t
    npx wrangler d1 execute vctdle-results --remote --file accounts.sql
    ```
 
-   Without the `bans` and `ban_appeals` tables in `results.sql`, Career, the leaderboard and account sync fail. Without `schedule.sql`, puzzles don't load. Without `accounts.sql`, signing in fails.
+   Without the `bans` and `ban_appeals` tables in `results.sql`, Career, the leaderboard and account sync fail. Without `schedule.sql`, puzzles don't load. Without `accounts.sql`, signing in fails. Run it again even if the account tables are already there, because `left_out` is new.
 3. Merge to `main` and wait for the Cloudflare build to finish.
 4. Open the site, finish a puzzle, and check Career, the leaderboard and Analytics.
 5. Add the sign-in secrets last ([Set up accounts](#set-up-accounts)). Accounts stay hidden until then.
@@ -241,7 +241,7 @@ A random browser ID lets the Worker count each browser once per puzzle. A player
 | `POST /api/start` | Records the first guess or skip for an unfinished game. First-turn wins count through the result. |
 | `POST /api/result` | Records the first finish, turn count, outcome and distinct pros guessed. |
 | `GET /api/difficulty/<puzzle-id>` | Returns finish totals and counts of finished games that guessed each pro. |
-| `GET /api/career` | Returns combined daily and archive winner averages, the bonus per completed puzzle, counts of ranked browsers by adjusted score, the Radiant order, the number of released puzzles and shadowbanned browsers, with a hash in place of each player ID. |
+| `GET /api/career` | Returns combined daily and archive winner averages, the bonus per completed puzzle, counts of ranked browsers by adjusted score, the Radiant order, the number of released puzzles and shadowbanned browsers, with a code in place of each player ID. The codes change every time the standings refresh, so they can't be used to follow someone who turns on Anonymous. |
 | `POST /api/ban` | Returns the ban ID of a browser that was banned at least two days ago and the state of its appeal, or null. |
 | `POST /api/ban/appeal` | Saves the one message a banned browser can send. |
 | `GET /api/leaderboard` | Returns every Radiant player, with rank, puzzles finished and, for those who show it, name. Someone signed in, or a guest who sends their browser ID in `X-VCTdle-Player`, also gets their own place. |

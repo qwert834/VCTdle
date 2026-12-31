@@ -86,7 +86,7 @@ test("five archive games or mixed finishes earn a rank using the same averages a
     add.run(id,"loss",10,0,"2026-12-27 18:00:00");
   }
   const data = await (await careerRanks(get(),db,puzzles,now)).json();
-  const { top, ...rest } = data;
+  const { top, salt, ...rest } = data;
   assert.equal(top.length,0); // three players leave nobody above eight ninths
   assert.deepEqual(rest, {means:{1:4,2:4,3:4,4:4,5:4},
     bonusPerGame:0.15,released:5,out:[],groups:[{score:-2.75,players:1},{score:1.25,players:1},{score:5.25,players:1}]});
@@ -104,7 +104,7 @@ const sixteen = Array.from({length:16}, (_,i)=>({id:i+1,date:"2026-12-"+(10+i)})
 // When someone finished their nth puzzle: the first few on release day, the rest in one sitting
 const sitting = (puzzles, daily, seconds) => i => i<daily ? puzzles[i].date+" 18:00:00"
   : new Date(Date.parse("2026-12-26T18:00:00Z")+i*seconds*1000).toISOString().slice(0,19).replace("T"," ");
-const tagOf = id => createHash("sha256").update(id).digest("hex").slice(0,16);
+const tagOf = (id, salt="") => createHash("sha256").update(salt+id).digest("hex").slice(0,16);
 
 test("ranked players counts tied players and excludes banned and unfinished placements", async () => {
   const {db,sql} = fixture();
@@ -138,10 +138,10 @@ test("fast, near-perfect first-guess runs stop counting, with a review at Radian
     assert.equal(saved,guesses.length); // Nothing is deleted.
     const result = reviews.length ? "review" : data.out.length ? "dot" : "counts";
     assert.equal(data.groups.reduce((sum,g)=>sum+g.players,0),result==="counts" ? 61 : 60);
-    assert.deepEqual(data.out,result==="counts" ? [] : [tagOf(name)]);
+    assert.deepEqual(data.out,result==="counts" ? [] : [tagOf(name,data.salt)]);
     if (reviews.length) {
       const saves = new Map(guesses.map((g,i)=>[sixteen[i],{finished:"Solved",guesses:Array(g).fill({}),...(i<daily&&{dailyResult:"won"})}]));
-      const level = banned => rules.careerRank(saves,{...data,banned},tagOf("someone")).level;
+      const level = banned => rules.careerRank(saves,{...data,banned},tagOf("someone",data.salt)).level;
       assert.deepEqual([level(false),level(true)],[9,8]);
     }
     assert.deepEqual(reviews,!reviews.length ? [] : [{player:"someone",tag:tagOf("someone"),found:"2026-12-28 17:00:00"}]);
@@ -185,7 +185,10 @@ test("a ban lasts, is announced after two days, and can be lifted for good", asy
   crowd((...row) => statement.run(...row), sixteen);
   const at = sitting(sixteen,5,10);
   sixteen.forEach(({id},i) => statement.run(id,cheater,1,1,at(i)));
-  const radiant = async now => (await (await careerRanks(get(),db,sixteen,now)).json()).top.some(([,,,tag])=>tag===tagOf(cheater));
+  const radiant = async now => {
+    const {top,salt} = await (await careerRanks(get(),db,sixteen,now)).json();
+    return top.some(([,,tag])=>tag===tagOf(cheater,salt));
+  };
   const hour = 3600_000;
   t.mock.timers.enable({apis:["Date"],now:rankNow});
   const ask = async (player, method="POST") => worker.fetch(new Request(origin+"/api/ban",
@@ -235,7 +238,10 @@ test("someone cleared in a review counts again and isn't checked again, and a mi
   const at = sitting(sixteen,5,10);
   sixteen.forEach(({id},i) => statement.run(id,player,1,1,at(i)));
   t.mock.timers.enable({apis:["Date"],now:rankNow});
-  const radiant = async now => (await (await careerRanks(get(),db,sixteen,now)).json()).top.some(([,,,tag])=>tag===tagOf(player));
+  const radiant = async now => {
+    const {top,salt} = await (await careerRanks(get(),db,sixteen,now)).json();
+    return top.some(([,,tag])=>tag===tagOf(player,salt));
+  };
   assert.equal(await radiant(rankNow),false);
   const cookie = (await dashboard(post({password}),env)).headers.get("Set-Cookie").split(";")[0];
   const settings = {...env,RESULTS:db}, page = async () => (await dashboard(get(cookie),settings,{puzzles:[]})).text();
@@ -267,9 +273,9 @@ test("Radiant ties go to release-day finishes, then to whoever got there first, 
     releases.forEach(({id},i) => add(id,name,2,1,i<5||name==="loyal"&&id===last.id ? releases[i].date+" 18:00:00" : `${time}:${10+i*3}:00`));
   }
   const data = await standing(db);
-  assert.deepEqual(data.top.slice(0,3).map(row=>row[3]),["loyal","early","late"].map(tagOf));
+  assert.deepEqual(data.top.slice(0,3).map(row=>row[2]),["loyal","early","late"].map(name=>tagOf(name,data.salt)));
   const saves = daily => new Map(releases.map((p,i)=>[p,{finished:"Solved",guesses:[{},{}],...((i<5||i===7&&daily)&&{dailyResult:"won"})}]));
-  const place = (name,daily) => rules.careerRank(saves(daily),data,tagOf(name)).placement;
+  const place = (name,daily) => rules.careerRank(saves(daily),data,tagOf(name,data.salt)).placement;
   assert.deepEqual([place("loyal",true),place("early"),place("late")],[1,2,3]);
   assert.equal(place("left out"),4);        // sees where they would be
   assert.equal(place("left out",true),2);
@@ -288,11 +294,11 @@ test("Radiant takes a top 500 place, 70% of released puzzles and 5 release-day f
   }
   const data = await standing(db);
   assert.equal(data.released,8);
-  assert.deepEqual(data.top.map(row=>row[3]),[tagOf("ready")]);
+  assert.deepEqual(data.top.map(row=>row[2]),[tagOf("ready",data.salt)]);
   const rank = name => {
     const [played,daily] = plays[name];
     const saves = new Map(releases.slice(0,played).map((p,i)=>[p,{finished:"Solved",guesses:[{},{}],...(i<daily&&{dailyResult:"won"})}]));
-    const {level,placement} = rules.careerRank(saves,data,tagOf(name));
+    const {level,placement} = rules.careerRank(saves,data,tagOf(name,data.salt));
     return [level,placement];
   };
   assert.deepEqual([rank("ready"),rank("few"),rank("archive")],[[9,1],[8,undefined],[8,undefined]]);
@@ -872,14 +878,15 @@ test("manual exclusions survive refresh and leave puzzle results intact", async 
   const ranks = async time => (await careerRanks(get(),db,dates,time)).json();
   for (const time of [now,now+900000]) {
     const data = await ranks(time);
-    assert.deepEqual(data.out,[tagOf("player0")]);
+    assert.deepEqual(data.out,[tagOf("player0",data.salt)]);
     assert.equal(data.top.length,9); // everyone else is in the top 500 and played every day
-    assert.ok(!data.top.some(([,,,tag])=>tag===tagOf("player0")));
+    assert.ok(!data.top.some(([,,tag])=>tag===tagOf("player0",data.salt)));
     assert.equal(data.groups[0].players,9);
     assert.equal(data.means[0],2.8);
   }
   sql.exec("DELETE FROM career_exclusions WHERE player='player0'");
-  assert.equal((await ranks(now+1800000)).top[0][3],tagOf("player0"));
+  const back = await ranks(now+1800000);
+  assert.equal(back.top[0][2],tagOf("player0",back.salt));
   sql.close();
 });
 
@@ -939,5 +946,22 @@ test("games count every puzzle once per player, and months count each player onc
   assert.match(html,/Non-unique players<\/h2>\s*<div class="grid" id="non-unique"><article>Active today<strong>1<\/strong><\/article><article>Last 7 days<strong>4</);
   assert.match(html,/January 2027 <small>so far<\/small><\/th>\s*<td>2<\/td><td>7,600 <small>3,400 – 16,200<\/small><\/td><td>2<\/td>/);
   assert.match(render({...data,today:"2026-12-31",months:data.months.slice(0,1)},[]),/January 2027<\/th>\s*<td>—<\/td><td>7,600/);
+  sql.close();
+});
+
+test("the public standings can't be used to follow a player from one refresh to the next", async () => {
+  const {db,sql} = fixture();
+  const dates = Array.from({length:5},(_,i)=>({id:i,date:"2026-12-"+(21+i)}));
+  const now = Date.parse("2026-12-26T22:00:00Z");
+  const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  for (const {id,date} of dates) for (let i=0; i<10; i++) add.run(id,"player"+i,1+i,1,date+" 12:00:00");
+  sql.exec("INSERT INTO career_exclusions(player) VALUES ('player9')");
+  const ranks = async time => (await careerRanks(get(),db,dates,time)).json();
+  const [first,same,next] = [await ranks(now),await ranks(now+60_000),await ranks(now+900_000)];
+  const codes = ({top,out}) => [...top.map(row=>row[2]),...out];
+  assert.deepEqual(codes(same),codes(first)); // kept for 15 minutes
+  assert.equal(new Set([...codes(first),...codes(next)]).size,20); // then every code is new
+  assert.ok(!JSON.stringify(first).includes(String(Date.parse("2026-12-25T12:00:00Z")/1000))); // nor when anyone finished
+  for (const data of [first,next]) assert.equal(data.top.findIndex(row=>row[2]===tagOf("player3",data.salt)),3);
   sql.close();
 });

@@ -622,3 +622,96 @@ test("account paths don't swallow the rest of the API", () => {
   for (const path of ["/api/account", "/api/account/sync", "/api/auth/discord", "/api/leaderboard"]) assert.ok(isAccountPath(path));
   for (const path of ["/api/result", "/api/career", "/api/accounts", "/analytics", "/"]) assert.ok(!isAccountPath(path));
 });
+
+const play = (who, letter, misses) => who.sync({ ...(letter && { player: browser(letter) }), games: puzzles.map(p => ({ puzzle: p.id, game: win(p.id, misses) })) });
+const REMOVE = "UPDATE accounts SET board = -1, name = NULL WHERE name = ?"; // from the README
+const refresh = sql => { sql.exec("DELETE FROM saved_report"); forgetLeaderboard(); };
+const boardOf = async who => (await who.send("/api/leaderboard")).json();
+const guestResults = (sql, player, guesses) => {
+  for (const { id } of puzzles) sql.prepare("INSERT INTO results VALUES (?, ?, ?, 1, '2026-12-06 12:00:00')").run(id, player, guesses);
+};
+
+test("a browser that joins an account doesn't hold a second place", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
+  const { env, sql } = fixture(t);
+  const who = visitor(env);
+  await who.signIn("discord", "1");
+  await play(who, "a", 1);
+  await who.post("/api/account", { name: "Only Me", board: true });
+  guestResults(sql, browser("b"), 3); // the same puzzles as a guest on another device
+  guestResults(sql, browser("c"), 4); // somebody else
+  onReleaseDay(sql);
+  assert.equal((await boardOf(who)).total, 3);
+  await play(who, "b", 1); // Add
+  refresh(sql);
+  const { total, players, you } = await boardOf(who);
+  assert.deepEqual([total, players.map(p => p.name), you], [2, ["Only Me", null], 1]);
+  const { groups, out } = await (await careerRanks(new Request(origin + "/api/career"), env.RESULTS, puzzles)).json();
+  assert.deepEqual([groups.reduce((sum, group) => sum + group.players, 0), out], [2, []]);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM results").get().n, 15); // the totals keep them all
+
+  // If a new account takes that browser's id over, the account is ranked like any other.
+  const other = visitor(env);
+  await other.signIn("discord", "2");
+  assert.equal((await other.sync({ player: browser("b") })).player, browser("b"));
+  refresh(sql);
+  assert.equal((await boardOf(other)).you, 2);
+});
+
+test("removing someone moves everyone below up in Career too", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
+  const { env, sql } = fixture(t);
+  const [rude, nice] = [visitor(env), visitor(env)];
+  await rude.signIn("discord", "1");
+  await play(rude, "a", 0);
+  await rude.post("/api/account", { name: "Rude", board: true });
+  await nice.signIn("discord", "2");
+  await play(nice, "b", 1);
+  onReleaseDay(sql);
+  const career = async () => (await careerRanks(new Request(origin + "/api/career"), env.RESULTS, puzzles)).json();
+  assert.deepEqual([(await career()).top.length, (await boardOf(nice)).you], [2, 2]);
+  sql.prepare(REMOVE).run("Rude");
+  refresh(sql);
+  const { top, out } = await career();
+  assert.deepEqual([top.length, out, (await boardOf(nice)).you, (await boardOf(rude)).you], [1, [], 1, undefined]);
+  // Taking it back
+  sql.exec("UPDATE accounts SET board = 1 WHERE board = -1");
+  refresh(sql);
+  assert.deepEqual([(await career()).top.length, (await boardOf(nice)).you], [2, 2]);
+});
+
+test("someone removed from the leaderboard can't get back on by deleting their account", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
+  const { env, sql } = fixture(t);
+  const who = visitor(env);
+  await who.signIn("discord", "1");
+  await play(who, "a", 0);
+  await who.post("/api/account", { name: "Rude", board: true });
+  onReleaseDay(sql);
+  sql.prepare(REMOVE).run("Rude");
+  const again = async () => { refresh(sql); return (await boardOf(who)).total; };
+  assert.equal(await again(), 0);
+  await who.post("/api/account/delete", {});
+  assert.equal(await again(), 0); // not as a guest either
+  await who.signIn("discord", "1"); // a new account, which takes the browser's id over
+  await play(who, "a", 0);
+  assert.deepEqual([await again(), (await who.me()).removed], [0, true]);
+  assert.equal((await who.post("/api/account", { name: "Rude", board: true })).status, 403);
+
+  // The same when the new account already has results of its own
+  await who.post("/api/account/delete", {});
+  await who.signIn("discord", "1");
+  await play(who, "", 2);
+  onReleaseDay(sql);
+  assert.equal(await again(), 1);
+  await play(who, "a", 0);
+  assert.deepEqual([await again(), (await who.me()).removed], [0, true]);
+
+  // Anyone else who deletes their account isn't affected.
+  const nice = visitor(env);
+  await nice.signIn("discord", "2");
+  await play(nice, "d", 1);
+  onReleaseDay(sql);
+  await nice.post("/api/account/delete", {});
+  assert.equal(await again(), 1);
+});
