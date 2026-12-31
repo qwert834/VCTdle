@@ -12,6 +12,8 @@
   const MINE = "guess-the-pro:";
   const OWNER = MINE + "account"; // the account this browser's games belong to
   const GUEST = MINE + "guest"; // games someone chose to keep out of the account, until it signs out
+  const KEPT = MINE + "kept:"; // and an account's id: its games, for when it signs in here again
+  const SWITCHED = MINE + "switched"; // when an account last signed in, signed out or was deleted in this browser
   const PLAYER = MINE + "player";
   // What belongs to whoever is playing. Settings such as the theme and volume stay with the browser.
   const PERSONAL = /^guess-the-pro:(daily:|started:|sent:|shared:|player$|rank$|career-means)/;
@@ -124,11 +126,23 @@
 
   /* ---------- Whose games are in this browser ---------- */
 
+  // Another tab may change whose games these are. This one still has the old ones on screen, and playing on would
+  // save them to the wrong account, so it starts over. A tab that was asleep finds out when it's looked at again.
+  const switchedBefore = read(SWITCHED);
+  const switched = () => write(SWITCHED, Date.now());
+  function checkSwitched() {
+    if (read(SWITCHED) !== switchedBefore) reloadAfterSync();
+  }
+  window.addEventListener("storage", e => { if (e.key === SWITCHED) checkSwitched(); });
+  window.addEventListener("pageshow", checkSwitched);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkSwitched(); });
+
   function clearPersonal() {
     for (const key of personalKeys()) localStorage.removeItem(key);
   }
   function stashGuest() {
-    const saved = Object.fromEntries(personalKeys().map(key => [key, localStorage.getItem(key)]));
+    // Games from a deleted account join any that were already put aside.
+    const saved = { ...read(GUEST), ...Object.fromEntries(personalKeys().map(key => [key, localStorage.getItem(key)])) };
     if (!write(GUEST, saved)) throw new Refused(0, "This browser is out of space for saved games.");
     clearPersonal();
   }
@@ -138,6 +152,28 @@
     if (!saved) return;
     for (const [key, value] of Object.entries(saved)) if (PERSONAL.test(key)) localStorage.setItem(key, value);
     localStorage.removeItem(GUEST);
+  }
+
+  // Another account signed in before this one signed out, so its latest games may not be saved yet.
+  function keepGames(owner) {
+    const games = personalKeys().filter(key => key.startsWith(MINE + "daily:")).map(key => [key, localStorage.getItem(key)]);
+    if (games.length && !write(KEPT + owner, { ...read(KEPT + owner), ...Object.fromEntries(games) })) {
+      throw new Refused(0, "This browser is out of space for saved games.");
+    }
+    clearPersonal();
+  }
+  // Puts games that were kept aside back with the ones here. Of two saves of one puzzle, the one further along stays.
+  function putBack(from) {
+    for (const [key, value] of Object.entries(read(from) ?? {})) {
+      if (!PERSONAL.test(key)) continue;
+      const here = read(key);
+      if (here === null) { localStorage.setItem(key, value); continue; }
+      if (!key.startsWith(MINE + "daily:")) continue;
+      let game;
+      try { game = JSON.parse(value); } catch { continue; }
+      if (Array.isArray(game?.guesses) && rules.mergeGames(here, game) === game) localStorage.setItem(key, value);
+    }
+    localStorage.removeItem(from);
   }
 
   // The first time this browser sees the account. adding says whether its own games join the account.
@@ -156,7 +192,9 @@
       if (!adding) restoreGuest();
       throw error;
     }
-    reloadAfterSync();
+    try { putBack(KEPT + me.id); } catch { /* out of space: they stay aside */ }
+    switched(); // only now, so that other tabs can't sync before this browser's id has joined the account
+    reloadAfterSync(); // which also saves the games that were put back
   }
 
   function reloadAfterSync() {
@@ -169,10 +207,14 @@
     const owner = read(OWNER);
     if (owner === me.id) return catchUp();
     try {
-      // Another account's games. They are saved there, so they make room for this one's.
       if (owner) {
-        clearPersonal();
-        return await adopt(true);
+        // Another account's games. They make room for this one's until that account is back.
+        if ((await ask("/api/account/exists", { id: owner })).exists) {
+          keepGames(owner);
+          return await adopt(true);
+        }
+        // It was deleted on another device, so this may be the only copy left: a guest's games from now on.
+        localStorage.removeItem(OWNER);
       }
       const mine = localGames().length;
       if (!mine) return await adopt(true);
@@ -369,10 +411,11 @@
     say("");
     const name = $("account-name").value.trim(), board = !$("account-board").checked;
     try {
-      me = await ask("/api/account", { board, ...(name && { name }) });
+      // An empty box takes the name away, if there is one.
+      me = await ask("/api/account", { board, ...(name ? { name } : me.name && { name: null }) });
       fillForm();
       render();
-      say(me.board ? `Saved. ${me.name} shows on the leaderboard within 15 minutes of finishing 5 puzzles.` : me.removed ? "Saved." : "Saved. You're Anonymous on the leaderboard.", "account-note", true);
+      say(me.board && me.name ? `Saved. ${me.name} shows on the leaderboard within 15 minutes of finishing 5 puzzles.` : me.removed ? "Saved." : "Saved. You're Anonymous on the leaderboard.", "account-note", true);
     } catch (error) {
       if (error.status === 401) failed(error);
       say(error.message);
@@ -395,6 +438,7 @@
       restoreGuest();
       localStorage.removeItem(OWNER);
     }
+    switched();
     location.reload();
   }
   onPress("account-sign-out", () => signOut(false));
@@ -408,8 +452,9 @@
   $("account-keep").addEventListener("click", () => confirmDelete(false));
   onPress("account-delete-yes", async () => {
     await ask("/api/account/delete", {});
-    // The games stay here as a guest's, since they may be the only copy left.
-    try { localStorage.removeItem(OWNER); localStorage.removeItem(GUEST); } catch { /* storage is off */ }
+    // The games stay here as a guest's, since they may be the only copy left. Any that were kept separate join them.
+    try { localStorage.removeItem(OWNER); putBack(GUEST); } catch { /* storage is off or full */ }
+    switched();
     location.reload();
   });
   $("stats").addEventListener("close", () => { confirmDelete(false); say(""); });
