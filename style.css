@@ -570,9 +570,16 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .actions .pill { flex: 1 1 auto; }
 .actions .filled { flex-grow: 2; }
-/* Two by two, so that nothing moves when Hide names turns into Show names */
+/* Equal columns, so that nothing moves when Hide names turns into Show names. View Career goes under the other three,
+   or next to the names button where three don't fit. */
+#result { container-type: inline-size; }
 #result .actions { display: grid; grid-template-columns: 1fr 1fr; }
 #names[hidden] + .pill { grid-column: 1 / -1; }
+@container (min-width: 310px) {
+  #result .actions:not(:has(#names[hidden])) { grid-template-columns: repeat(3, 1fr); }
+  #result .actions .pill { padding-inline: 4px; }
+  #result .actions .pill:last-child { grid-column: 1 / -1; }
+}
 
 #verdict { min-height: 0; }
 #answer { margin-block: 4px 8px; font-size: 2.25rem; text-transform: none; overflow-wrap: anywhere; }
