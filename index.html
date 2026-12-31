@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=3"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=227">
+  <link rel="stylesheet" href="style.css?v=228">
   <link rel="stylesheet" href="player.css?v=12">
 </head>
 <body>
@@ -491,7 +491,16 @@
           <strong id="career-tier" class="tier" aria-live="polite"></strong>
           <span id="career-top"></span>
           <button type="button" class="rank-help" aria-label="How career ranks work" aria-describedby="career-tip">?</button>
-          <span id="career-tip" class="rank-tip" role="tooltip" hidden>Finish 5 daily or archive puzzles to rank. +/− is your guesses minus the puzzle average. Lower is better. Giving up scores at least +5. For rank only, we subtract 0.75 × (puzzles finished ÷ puzzles released). Radiant is the top 500 with 70% of puzzles finished and 5 finished on release day. Radiant ties go to whoever finished more puzzles on release day, then whoever got there first.</span>
+          <div id="career-tip" class="rank-tip" role="tooltip" hidden>
+            <ul>
+              <li>Finish 5 daily or archive puzzles to rank.</li>
+              <li>+/− is your guesses minus the puzzle average. Lower is better.</li>
+              <li>Giving up scores at least +5.</li>
+              <li>For rank only, we subtract 0.75 × (puzzles finished ÷ puzzles released).</li>
+              <li>Radiant is the top 500 with 70% of puzzles finished and 5 finished on release day.</li>
+              <li>Radiant ties go to whoever finished more puzzles on release day, then whoever got there first.</li>
+            </ul>
+          </div>
         </div>
         <p id="career-progress" hidden></p>
       </div>
@@ -593,7 +602,7 @@
         <div class="career-heading">
           <strong id="history-tier" class="tier" aria-live="polite"></strong>
           <button type="button" class="rank-help" aria-label="How career ranks work" aria-describedby="history-tip">?</button>
-          <span id="history-tip" class="rank-tip" role="tooltip" hidden></span>
+          <div id="history-tip" class="rank-tip" role="tooltip" hidden></div>
         </div>
         <p id="history-top"></p>
         <p id="history-progress" hidden></p>
@@ -734,7 +743,7 @@
   <script src="difficulty.js?v=3"></script>
   <script src="player.js?v=14"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=132"></script>
+  <script src="game.js?v=133"></script>
   <script src="account.js?v=18"></script>
   <script src="bullethell.js?v=96"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->

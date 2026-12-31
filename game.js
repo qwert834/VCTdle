@@ -926,7 +926,7 @@
   // A dot by the title marks someone left out of the standings. A ban from Radiant doesn't show it.
   const markOut = out => { for (const id of ["stats-title", "history-title"]) $(id).classList.toggle("out", out); };
 
-  $("history-tip").textContent = $("career-tip").textContent;
+  $("history-tip").append($("career-tip").firstElementChild.cloneNode(true));
   for (const rankTip of document.querySelectorAll(".rank-tip")) {
     const rankHelp = rankTip.previousElementSibling, dialog = rankTip.closest("dialog");
     rankHelp.addEventListener("pointerenter", e => {
