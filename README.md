@@ -116,7 +116,7 @@ The blurred clip, the unblurred one and the first frame are saved in `Videos/VCT
 2. Check the HUD, kill feed and replays for visible names. Save a masked first frame in [stills/](stills/). Prepare a matching unblurred MP4 with identical timing.
 3. Upload both videos to the private `vctdle-clips` R2 bucket. Use unique keys such as `batch N/clip-NNN.mp4` and `batch N/clip-NNN-unblurred.mp4`.
 4. Copy an entry in [puzzles.js](puzzles.js). Assign a permanent unique `id` and an unused Eastern `date` in `YYYY-MM-DD` format. Archive numbers follow release order. Published IDs and dates are part of browser save keys, so keep them stable.
-5. Fill in the match details, player, summary, stats, still path and a `prediction` from Iron to Radiant. Prefix the R2 keys with `clips/` in `clip.file` and `clip.reveal`. Times are seconds from the start of the MP4. Set `censored: true` only if the file already masks every identifying detail. See the file header for mask and timing options.
+5. Fill in the match details, player, summary, stats, still path and a `prediction` from Iron to Radiant. Prefix the R2 keys with `clips/` in `clip.file` and `clip.reveal`. Times are seconds from the start of the MP4. Upload a pre-blurred file that covers every identifying detail and set `censored: true`. The player does not apply masks.
 6. Check agent, map and event names against [intel.js](intel.js). Keep the specific league in the schedule so the game can generate the regional clue.
 
 ### Edit upcoming puzzles
@@ -142,7 +142,7 @@ Review the diff, run the [checks](#checks) and merge the schedule and stills int
 | Layout, dialogs and themes | [index.html](index.html), [style.css](style.css), [theme.js](theme.js) |
 | Game flow, search, archive and Career | [game.js](game.js), [rules.js](rules.js) |
 | Agent wheel and clues | [wheel.js](wheel.js), [agent portraits](icons/agents.jpg), [intel.js](intel.js) |
-| Playback, masks and reveals | [player.js](player.js), [player.css](player.css), [reveals/](reveals/) |
+| Playback and reveals | [player.js](player.js), [player.css](player.css), [reveals/](reveals/) |
 | Blur tool | [tools/blur/](tools/blur/), [mask.py](.claude/skills/vctdle-clip/mask.py) |
 | Puzzle difficulty | [difficulty.js](difficulty.js) |
 | Results, standings and dashboard | [worker.js](worker.js), [analytics.mjs](analytics.mjs), [analytics-view.mjs](analytics-view.mjs), [results.sql](results.sql) |
