@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=3"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=225">
+  <link rel="stylesheet" href="style.css?v=226">
   <link rel="stylesheet" href="player.css?v=12">
 </head>
 <body>
@@ -477,8 +477,8 @@
     <div id="account-choose" hidden>
       <h3 id="account-choose-text"></h3>
       <p>Your account already has games of its own. Do you want to combine them?</p>
-      <button type="button" class="choice" id="account-add"><strong>Add to my account</strong><span>Everything counts toward one career.</span></button>
-      <button type="button" class="choice" id="account-separate"><strong>Keep separate</strong><span>What you played here comes back when you sign out.</span></button>
+      <button type="button" class="choice" id="account-add"><strong>Add to my account</strong><span>Everything counts toward one career. If you finished a puzzle in both, your account's result usually stays.</span></button>
+      <button type="button" class="choice" id="account-separate"><strong>Keep separate</strong><span>You'll only see your account's games. What you played here comes back when you sign out.</span></button>
     </div>
     <section class="profile" aria-label="Your profile">
       <img id="career-emblem" alt="">
@@ -528,14 +528,28 @@
       <h3>Sign-in methods</h3>
       <ul id="account-linked"></ul>
       <div class="leave">
-        <button type="button" class="pill" id="account-sign-out">Sign out</button>
-        <button type="button" class="pill" id="account-sign-out-all">Sign out everywhere</button>
-        <button type="button" class="link" id="account-delete">Delete account</button>
+        <button type="button" class="pill" data-confirms="confirm-sign-out">Sign out</button>
+        <button type="button" class="pill" data-confirms="confirm-sign-out-all">Sign out everywhere</button>
+        <button type="button" class="link" id="account-delete" data-confirms="confirm-delete">Delete account</button>
       </div>
-      <div id="account-confirm" hidden>
+      <div class="leave-confirm" id="confirm-sign-out" hidden>
+        <p><strong>Sign out?</strong> Your account's games leave this browser. They come back when you sign in again.</p>
+        <div class="actions">
+          <button type="button" class="pill filled" data-stays>Stay signed in</button>
+          <button type="button" class="pill danger" id="account-sign-out">Sign out</button>
+        </div>
+      </div>
+      <div class="leave-confirm" id="confirm-sign-out-all" hidden>
+        <p><strong>Sign out everywhere?</strong> You'll be signed out on every device, including this one. Your games stay saved in your account.</p>
+        <div class="actions">
+          <button type="button" class="pill filled" data-stays>Stay signed in</button>
+          <button type="button" class="pill danger" id="account-sign-out-all">Sign out everywhere</button>
+        </div>
+      </div>
+      <div class="leave-confirm" id="confirm-delete" hidden>
         <p><strong>Delete your account?</strong> Your saved games, name and sign-in are deleted for good. The games in this browser stay here.</p>
         <div class="actions">
-          <button type="button" class="pill filled" id="account-keep">Keep it</button>
+          <button type="button" class="pill filled" data-stays>Keep it</button>
           <button type="button" class="pill danger" id="account-delete-yes">Delete account</button>
         </div>
       </div>
@@ -721,7 +735,7 @@
   <script src="player.js?v=14"></script>
   <script src="wheel.js?v=6"></script>
   <script src="game.js?v=131"></script>
-  <script src="account.js?v=15"></script>
+  <script src="account.js?v=16"></script>
   <script src="bullethell.js?v=96"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>

@@ -451,13 +451,19 @@
   }
   onPress("account-sign-out", () => signOut(false));
   onPress("account-sign-out-all", () => signOut(true));
-  const confirmDelete = on => {
-    document.querySelector("#stats .leave").hidden = on;
-    $("account-confirm").hidden = !on;
-    if (on) $("account-keep").focus();
-  };
-  $("account-delete").addEventListener("click", () => confirmDelete(true));
-  $("account-keep").addEventListener("click", () => confirmDelete(false));
+  // Signing out and deleting ask first, in place of their buttons.
+  function confirmLeaving(id) {
+    document.querySelector("#stats .leave").hidden = !!id;
+    for (const box of document.querySelectorAll(".leave-confirm")) box.hidden = box.id !== id;
+    if (!id) return;
+    document.querySelector(`#${id} [data-stays]`).focus();
+    $(id).scrollIntoView({ block: "nearest" });
+  }
+  for (const button of document.querySelectorAll("[data-confirms]")) {
+    const id = button.dataset.confirms;
+    button.addEventListener("click", () => { say(""); confirmLeaving(id); });
+    document.querySelector(`#${id} [data-stays]`).addEventListener("click", () => { say(""); confirmLeaving(); button.focus(); });
+  }
   onPress("account-delete-yes", async () => {
     await ask("/api/account/delete", {});
     // The games stay here as a guest's, since they may be the only copy left. Any that were kept separate join them.
@@ -465,7 +471,7 @@
     switched();
     location.reload();
   });
-  $("stats").addEventListener("close", () => { confirmDelete(false); say(""); });
+  $("stats").addEventListener("close", () => { confirmLeaving(); say(""); });
 
   /* ---------- The leaderboard ---------- */
 
