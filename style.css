@@ -672,11 +672,11 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 .who-count:empty { display: none; }
 .guess.skipped > .who { grid-column: 1 / -1; padding: 10px 12px; background: linear-gradient(var(--row), var(--row)), var(--panel); color: var(--muted); font-weight: 500; }
 
-/* Right and wrong: a fill and a brighter edge, like the score blocks */
-.hit { --fill: #18806a; --side-line: var(--green); color: #fff; }
-.partial { --fill: var(--partial); --side-line: #fff0c0; color: #0f1920; }
-.miss { --fill: var(--wrong); --side-line: var(--red); color: #fff; }
-.tile { position: relative; display: grid; align-content: center; padding: 10px 8px 10px 12px; background: var(--fill, var(--panel)); box-shadow: inset 3px 0 var(--side-line, var(--row)); font-weight: 700; line-height: 1.3; }
+/* Right and wrong */
+.hit { --fill: #18806a; color: #fff; }
+.partial { --fill: var(--partial); color: #0f1920; }
+.miss { --fill: var(--wrong); color: #fff; }
+.tile { position: relative; display: grid; align-content: center; padding: 10px 8px 10px 12px; background: var(--fill, var(--panel)); font-weight: 700; line-height: 1.3; }
 .tile-value { overflow-wrap: anywhere; }
 .tile-value img { width: 1.1em; height: 1.1em; margin-right: 0.25em; vertical-align: middle; }
 .tile-mark + .tile-value:not(:last-child) { padding-right: 20px; } /* clear of the mark in tall boxes */
@@ -753,7 +753,7 @@ footer .links :is(button, a):hover { color: var(--text); }
 /* Dialogs */
 dialog { width: min(460px, 100% - 24px); margin: auto; padding: 0 20px 20px; border: 0; background-color: var(--bar); color: inherit; }
 dialog::backdrop { background: rgb(8 13 17 / 0.75); }
-dialog h2 { margin: 1px -20px 16px; padding: 12px 20px; border-left: 3px solid var(--accent); background: var(--row); font-size: 1.5rem; }
+dialog h2 { margin: 1px -20px 16px; padding: 12px 20px; background: var(--row); font-size: 1.5rem; }
 dialog h3 { margin-top: 20px; color: var(--label); }
 dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
 #bh-lock { padding-top: 20px; }
@@ -886,7 +886,7 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 
 /* Player card, after a win: a player intro with the verdict in the green of a correct tile */
 .rank-confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
-#reward-verdict { margin-bottom: 0; border-color: var(--green); background: #18806a; color: #fff; }
+#reward-verdict { margin-bottom: 0; background: #18806a; color: #fff; }
 #reward-verdict:focus { outline: none; }
 /* A plain close button on the strip. The title leaves room for it, and shrinks to fit if it has to. */
 .reward-top { position: relative; }
@@ -896,7 +896,7 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 .reward-top button:hover { opacity: 1; }
 .reward-top:has(.gave-up) button { color: inherit; }
 #reward-title { display: block; white-space: nowrap; }
-#reward-verdict.gave-up { border-color: var(--line); background: var(--solid); color: var(--text); }
+#reward-verdict.gave-up { background: var(--solid); color: var(--text); }
 .pro { display: grid; grid-template-columns: clamp(112px, 36%, 160px) minmax(0, 1fr); align-items: center; gap: 14px; margin-inline: -20px; padding-right: 20px; border-bottom: 1px solid var(--line); background: var(--row); }
 .pro .face { grid-area: auto; aspect-ratio: 1; background: none; }
 .pro .face img, .pro .face:empty::after { height: 100%; }
@@ -1190,13 +1190,13 @@ body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the p
 .home-heads { font-weight: 700; font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; color: rgb(255 255 255 / 0.55); }
 .home-heads span { padding-left: 2px; overflow: hidden; }
 .home-row { height: 66px; }
-.home-row > * { border-left: 3px solid var(--edge); background: var(--fill); }
-.home-row .h { --fill: #18806a; --edge: #4be9c3; }
-.home-row .p { --fill: #d9bf7d; --edge: #fff0c0; }
-.home-row .m { --fill: #7b2f3c; --edge: #f5495d; }
+.home-row > * { background: var(--fill); }
+.home-row .h { --fill: #18806a; }
+.home-row .p { --fill: #d9bf7d; }
+.home-row .m { --fill: #7b2f3c; }
 .home-row:nth-child(2) { opacity: 0.55; }
 .home-row:nth-child(3) { opacity: 0.8; }
-.home-face { position: relative; display: grid; place-items: end stretch; overflow: hidden; border: 0 !important; background: rgb(255 255 255 / 0.14) !important; }
+.home-face { position: relative; display: grid; place-items: end stretch; overflow: hidden; background: rgb(255 255 255 / 0.14) !important; }
 .home-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .home-face span { position: relative; padding: 12px 5px 3px 6px; background: linear-gradient(transparent, rgb(8 13 17 / 0.9) 60%); font-weight: 700; font-size: 12px; }
 @media (max-width: 639px) {
@@ -1573,9 +1573,9 @@ dialog.sheet {
 #account-linked .discord img { background: #5865f2; }
 #account-linked small { color: var(--good); font-size: 0.875rem; font-weight: 700; }
 #account-linked .pill { min-height: 34px; }
-.leave { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; }
+.leave { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
 .leave[hidden] { display: none; }
-#account-delete { color: var(--muted); }
+#account-delete { margin-left: auto; color: var(--muted); }
 #account-confirm { margin-top: 20px; padding: 14px; border-left: 3px solid var(--red); background: var(--row); }
 #stats .danger { background: var(--wrong); color: #fff; }
 #stats .danger:hover { filter: brightness(1.15); }

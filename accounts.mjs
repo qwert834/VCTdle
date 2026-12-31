@@ -169,6 +169,12 @@ async function signOut(request, db) {
   return json({ signedIn: false }, 200, { "Set-Cookie": cookie(SESSION, "", 0) });
 }
 
+// Ends every session of the account, on every device, including the one asking.
+async function signOutEverywhere(account, db) {
+  await db.prepare("DELETE FROM sessions WHERE account = ?").bind(account.id).run();
+  return json({ signedIn: false }, 200, { "Set-Cookie": cookie(SESSION, "", 0) });
+}
+
 /* ---------- The account ---------- */
 
 async function describe(account, env) {
@@ -195,13 +201,14 @@ async function update(account, body, env) {
   if (typeof board !== "boolean") return json({ error: "Bad request" }, 400);
   if (board && account.board === -1) return json({ error: "Your name was removed from the leaderboard. Contact us if you think that's a mistake." }, 403);
   let clean = account.name;
-  if (name !== undefined) {
+  if (name === null) clean = null; // taken away: listed as Anonymous
+  else if (name !== undefined) {
     clean = typeof name === "string" ? name.normalize("NFKC").trim() : "";
     if (!NAME.test(clean)) return json({ error: "Use 3 to 20 letters or numbers. Single spaces, dots, dashes and underscores can go in between." }, 400);
     if (reserved(clean)) return json({ error: "That name is reserved. Pick another one." }, 400);
     if (offensive(clean)) return json({ error: "That name isn't allowed. Pick another one." }, 400);
   }
-  if (body.board === true && !clean) return json({ error: "Pick a name first." }, 400);
+  if (body.board === true && !clean && name !== null) return json({ error: "Pick a name first." }, 400);
   try {
     await env.RESULTS.prepare("UPDATE accounts SET name = ?, board = CASE board WHEN -1 THEN -1 ELSE ? END, picture = ?, banner = ? WHERE id = ?")
       .bind(clean, Number(board), picture, banner, account.id).run();
@@ -209,6 +216,7 @@ async function update(account, body, env) {
     if (/UNIQUE/i.test(String(error?.message))) return json({ error: "Someone already has that name." }, 409);
     throw error;
   }
+  forgetLeaderboard(); // so that they see their own change
   return json(await describe({ ...account, name: clean, picture, banner, board: account.board === -1 ? -1 : Number(board) }, env));
 }
 
@@ -217,7 +225,15 @@ async function remove(account, db) {
   await db.batch(["account_games", "sessions", "identities"].map(table =>
     db.prepare(`DELETE FROM ${table} WHERE account = ?`).bind(account.id))
     .concat(db.prepare("DELETE FROM accounts WHERE id = ?").bind(account.id)));
+  forgetLeaderboard();
   return json({ deleted: true }, 200, { "Set-Cookie": cookie(SESSION, "", 0) });
+}
+
+// Whether the account that a browser's games belong to is still there. If it isn't, the browser has to keep them.
+// Only that account's own browsers know its id, which is random.
+async function exists({ id }, db) {
+  if (typeof id !== "string") return json({ error: "Bad request" }, 400);
+  return json({ exists: !!await db.prepare("SELECT 1 AS found FROM accounts WHERE id = ?").bind(id).first() });
 }
 
 /* ---------- Saved games ---------- */
@@ -250,14 +266,17 @@ export function checkGame(game, puzzle) {
 // that it's yours: the standings only show a hash. If both finished a puzzle, the account's own result stands.
 async function claim(account, player, db, puzzles) {
   if (player === account.player || await db.prepare("SELECT 1 AS taken FROM accounts WHERE player = ?").bind(player).first()) return account.player;
+  const ids = JSON.stringify(puzzles.map(p => p.id));
   if (!account.claimed) {
-    // A new account simply takes over the browser's id, so its rank carries straight on.
-    const taken = await db.prepare("UPDATE OR IGNORE accounts SET player = ?, claimed = 1 WHERE id = ? AND claimed = 0 RETURNING player")
-      .bind(player, account.id).first();
+    // A new account simply takes over the browser's id, so its rank carries straight on. One that has been played on
+    // keeps its own id, or its results would be left behind, and the browser's are moved to it below.
+    const played = ["results", "starts"].map(table => `NOT EXISTS (SELECT 1 FROM ${table} WHERE player = accounts.player
+      AND puzzle IN (SELECT value FROM json_each(?3)))`).join(" AND ");
+    const taken = await db.prepare(`UPDATE OR IGNORE accounts SET player = ?1, claimed = 1 WHERE id = ?2 AND claimed = 0 AND ${played} RETURNING player`)
+      .bind(player, account.id, ids).first();
     if (taken) return taken.player;
     account = await db.prepare("SELECT * FROM accounts WHERE id = ?").bind(account.id).first();
   }
-  const ids = JSON.stringify(puzzles.map(p => p.id));
   const mine = "player = ?2 AND puzzle IN (SELECT value FROM json_each(?3))";
   await db.batch([
     `UPDATE OR IGNORE picks SET player = ?1 WHERE ${mine}
@@ -335,26 +354,44 @@ export async function refuseResult(request, env) {
 /* ---------- The leaderboard ---------- */
 
 const BOARD_SIZE = 100, RADIANT = 9;
-// The top Radiant players, in Career's order. Scores refresh with Career, about every 15 minutes. Names are read each
-// time, so hiding one takes effect at once. Guests and players who hide theirs have no name, picture or banner here:
-// the page calls them Anonymous. you is the place on this list of whoever is asking, which only they are told. A guest
-// asks with their browser's random id in a header.
-async function leaderboard(request, env) {
-  if (request.method !== "GET") return json({ error: "Use GET" }, 405);
-  const [{ data }, { results }, mine] = await Promise.all([
-    careerSnapshot(env.RESULTS, env.SCHEDULE.puzzles, Date.now()),
-    env.RESULTS.prepare(`SELECT id, CASE board WHEN 1 THEN name END AS name, CASE WHEN board = 1 AND name IS NOT NULL THEN picture END AS picture,
-      CASE WHEN board = 1 AND name IS NOT NULL THEN banner END AS banner FROM accounts WHERE board >= 0`).all(),
-    signedIn(request, env.RESULTS),
-  ]);
+const BOARD_SPARE = 20; // looked up as well, to fill the places of accounts removed since the standings were made
+const BOARD_AGE = 30_000;
+// Everyone gets the same list, so each running copy of the Worker keeps it for a while instead of reading the
+// database for every visitor. Only finished lists are kept: Workers can't share a request that's still going.
+let kept;
+export const forgetLeaderboard = () => { kept = undefined; };
+
+// The top Radiant players, in Career's order. Scores refresh with Career, about every 15 minutes, and names within
+// BOARD_AGE. Guests and players who hide theirs have no name, picture or banner here: the page calls them Anonymous.
+async function standings(env) {
+  if (kept && Date.now() < kept.until) return kept;
+  const { data } = await careerSnapshot(env.RESULTS, env.SCHEDULE.puzzles, Date.now());
+  const ranked = data.accounts.map(([id, played], i) => ({ id, played, tag: data.top[i][3] }));
+  const top = ranked.slice(0, BOARD_SIZE + BOARD_SPARE).flatMap(({ id }) => id ?? []);
+  const { results } = await env.RESULTS.prepare(`SELECT id, CASE board WHEN 1 THEN name END AS name,
+    CASE WHEN board = 1 AND name IS NOT NULL THEN picture END AS picture,
+    CASE WHEN board = 1 AND name IS NOT NULL THEN banner END AS banner
+    FROM accounts WHERE id IN (SELECT value FROM json_each(?)) AND board >= 0`).bind(JSON.stringify(top)).all();
   const shown = new Map(results.map(({ id, ...row }) => [id, row]));
   const guest = { name: null, picture: null, banner: null };
   // An account that isn't shown was removed from the leaderboard by us, or deleted.
-  const listed = data.accounts.map(([id, played], i) => ({ id, played, tag: data.top[i][3] })).filter(({ id }) => !id || shown.has(id));
-  const players = listed.slice(0, BOARD_SIZE).map(({ id, played }, i) => ({ ...(id ? shown.get(id) : guest), place: i + 1, level: RADIANT, played }));
+  const gone = new Set(top.filter(id => !shown.has(id)));
+  const listed = ranked.filter(({ id }) => !gone.has(id));
+  const players = listed.slice(0, BOARD_SIZE).map(({ id, played }, i) =>
+    ({ ...(id ? shown.get(id) : guest), place: i + 1, level: RADIANT, played }));
+  kept = { until: Date.now() + BOARD_AGE, listed, players };
+  return kept;
+}
+
+// you is the place on this list of whoever is asking, which only they are told. A guest asks with their browser's
+// random id in a header.
+async function leaderboard(request, env) {
+  if (request.method !== "GET") return json({ error: "Use GET" }, 405);
+  if (!await allowed(env, "board " + connection(request))) return json({ error: "Too many requests. Try again in a minute." }, 429);
+  const [{ listed, players }, mine] = await Promise.all([standings(env), signedIn(request, env.RESULTS)]);
   const player = request.headers.get("X-VCTdle-Player") ?? "";
   const tag = !mine && PLAYER.test(player) ? await tagOf(player) : null;
-  const you = listed.findIndex(row => mine ? row.id === mine.id : !row.id && row.tag === tag) + 1;
+  const you = mine?.board < 0 ? 0 : listed.findIndex(row => mine ? row.id === mine.id : !row.id && row.tag === tag) + 1;
   return json({ total: listed.length, players, ...(you && { you }) });
 }
 
@@ -382,17 +419,20 @@ export async function accounts(request, env) {
       const account = await signedIn(request, db);
       return json(account ? await describe(account, env) : { providers: offered(env), signedIn: false });
     }
-    if (!["/api/account", "/api/account/sync", "/api/account/delete", "/api/auth/logout"].includes(path)) return json({ error: "Not found" }, 404);
+    if (!["/api/account", "/api/account/sync", "/api/account/exists", "/api/account/delete", "/api/auth/logout", "/api/auth/logout-all"].includes(path)) return json({ error: "Not found" }, 404);
     if (request.method !== "POST") return json({ error: "Use POST" }, 405);
     // The cookie is SameSite=Lax too, but only our own pages may change anything.
     if (request.headers.get("Origin") !== url.origin) return json({ error: "Access denied" }, 403);
     if (path === "/api/auth/logout") return await signOut(request, db);
     const account = await signedIn(request, db);
     if (!account) return json({ error: "Sign in again" }, 401);
+    // Before the limit, so that someone with a stolen session can't use it up to stay signed in
+    if (path === "/api/auth/logout-all") return await signOutEverywhere(account, db);
     if (!await allowed(env, "account " + account.id)) return json({ error: "Too many requests. Try again in a minute." }, 429);
     if (path === "/api/account/delete") return await remove(account, db);
     const body = await readBody(request);
     if (!body) return json({ error: "Bad request" }, 400);
+    if (path === "/api/account/exists") return await exists(body, db);
     return path === "/api/account/sync" ? await sync(account, body, env) : await update(account, body, env);
   } catch (error) {
     console.error("Accounts: " + error.message);
