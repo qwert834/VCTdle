@@ -220,11 +220,14 @@ async function update(account, body, env) {
   return json(await describe({ ...account, name: clean, picture, banner, board: account.board === -1 ? -1 : Number(board) }, env));
 }
 
-// Finished games stay in the totals, like any browser's, but nothing connects them to a person any more.
+// Finished games stay in the totals, like any browser's, but nothing connects them to a person any more. If we removed
+// the player from the leaderboard, their results stay off it.
 async function remove(account, db) {
-  await db.batch(["account_games", "sessions", "identities"].map(table =>
-    db.prepare(`DELETE FROM ${table} WHERE account = ?`).bind(account.id))
-    .concat(db.prepare("DELETE FROM accounts WHERE id = ?").bind(account.id)));
+  await db.batch([
+    db.prepare("INSERT OR REPLACE INTO left_out (player, why) SELECT player, 'removed' FROM accounts WHERE id = ? AND board = -1").bind(account.id),
+    ...["account_games", "sessions", "identities"].map(table => db.prepare(`DELETE FROM ${table} WHERE account = ?`).bind(account.id)),
+    db.prepare("DELETE FROM accounts WHERE id = ?").bind(account.id),
+  ]);
   forgetLeaderboard();
   return json({ deleted: true }, 200, { "Set-Cookie": cookie(SESSION, "", 0) });
 }
@@ -267,6 +270,9 @@ export function checkGame(game, puzzle) {
 async function claim(account, player, db, puzzles) {
   if (player === account.player || await db.prepare("SELECT 1 AS taken FROM accounts WHERE player = ?").bind(player).first()) return account.player;
   const ids = JSON.stringify(puzzles.map(p => p.id));
+  // Someone we removed from the leaderboard stays off it when they come back with a new account.
+  const stayRemoved = db.prepare(`UPDATE accounts SET board = -1, name = NULL WHERE id = ?
+    AND EXISTS (SELECT 1 FROM left_out WHERE player = ? AND why = 'removed')`).bind(account.id, player);
   if (!account.claimed) {
     // A new account simply takes over the browser's id, so its rank carries straight on. One that has been played on
     // keeps its own id, or its results would be left behind, and the browser's are moved to it below. So does one that
@@ -277,6 +283,8 @@ async function claim(account, player, db, puzzles) {
       AND (SELECT COUNT(*) FROM sessions WHERE account = ?2) < 2 RETURNING player`)
       .bind(player, account.id, ids).first();
     if (taken) {
+      // From here on the account itself says whether this player is left out.
+      await db.batch([stayRemoved, db.prepare("DELETE FROM left_out WHERE player = ?").bind(player)]);
       forgetLeaderboard(); // so that their name shows at once
       return taken.player;
     }
@@ -299,6 +307,10 @@ async function claim(account, player, db, puzzles) {
       ON CONFLICT (player) DO UPDATE SET lifted = 1`, account.player, tag, player],
     ["INSERT OR IGNORE INTO ban_reviews (player, tag, found) SELECT ?, ?, datetime('now') FROM bans WHERE player = ? AND lifted = 0", account.player, tag, player],
   ].map(([sql, ...values]) => db.prepare(sql).bind(...values)));
+  // Results for puzzles that both had finished are still under the browser's id. They stay in the totals, but don't
+  // hold a second place.
+  await db.batch([stayRemoved, db.prepare("INSERT OR REPLACE INTO left_out (player, why) VALUES (?, 'joined')").bind(player)]);
+  forgetLeaderboard();
   return account.player;
 }
 
@@ -385,8 +397,8 @@ async function standings(env) {
     CASE WHEN board = 1 AND name IS NOT NULL THEN banner END AS banner
     FROM accounts WHERE player IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(data.radiant.map(([player]) => player))).all();
   const owners = new Map(results.map(row => [row.player, row]));
-  const listed = data.radiant.map(([player, played], i) => ({ played, tag: data.top[i][3], owner: owners.get(player) }))
-    .filter(({ owner }) => !(owner?.board < 0)) // removed from the leaderboard by us
+  const listed = data.radiant.map(([player, played]) => ({ played, player, owner: owners.get(player) }))
+    .filter(({ owner }) => !(owner?.board < 0)) // removed by us since the standings were made
     .map(({ owner, ...row }) => ({ ...row, id: owner?.id ?? null, name: owner?.name ?? null, picture: owner?.picture ?? null, banner: owner?.banner ?? null }));
   const players = listed.map(({ name, picture, banner, played }, i) => ({ name, picture, banner, place: i + 1, level: RADIANT, played }));
   kept = { until: Date.now() + BOARD_AGE, listed, players };
@@ -400,8 +412,7 @@ async function leaderboard(request, env) {
   if (!await allowed(env, "board " + connection(request))) return json({ error: "Too many requests. Try again in a minute." }, 429);
   const [{ listed, players }, mine] = await Promise.all([standings(env), signedIn(request, env.RESULTS)]);
   const player = request.headers.get("X-VCTdle-Player") ?? "";
-  const tag = !mine && PLAYER.test(player) ? await tagOf(player) : null;
-  const you = mine?.board < 0 ? 0 : listed.findIndex(row => mine ? row.id === mine.id : !row.id && row.tag === tag) + 1;
+  const you = mine?.board < 0 ? 0 : listed.findIndex(row => mine ? row.id === mine.id : !row.id && row.player === player) + 1;
   return json({ total: listed.length, players, ...(you && { you }) });
 }
 

@@ -105,8 +105,8 @@ globalThis.VCTRules = (() => {
     if (level === 9 && top) {
       // Ties go to more puzzles finished on release day, then to whoever got there first. A score that is
       // newer than the standings waits behind its ties until the next refresh.
-      const own = top.findIndex(([s, , , t]) => t === tag && s === rankScore);
-      ahead = own >= 0 ? own : top.filter(([s, d, , t]) => t !== tag && (s < rankScore || s === rankScore && d >= daily)).length;
+      const own = top.findIndex(([s, , t]) => t === tag && s === rankScore);
+      ahead = own >= 0 ? own : top.filter(([s, d, t]) => t !== tag && (s < rankScore || s === rankScore && d >= daily)).length;
     }
     return { score, level, percent: 100 * beaten / total, ...(level === 9 && { placement: ahead + 1 }) };
   }

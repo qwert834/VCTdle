@@ -12,6 +12,15 @@ CREATE TABLE IF NOT EXISTS accounts (
   banner TEXT, -- a map in intel.js
   created TEXT NOT NULL DEFAULT (datetime('now'))
 );
+-- Finds the ones we removed without reading every account.
+CREATE INDEX IF NOT EXISTS accounts_removed ON accounts (player) WHERE board = -1;
+
+-- Players without an account who never get a rank or a place. joined is a browser whose results moved to an account, so
+-- that one person doesn't hold two places. removed is someone we removed from the leaderboard who deleted their account.
+CREATE TABLE IF NOT EXISTS left_out (
+  player TEXT PRIMARY KEY,
+  why TEXT NOT NULL CHECK (why IN ('joined', 'removed'))
+) WITHOUT ROWID;
 
 -- The Discord and Google users that can sign in to an account. subject is the id the provider gives them.
 CREATE TABLE IF NOT EXISTS identities (

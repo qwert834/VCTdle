@@ -506,10 +506,10 @@
     }
     return id;
   };
-  // How the standings name this browser, without giving away its id. Matches tagOf() in analytics.mjs.
-  async function playerTag() {
+  // How these standings name this browser, without giving away its id. Matches tagOf() in analytics.mjs.
+  async function playerTag(salt = "") {
     try {
-      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(playerId())));
+      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + playerId())));
       return [...hash.subarray(0, 8)].map(b => b.toString(16).padStart(2, "0")).join("");
     } catch { return ""; } // Only secure pages can hash.
   }
@@ -1027,9 +1027,11 @@
     try {
       await sending;
       if (request.signal.aborted) return;
-      const [data, tag, banned] = await Promise.all([careerStandings(saves, request.signal), playerTag(), askBan()]);
+      const [data, banned] = await Promise.all([careerStandings(saves, request.signal), askBan()]);
       if (request.signal.aborted) return;
       const { means, standings, provisional } = data;
+      const tag = await playerTag(standings?.salt);
+      if (request.signal.aborted) return;
       markOut(!!standings?.out?.includes(tag));
       const rank = standings && rules.careerRank(saves, { ...standings, banned: !!banned }, tag);
       const summary = provisional ? rules.careerRank(saves, { means, groups: [] }) : rank;
