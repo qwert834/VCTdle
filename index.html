@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=3"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=224">
+  <link rel="stylesheet" href="style.css?v=225">
   <link rel="stylesheet" href="player.css?v=12">
 </head>
 <body>
@@ -261,6 +261,34 @@
     </footer>
   </main>
 
+  <!-- For cheaters, two days after a ban. First of the dialogs, so that account.js waits for it to close. -->
+  <dialog id="ban" aria-labelledby="ban-title" aria-describedby="ban-text">
+    <form method="dialog">
+      <button class="ban-back"><svg viewBox="0 0 26 44" aria-hidden="true"><path d="M23 2 3 22l20 20" stroke-width="4"/><path d="M24 11 13 22l11 11" stroke-width="2"/></svg>Back</button>
+      <svg class="ban-logo" viewBox="0 0 204 273" aria-hidden="true"><path d="M44 0h115q5 0 7 4l4 16-68 154L33 20l7-16q1-4 4-4ZM14 100l88 128 88-128 14 62q0 5-3 8L107 270q-5 5-10 0L3 170q-3-3-3-8Z"/></svg>
+      <h2 id="ban-title">Cheater detected</h2>
+      <div id="ban-text">
+        <h3>Match terminated</h3>
+        <p>Your account has lost Radiant eligibility for suspected cheating.</p>
+      </div>
+      <div class="ban-actions">
+        <button class="ban-button" autofocus>Continue</button>
+        <button type="button" class="ban-button" id="ban-appeal">Appeal ban</button>
+      </div>
+      <p class="ban-contact">Ban ID <span id="ban-id"></span></p>
+    </form>
+  </dialog>
+  <dialog id="appeal" aria-labelledby="appeal-title">
+    <h2 id="appeal-title">Appeal ban</h2>
+    <form id="appeal-form">
+      <label for="appeal-message">Why should we lift this ban? You can send one message.</label>
+      <textarea id="appeal-message" rows="6" maxlength="1000" required autofocus></textarea>
+      <p id="appeal-note" role="alert"></p>
+      <button type="button" class="pill" id="appeal-cancel">Cancel</button>
+      <button class="pill filled" id="appeal-send">Send</button>
+    </form>
+  </dialog>
+
   <dialog id="help" aria-labelledby="help-title">
     <h2 id="help-title">How to play</h2>
     <ol>
@@ -319,7 +347,7 @@
     </div>
     <ul>
       <li><strong>Keep your games</strong> Sign in with Discord or Google to have your games, streak and rank on every device.</li>
-      <li><strong>Climb the leaderboard</strong> Finish 5 puzzles to get a place. You can stay anonymous.</li>
+      <li><strong>Climb the leaderboard</strong> Reach Radiant to get a place in the top 100. Sign in to show your name.</li>
       <li><strong>Pick your look</strong> Choose an agent and a map for your profile.</li>
       <li><strong>Radiant requirements</strong> Be top 500 with 70% of all puzzles finished, plus 5 daily puzzles finished on the day they came out.</li>
     </ul>
@@ -340,10 +368,11 @@
       <h3>Your profile</h3>
       <ul>
         <li data-accounts hidden><strong>Accounts</strong> Sign in with Discord or Google to keep your games, streak and rank on every device.</li>
-        <li data-accounts hidden><strong>Leaderboard</strong> See how you rank against other players with an account. Turn on Anonymous to hide your profile.</li>
+        <li data-accounts hidden><strong>Leaderboard</strong> See the top 100 Radiant players. Sign in to show your name, or stay Anonymous.</li>
         <li data-accounts hidden><strong>Pictures and banners</strong> Pick an agent and a map for your profile.</li>
         <li><strong>Career</strong> Your stats now open from the profile button, with every past puzzle under Full career.</li>
         <li><strong>Radiant requirements</strong> Be top 500 with 70% of all puzzles finished, plus 5 daily puzzles finished on the day they came out.</li>
+        <li><strong>Anti-cheat</strong> Radiant players caught cheating lose Radiant, and can appeal.</li>
         <li><strong>Start screen</strong> A new menu opens Archive, How to play, Career and Patch Notes, with your profile and rank beside it.</li>
       </ul>
     </section>
@@ -402,15 +431,15 @@
 
   <dialog id="privacy" class="page" aria-labelledby="privacy-title">
     <h2 id="privacy-title" tabindex="-1" autofocus>Privacy Policy</h2>
-    <p class="updated">Last updated December 27, 2026</p>
+    <p class="updated">Last updated December 30, 2026</p>
     <p>You can play without an account. Here is everything that touches your data.</p>
     <h3>What the game saves</h3>
     <p>Your guesses, streak, stats, clip volume and whether you picked light or night mode are saved in your browser's local storage, on your device. Only which puzzles you start, the result of each finished game, whether you share it, whether you came from a shared link, which buttons you use to open Career, whether you are shown or press Play Another Puzzle, whether you play Wingman's bullet hell and basic visit counts are sent, as described below. Clear your browser's site data to delete them.</p>
     <h3>Results we keep</h3>
-    <p>When you make your first guess or skip, the game tells us which puzzle you started. When you finish a puzzle, it sends us which puzzle it was, how many guesses it took, whether you solved it and which pros you guessed. When you press Share Result, it tells us which puzzle you shared, but not where you share it. The link in a shared result is marked, so when you first open one, the game tells us that and which puzzle it was for, but not who shared it. The first time you open Career with each button, the game tells us which button you used. The game reports the first time the player card offers Play Another Puzzle and the first time you press it. When you play Wingman's bullet hell, it tells us once a day that you played, but not your score. All of these come with a random code your browser makes up so each game counts once. We use them to show how hard each puzzle is and how many people guessed each pro, and to see how many people finish, share, keep a streak, open Career, come back on later days, find us through a shared link or play the bullet hell. They include no name, account or IP address, and nothing links them to you. To stop spam, we limit how many of these can come from one IP address each minute, but we don't save the address.</p>
+    <p>When you make your first guess or skip, the game tells us which puzzle you started. When you finish a puzzle, it sends us which puzzle it was, how many guesses it took, whether you solved it and which pros you guessed. When you press Share Result, it tells us which puzzle you shared, but not where you share it. The link in a shared result is marked, so when you first open one, the game tells us that and which puzzle it was for, but not who shared it. The first time you open Career with each button, the game tells us which button you used. The game reports the first time the player card offers Play Another Puzzle and the first time you press it. When you play Wingman's bullet hell, it tells us once a day that you played, but not your score. All of these come with a random code your browser makes up so each game counts once. We use them to show how hard each puzzle is and how many people guessed each pro, and to see how many people finish, share, keep a streak, open Career, come back on later days, find us through a shared link or play the bullet hell. We also check results for cheating, and suspicious ones may not count in the rankings. If we ban a player from Radiant, we save the random code, the date, a ban ID and the message if you appeal, and the game asks us whether its code is banned. They include no name, account or IP address, and nothing links them to you. To stop spam, we limit how many of these can come from one IP address each minute, but we don't save the address.</p>
     <h3>Accounts</h3>
     <p>Signing in is optional. When you sign in with Discord or Google, they tell us an ID for you, and that ID is all we keep from them. We don't ask for your email, and we don't keep your name or picture. With your account we save your games (your guesses and results), the random code described above, when you joined and, if you choose them, a public name and the agent and map on your profile.</p>
-    <p>If you have an account and have finished five puzzles, the public leaderboard lists your rank and number of puzzles played. Saving a public name shows your name, picture and banner by default. Turn on Anonymous to hide them. To leave the leaderboard completely, delete your account.</p>
+    <p>If you are one of the top 100 Radiant players, the public leaderboard lists your rank and number of puzzles played. Without an account you are listed as Anonymous, and the game sends your random code to find your own place. With an account, saving a public name shows your name, picture and banner by default. Turn on Anonymous to hide them. Deleting your account takes these off the leaderboard, but your results can still be listed as Anonymous.</p>
     <p>You can delete your account from the Account window. That deletes your saved games, your public name, your profile choices and the ID from Discord or Google. Results you already sent stay in the puzzle totals under the random code, with nothing that connects them to you. Discord's and Google's own privacy policies cover what they do when you sign in.</p>
     <h3>Cookies and analytics</h3>
     <p>We don't use advertising trackers. If you sign in, we set one cookie that keeps you signed in for up to 180 days, and one that lasts up to 10 minutes while you sign in. Without an account we don't set any. We use Cloudflare Web Analytics to count visits. It tells us totals such as how many visits we get, which site they came from, the country, the type of device, the browser and how fast the page loads. It doesn't use cookies, and we can't see who you are from it. An ad blocker may turn it off, and the game still works.</p>
@@ -473,7 +502,7 @@
     <button type="button" class="pill" id="board-open" data-opens="leaderboard" data-accounts hidden>Leaderboard</button>
     <div id="account-out" hidden>
       <h3 id="account-pitch">Keep your career</h3>
-      <p id="account-why">Sign in to have your games, streak and rank on every device, and get a place on the leaderboard.</p>
+      <p id="account-why">Sign in to have your games, streak and rank on every device, and show your name on the leaderboard when you reach Radiant.</p>
       <div id="account-providers"></div>
       <p class="fine">Accounts are optional, and for people 13 and older. We only keep an ID from Discord or Google, not your email or name. Your chosen name, picture and banner are public on the leaderboard unless you turn on Anonymous. <button type="button" class="link" data-opens="privacy">Privacy Policy</button></p>
     </div>
@@ -581,6 +610,7 @@
     <p id="board-note" role="status"></p>
     <ol id="board-list"></ol>
     <div class="board-you">
+      <button type="button" class="pill" id="board-ban" hidden>Ban appeal</button>
       <p id="board-you"></p>
       <button type="button" class="pill" id="board-account" data-opens="stats">Account</button>
     </div>
@@ -686,12 +716,12 @@
   <script src="players.js?v=6"></script>
   <script src="puzzles.js"></script>
   <script src="intel.js?v=7"></script>
-  <script src="rules.js?v=27"></script>
+  <script src="rules.js?v=28"></script>
   <script src="difficulty.js?v=3"></script>
   <script src="player.js?v=14"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=131"></script>
-  <script src="account.js?v=15"></script>
+  <script src="game.js?v=132"></script>
+  <script src="account.js?v=16"></script>
   <script src="bullethell.js?v=96"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>

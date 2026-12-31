@@ -41,6 +41,11 @@ async function submit(request, env, key, now, headers) {
     "Set-Cookie": cookie + "=" + value + "; Max-Age=" + age + "; Path=/; HttpOnly; Secure; SameSite=Strict"
   }});
   if (form.get("action") === "logout") return redirect("", 0);
+  if (["lifted","kept"].includes(form.get("action"))) {
+    if (!(await validSession(request, key, now))) return new Response("Access denied", { status: 403, headers });
+    await decide(env.RESULTS, form.get("ban") ?? "", form.get("action"));
+    return new Response(null, { status: 303, headers: { ...headers, Location: "/analytics#appeals" } });
+  }
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   if (!(await env.LOGIN_LIMIT.limit({ key: ip })).success)
     return new Response(login("Too many attempts. Try again in a minute."), {
@@ -71,12 +76,12 @@ const firstDay = "2026-12-21";
 // Slot 1 holds the private report. Slot 2 caches aggregate career standings.
 const RANK_INTERVAL = 15 * 60_000;
 const MAX_COMPLETION_BONUS = 0.75;
-const SCORING = "placements-5-" + MAX_COMPLETION_BONUS;
+const SCORING = "placements-6-" + MAX_COMPLETION_BONUS;
 
 // Someone who already knows the answers gets even the hard puzzles on the first guess, seconds apart. A puzzle is
 // hard when under a tenth of players solve it first try. All of these must hold, so a good player keeps their
 // rank: most of at least two hard puzzles first try, a run too unlikely to be luck, and a short usual gap in
-// seconds between finishes. It is worked out again each time, so anyone can come back.
+// seconds between finishes.
 const SUSPECT = { hard: 0.1, least: 2, share: 0.65, chance: 1 / 5_000, gap: 40 };
 function suspicious(games, rates) {
   games.sort((a, b) => a[2] - b[2]);
@@ -96,44 +101,45 @@ function suspicious(games, rates) {
 }
 
 // Names a browser in the public standings without giving away its id.
-async function tagOf(player) {
+export async function tagOf(player) {
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(player)));
   return [...hash.subarray(0, 8)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
-// Counts per score, and the Radiant players in order: best score, then most puzzles finished on release day,
-// then whoever got there first. The browser finds itself by its tag.
-async function placements(ranked, released) {
-  ranked.sort((a, b) => a.score - b.score || b.daily - a.daily || a.reached - b.reached || (a.player < b.player ? -1 : 1));
+// Best score, then most puzzles finished on release day, then whoever got there first
+const inOrder = (a, b) => a.score - b.score || b.daily - a.daily || a.reached - b.reached || (a.player < b.player ? -1 : 1);
+
+// Splits off everyone who shouldn't count in other people's ranks. Someone suspicious is banned from Radiant if they
+// would be Radiant among the players who count, and is only left out, in out, if not. That part is worked out again
+// each time, so they can come back. Banned players are never in out, which is public: they are only told that they
+// lost Radiant, not that they stopped counting. lifted is 1 for someone whose ban we took back, who isn't checked again.
+async function screen(db, rows, rates, released, now) {
+  const ranked = [], left = [], caught = [];
+  for (const row of rows.sort(inOrder)) {
+    if (row.banned) continue;
+    row.radiant = isRadiant(ranked.length, row.played, row.daily, released);
+    if (row.excluded) left.push(row);
+    else if (!row.lifted && row.games && suspicious(JSON.parse(row.games), rates)) (row.radiant ? caught : left).push(row);
+    else ranked.push(row);
+  }
+  if (caught.length) {
+    const bans = await Promise.all(caught.map(async ({ player }) => ({ player, tag: await tagOf(player) })));
+    await db.prepare(`INSERT OR IGNORE INTO bans (player, tag, banned)
+      SELECT json_extract(value, '$.player'), json_extract(value, '$.tag'), ? FROM json_each(?)`).bind(stamp(now), JSON.stringify(bans)).run();
+  }
+  return { ranked, out: await Promise.all(left.map(row => tagOf(row.player))) };
+}
+
+// Counts per score, and the Radiant players in order. The browser finds itself by its tag.
+async function placements(ranked) {
   const groups = [];
   for (const row of ranked) {
     if (groups.at(-1)?.score === row.score) groups.at(-1).players++;
     else groups.push({ score: row.score, players: 1 });
   }
-  const radiant = ranked.filter((row, ahead) => isRadiant(ahead, row.played, row.daily, released));
-  const top = await Promise.all(radiant.map(async ({ score, daily, reached, player }) =>
+  const top = await Promise.all(ranked.filter(row => row.radiant).map(async ({ score, daily, reached, player }) =>
     [score, daily, reached, await tagOf(player)]));
   return { groups, top };
-}
-
-// Where the players with an account stand, for the leaderboard: account, place, rank from 1 to 9, average score as
-// Career shows it, and puzzles finished. This stays on the server,
-// because the ids would tell who is Anonymous. Radiant players come before better scores that can't be Radiant yet.
-async function accountPlaces(db, ranked, groups, bonusPerGame, released) {
-  let owners;
-  try { owners = new Map((await db.prepare("SELECT id, player FROM accounts WHERE board >= 0").all()).results.map(row => [row.player, row.id])); }
-  catch { return []; } // accounts.sql hasn't been run
-  const levels = new Map();
-  let beaten = ranked.length;
-  for (const { score, players } of groups) {
-    beaten -= players;
-    levels.set(score, Math.min(9, 1 + Math.floor(9 * beaten / ranked.length)));
-  }
-  const placed = ranked.map((row, ahead) => ({
-    ...row, level: isRadiant(ahead, row.played, row.daily, released) ? 9 : Math.min(8, levels.get(row.score)),
-  })).sort((a, b) => b.level - a.level); // keeps the order within a rank
-  return placed.flatMap(({ player, score, played, level }, i) => owners.has(player)
-    ? [[owners.get(player), i + 1, level, Number((score + bonusPerGame * played).toFixed(4)), played]] : []);
 }
 
 export async function careerSnapshot(db, puzzles, now) {
@@ -154,26 +160,30 @@ export async function careerSnapshot(db, puzzles, now) {
         SELECT puzzle, AVG(guesses) FILTER (WHERE solved = 1) AS mean, (SUM(first) + 1.0) / (COUNT(*) + 2) AS rate
         FROM plays GROUP BY puzzle
       )
-      SELECT puzzle, mean, rate, NULL AS player, NULL AS score, NULL AS daily, NULL AS reached, NULL AS played, NULL AS games, NULL AS excluded FROM means
+      SELECT puzzle, mean, rate, NULL AS player, NULL AS score, NULL AS daily, NULL AS reached, NULL AS played, NULL AS games, NULL AS excluded, NULL AS banned, NULL AS lifted FROM means
       UNION ALL
       SELECT NULL, NULL, NULL, player, ROUND(AVG(CASE WHEN solved = 1 THEN guesses - mean
           ELSE MAX(5, COALESCE(guesses - mean, 5)) END) - ?2 * COUNT(*), 8), SUM(daily), MAX(at), COUNT(*),
         CASE WHEN SUM(rate < ?3) >= ?4 AND SUM(first AND rate < ?3) >= ?5 * SUM(rate < ?3) THEN json_group_array(json_array(puzzle, first, at)) END,
-        player IN (SELECT player FROM career_exclusions)
+        player IN (SELECT player FROM career_exclusions),
+        player IN (SELECT player FROM bans WHERE lifted = 0),
+        player IN (SELECT player FROM bans WHERE lifted = 1)
       FROM plays JOIN means USING (puzzle)
       GROUP BY player HAVING COUNT(*) >= 5`).bind(JSON.stringify(dates), bonusPerGame,
         SUSPECT.hard, SUSPECT.least, SUSPECT.share)]);
-    const means = {}, rates = {}, ranked = [], out = [];
+    const means = {}, rates = {};
     for (const row of distribution.results) {
       if (row.puzzle !== null) [means[row.puzzle], rates[row.puzzle]] = [row.mean, row.rate];
     }
-    for (const row of distribution.results) {
-      if (row.puzzle !== null) continue;
-      if (row.excluded || (row.games && suspicious(JSON.parse(row.games), rates))) out.push(await tagOf(row.player));
-      else ranked.push(row);
-    }
-    const { groups, top } = await placements(ranked, dates.length);
-    const accounts = await accountPlaces(db, ranked, groups, bonusPerGame, dates.length);
+    const rows = distribution.results.filter(row => row.puzzle === null);
+    const { ranked, out } = await screen(db, rows, rates, dates.length, now);
+    const { groups, top } = await placements(ranked);
+    // For the leaderboard: the account of each player in top, or null for a guest, and their puzzles finished.
+    // This stays on the server, because the ids would tell who is Anonymous.
+    let owners = new Map();
+    try { owners = new Map((await db.prepare("SELECT id, player FROM accounts").all()).results.map(row => [row.player, row.id])); }
+    catch { /* accounts.sql hasn't been run */ }
+    const accounts = ranked.filter(row => row.radiant).map(row => [owners.get(row.player) ?? null, row.played]);
     data = { scoring: SCORING, today, means, groups, top, out, bonusPerGame, released: dates.length, accounts };
     expires = now + RANK_INTERVAL;
     await db.prepare("INSERT OR REPLACE INTO saved_report (id, made, report) VALUES (2, ?, ?)").bind(now, JSON.stringify(data)).run();
@@ -358,6 +368,31 @@ export async function savedReport(db, now = Date.now(), puzzles = [], env = {}) 
   return data;
 }
 
+// Answers an appeal. Either answer can be changed later.
+async function decide(db, tag, decision) {
+  await db.batch([
+    db.prepare("UPDATE bans SET lifted = ? WHERE tag = ? AND EXISTS (SELECT 1 FROM ban_appeals WHERE tag = bans.tag)").bind(Number(decision === "lifted"), tag),
+    db.prepare("UPDATE ban_appeals SET decision = ? WHERE tag = ?").bind(decision, tag),
+  ]);
+}
+
+// Appeals for the dashboard, unanswered first, with how the player did. Null before the table exists.
+async function banAppeals(db) {
+  try {
+    const { results } = await db.prepare(`SELECT tag, message, sent, decision, banned, player FROM ban_appeals JOIN bans USING (tag)
+      ORDER BY decision IS NOT NULL, sent DESC LIMIT 200`).all();
+    if (!results.length) return [];
+    const players = JSON.stringify(results.map(row => row.player));
+    const games = (await db.prepare(`SELECT player, COUNT(*) AS finished, SUM(solved = 1 AND guesses = 1) AS first FROM results
+      WHERE player IN (SELECT value FROM json_each(?)) GROUP BY player`).bind(players).all()).results;
+    let names = [];
+    try { names = (await db.prepare("SELECT player, name FROM accounts WHERE player IN (SELECT value FROM json_each(?))").bind(players).all()).results; }
+    catch { /* accounts.sql hasn't been run */ }
+    return results.map(({ player, ...row }) => ({ finished: 0, first: 0, ...games.find(g => g.player === player),
+      name: names.find(n => n.player === player)?.name ?? null, ...row, player: undefined }));
+  } catch { return null; }
+}
+
 export async function dashboard(request, env, schedule) {
   const headers = {
     "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow",
@@ -389,6 +424,7 @@ export async function dashboard(request, env, schedule) {
     }
     schedule = await editorData(env.RESULTS, schedule, releaseDay());
     const data = await savedReport(env.RESULTS, Date.now(), schedule.puzzles, env);
+    data.appeals = await banAppeals(env.RESULTS); // not kept with the report, so an answer shows at once
     data.activity = hourlyActivity(data, new URL(request.url).searchParams.get("day"));
     const nonce = crypto.randomUUID();
     headers["Content-Security-Policy"] += `; script-src 'nonce-${nonce}'; connect-src 'self'`;
