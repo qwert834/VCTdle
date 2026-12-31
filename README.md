@@ -187,7 +187,7 @@ node --test
 - Check clues, sound, surrender, the player card and the reveal on desktop and mobile.
 - Verify that reloads restore progress and that **Archive → Today** opens today's puzzle. Check both Career shortcuts and the history filters.
 - Confirm archive wins and defeats count toward Played, rank and the score average while streaks stay unchanged.
-- Add changes players will notice to the top of **Patch Notes** (`#patch-notes` in [index.html](index.html)), without giving away upcoming puzzles. Give the "Latest" entry its date when it goes live. For a big update, also change the popup that introduces it (`#whats-new`): its words and `data-patch`. Returning players see it once on the start screen, when accounts are on.
+- Add changes players will notice to the top of **Patch Notes** (`#patch-notes` in [index.html](index.html)), without giving away upcoming puzzles. Give the "Latest" entry its date when it goes live. For a big update, also change the popup that introduces it (`#whats-new`): its words and `data-patch`. Everyone sees it once on the start screen, new players too, when accounts are on.
 - Bump the relevant `?v=` in [index.html](index.html) when changing versioned assets.
 
 ## Deployment
