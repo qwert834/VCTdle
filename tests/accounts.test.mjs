@@ -191,9 +191,9 @@ test("games are the same on every device, and the one further along wins", async
   const { env } = fixture(t);
   const pc = visitor(env), phone = visitor(env);
   await pc.signIn("discord", "1");
-  await phone.signIn("discord", "1");
   const first = await pc.sync({ player: browser("a"), all: true, games: [{ puzzle: 1, game: win(1, 2) }, { puzzle: 2, game: wrong(3) }] });
   assert.equal(first.player, browser("a")); // the new account takes over this browser's id
+  await phone.signIn("discord", "1");
   const second = await phone.sync({ player: browser("b"), all: true, games: [{ puzzle: 1, game: wrong(9) }, { puzzle: 2, game: wrong(1) }, { puzzle: 3, game: win(3) }] });
   assert.equal(second.player, browser("a"));
   assert.deepEqual(second.games, [{ puzzle: 1, game: win(1, 2) }, { puzzle: 2, game: wrong(3) }, { puzzle: 3, game: win(3) }]);
@@ -269,6 +269,26 @@ test("adding a browser to an account that has been played on keeps the account's
   assert.deepEqual(sql.prepare("SELECT puzzle, guesses, date(finished) AS day FROM results WHERE player = ? ORDER BY puzzle").all(player)
     .map(row => [row.puzzle, row.guesses, row.day]), [[1, 1, "2026-12-01"], [2, 1, "2026-12-02"], [3, 1, "2026-12-03"], [4, 2, "2026-12-04"]]);
   assert.deepEqual(totals(), before); // nobody is counted twice
+});
+
+test("an account keeps its id when a second device joins while the first is still signed in", async t => {
+  const { sql, env } = fixture(t);
+  const first = visitor(env), second = visitor(env);
+  await first.signIn("discord", "111");
+  const { player } = await first.sync({ all: true });
+  sql.prepare("INSERT INTO results (puzzle, player, guesses, solved) VALUES (1, ?, 1, 1)").run(browser("g"));
+  await second.signIn("discord", "111");
+  assert.equal((await second.sync({ all: true, player: browser("g") })).player, player);
+
+  // The first device's page sends its next result under the id it has, and saves the game to the account.
+  const request = new Request(origin + "/api/result", { method: "POST", headers: { Cookie: [...first.jar].map(pair => pair.join("=")).join("; ") },
+    body: JSON.stringify({ puzzle: 2, player, guesses: 1, solved: true, picks: ["vlr:102"] }) });
+  assert.equal(await refuseResult(request, env), undefined);
+  assert.equal((await worker.fetch(request, env)).status, 200);
+  await first.sync({ games: [{ puzzle: 2, game: win(2) }] });
+  assert.deepEqual(sql.prepare("SELECT puzzle, player FROM results ORDER BY puzzle").all().map(row => ({ ...row })),
+    [{ puzzle: 1, player }, { puzzle: 2, player }]);
+  assert.equal(sql.prepare("SELECT players FROM totals WHERE puzzle = 2").get().players, 1);
 });
 
 test("finished games that never reached the results are recorded once", async t => {

@@ -211,18 +211,21 @@
     location.reload();
   }
 
+  const exists = async id => (await ask("/api/account/exists", { id })).exists;
   async function firstVisit() {
     const owner = read(OWNER);
     if (owner === me.id) return catchUp();
     try {
       if (owner) {
-        // Another account's games. They make room for this one's until that account is back.
-        if ((await ask("/api/account/exists", { id: owner })).exists) {
-          keepGames(owner);
-          return await adopt(true);
-        }
-        // It was deleted on another device, so this may be the only copy left: a guest's games from now on.
+        // Another account's games. They make room for this one's until that account is back. If it was deleted on
+        // another device, this may be the only copy left: a guest's games from now on.
+        if (await exists(owner)) keepGames(owner);
         localStorage.removeItem(OWNER);
+      }
+      // The same goes for games that were set aside for an account that is gone by now.
+      for (const key of Object.keys(localStorage).filter(key => key.startsWith(KEPT) && key !== KEPT + me.id)) {
+        if (await exists(key.slice(KEPT.length))) continue;
+        try { putBack(key); } catch { /* out of space: the rest stay aside */ }
       }
       const mine = localGames().length;
       if (!mine) return await adopt(true);
@@ -247,6 +250,7 @@
     if (other === $("stats")) return;
     if (other && other !== $("reward")) return other.addEventListener("close", open, { once: true });
     other?.close();
+    if (me.signedIn) fillForm();
     document.dispatchEvent(new Event("vct-account"));
   }
   // Playing today's puzzle hides Home without changing the URL.
@@ -470,6 +474,14 @@
     try { localStorage.removeItem(OWNER); putBack(GUEST); } catch { /* storage is off or full */ }
     switched();
     location.reload();
+  });
+  // Only Save changes the name and the switch, so opening the window always shows what the account has. The close
+  // event can come late, after the window is open again.
+  for (const button of document.querySelectorAll('[data-opens="stats"]')) {
+    button.addEventListener("click", () => { if (me.signedIn) fillForm(); });
+  }
+  $("account-board").addEventListener("change", () => {
+    say($("account-board").checked === !me.board ? "" : "Press Save to change this on the leaderboard.");
   });
   $("stats").addEventListener("close", () => { confirmLeaving(); say(""); });
 
