@@ -248,6 +248,21 @@ test("someone cleared in a review counts again and isn't checked again, and a mi
   await dashboard(new Request(origin+"/analytics",{method:"POST",body:new URLSearchParams({action:"clear",player:tagOf(player)}),headers:{origin,cookie}}),settings,{puzzles:[]});
   assert.match(await page(),/Reviewed \(1\)[\s\S]*Cleared · Found/);
   assert.equal(await radiant(rankNow+3600_000),true);
+  // Below Radiant there is nothing to ban them from: not listed, no button, and the server refuses it too.
+  const send = action => dashboard(new Request(origin+"/analytics",{method:"POST",body:new URLSearchParams({action,player:tagOf(player)}),headers:{origin,cookie}}),settings,{puzzles:[]});
+  sql.exec("CREATE TEMP TABLE kept AS SELECT * FROM results WHERE player = '"+player+"'");
+  sql.prepare("DELETE FROM results WHERE player = ? AND puzzle > ?").run(player,sixteen.map(p=>p.id).sort((a,b)=>a-b)[7]);
+  assert.equal(await radiant(rankNow+5000_000),false);
+  assert.doesNotMatch(await page(),/Ban from Radiant/);
+  await send("ban");
+  assert.equal(sql.prepare("SELECT lifted FROM bans").get().lifted,1);
+  sql.exec("DELETE FROM bans");
+  assert.match(await page(),/<b>0<\/b> to review/);
+  await send("ban");
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM bans").get().n,0);
+  sql.exec("INSERT OR IGNORE INTO results SELECT * FROM kept");
+  assert.equal(await radiant(rankNow+6000_000),false);
+  assert.match(await page(),/<b>1<\/b> to review[\s\S]*Ban from Radiant/);
   sql.exec("DELETE FROM bans; DROP TABLE ban_reviews");
   t.mock.method(console,"error",()=>{});
   assert.equal(await radiant(rankNow+7200_000),false);
@@ -924,7 +939,16 @@ test("a banned player can send one appeal, which analytics shows and answers", a
   await answer("lifted",cookie);
   assert.deepEqual(await state(),{ban:null,appeal:null});
   html = await page();
-  assert.match(html,/<b>0<\/b> waiting[\s\S]*Answered \(1\)[\s\S]*Ban lifted[\s\S]*Ban again/);
+  assert.match(html,/<b>0<\/b> waiting[\s\S]*Answered \(1\)[\s\S]*Ban lifted/);
+  // Only a player who is Radiant can be banned again.
+  assert.doesNotMatch(html,/Ban again/);
+  await answer("kept",cookie);
+  assert.deepEqual(await state(),{ban:null,appeal:null});
+  assert.equal(sql.prepare("SELECT decision FROM ban_appeals").get().decision,"lifted");
+  sql.prepare("UPDATE saved_report SET report = json_set(report,'$.radiant',json(?)) WHERE id = 2").run(JSON.stringify([[cheater,1]]));
+  assert.match(await page(),/Ban lifted[\s\S]*Ban again/);
+  await answer("kept",cookie);
+  assert.deepEqual(await state(),{ban:"tag1",appeal:"kept"});
   sql.exec("DROP TABLE ban_appeals");
   assert.match(await page(),/Ban appeals unavailable/);
   sql.close();

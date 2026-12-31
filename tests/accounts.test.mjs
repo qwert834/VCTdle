@@ -716,3 +716,61 @@ test("someone removed from the leaderboard can't get back on by deleting their a
   await nice.post("/api/account/delete", {});
   assert.equal(await again(), 1);
 });
+
+test("a save from another device that lands in between isn't overwritten", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
+  const { env, sql } = fixture(t);
+  const who = visitor(env);
+  await who.signIn("discord", "1");
+  await who.sync({ games: [{ puzzle: 1, game: wrong(1) }] });
+  const { id } = sql.prepare("SELECT id FROM accounts").get();
+  const prepare = env.RESULTS.prepare;
+  let between = () => sql.prepare("UPDATE account_games SET game = ? WHERE account = ?").run(JSON.stringify(win(1)), id);
+  env.RESULTS.prepare = query => {
+    if (query.startsWith("INSERT INTO account_games")) { between?.(); between = null; }
+    return prepare(query);
+  };
+  const { games } = await who.sync({ games: [{ puzzle: 1, game: wrong(3) }] });
+  assert.equal(games[0].game.finished, "Solved");
+  assert.equal(JSON.parse(sql.prepare("SELECT game FROM account_games").get().game).finished, "Solved");
+  // Nothing is saved for an account that is deleted in between.
+  between = () => sql.exec("DELETE FROM account_games; DELETE FROM accounts");
+  assert.equal((await who.post("/api/account/sync", { games: [{ puzzle: 2, game: win(2) }] })).status, 503);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM account_games").get().n, 0);
+});
+
+test("of two results for one puzzle, the one Career shows counts for rank", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
+  const { env, sql } = fixture(t);
+  const who = visitor(env);
+  await who.signIn("discord", "1");
+  const { player } = await who.sync({ games: [1, 2].map(id => ({ puzzle: id, game: win(id, 3) })) }); // both late
+  const add = (puzzle, guesses, at) => {
+    sql.prepare("INSERT INTO results VALUES (?, ?, ?, 1, ?)").run(puzzle, browser("b"), guesses, at);
+    sql.prepare("INSERT INTO picks VALUES (?, ?, ?)").run(puzzle, browser("b"), "vlr:" + (100 + puzzle));
+  };
+  add(1, 2, "2026-12-01 18:00:00"); // on release day
+  add(2, 2, "2026-12-04 18:00:00"); // late too, so the account's stands
+  const { games } = await who.sync({ player: browser("b"), all: true, games: [
+    { puzzle: 1, game: { ...win(1, 1), dailyResult: "won" } }, { puzzle: 2, game: win(2, 1) }] });
+  const counted = Object.fromEntries(sql.prepare("SELECT puzzle, guesses FROM results WHERE player = ?").all(player).map(row => [row.puzzle, row.guesses]));
+  assert.deepEqual(counted, { 1: 2, 2: 4 });
+  for (const { puzzle, game } of games) assert.equal(game.guesses.length, counted[puzzle]);
+  assert.equal(sql.prepare("SELECT finished FROM results WHERE puzzle = 1 AND player = ?").get(player).finished, "2026-12-01 18:00:00");
+  assert.deepEqual(sql.prepare("SELECT (SELECT COUNT(*) FROM results) AS results, (SELECT COUNT(*) FROM picks) AS picks").get().results, 4);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM results WHERE player = 'swapping'").get().n, 0);
+});
+
+test("deleting an account keeps the results of games kept separate under the browser's one id", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
+  const { env, sql } = fixture(t);
+  const who = visitor(env);
+  await who.signIn("discord", "1");
+  const { player } = await who.sync({ games: [{ puzzle: 1, game: win(1) }] });
+  for (const id of [2, 3]) sql.prepare("INSERT INTO results VALUES (?, ?, 3, 1, ?)").run(id, browser("g"), `2026-12-0${id} 18:00:00`);
+  const answer = await (await who.post("/api/account/delete", { player: browser("g") })).json();
+  assert.deepEqual(answer, { deleted: true, player });
+  assert.deepEqual(sql.prepare("SELECT puzzle, finished FROM results WHERE player = ? ORDER BY puzzle").all(player).map(row => row.finished.slice(0, 10)),
+    ["2026-12-06", "2026-12-02", "2026-12-03"]);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM accounts").get().n, 0);
+});

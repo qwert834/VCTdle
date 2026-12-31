@@ -11,7 +11,7 @@ function clipName(url) {
   }
 }
 
-const dayInNewYork = time => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(time);
+export const dayInNewYork = time => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(time);
 
 // The full schedule has the answers of puzzles that aren't out yet, so it is never published as a file.
 // site.mjs hands it over as env.SCHEDULE, and the game only gets the puzzles up to today (Eastern Time).
