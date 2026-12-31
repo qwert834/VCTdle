@@ -44,7 +44,7 @@ A win waits for a recorded winner average. A defeat counts as +5 while the avera
 
 Your displayed **+/−** is the average of your puzzle scores. For rank, subtract **0.75 × completed puzzles ÷ released puzzles** from that average. Daily and archive wins and defeats all count. Finishing 10 of 15 puzzles earns a 0.50 bonus, so a displayed −1.20 ranks as −1.70. Each new release increases the denominator.
 
-**Top X%** is 100 minus the percentage of ranked browsers with a strictly higher, worse score, rounded up (to one decimal inside the top 1%). Nine equal percentile bands run from Iron through Radiant. Radiant players see their exact placement beside their rank. Tied scores go to whoever finished more puzzles on release day, then to whoever reached the score first. Standings refresh about every 15 minutes. The Worker uses the Eastern date when it receives a finish, so delayed submissions can differ from local history.
+**Top X%** is 100 minus the percentage of ranked browsers with a strictly higher, worse score, rounded up (to one decimal inside the top 1%). **Radiant** is the top 500 by score who also finished 70% of released puzzles, and 5 on their release day (`RADIANT` in [rules.js](rules.js)). Everyone else is split by nine equal percentile bands from Iron up, and the top two bands are both Immortal. Radiant players see their exact placement beside their rank. Tied scores go to whoever finished more puzzles on release day, then to whoever reached the score first. Standings refresh about every 15 minutes. The Worker uses the Eastern date when it receives a finish, so delayed submissions can differ from local history.
 
 **Played** counts daily and archive wins and defeats. **Daily Streak** and **Best Streak** track release-day wins. Solve on consecutive Eastern dates to build a streak. An archive win cannot repair a missed day.
 
@@ -173,7 +173,7 @@ node --test
 - Check clues, sound, surrender, the player card and the reveal on desktop and mobile.
 - Verify that reloads restore progress and that **Archive → Today** opens today's puzzle. Check both Career shortcuts and the history filters.
 - Confirm archive wins and defeats count toward Played, rank and the score average while streaks stay unchanged.
-- Add changes players will notice to the top of **Patch Notes** (`#patch-notes` in [index.html](index.html)), without giving away upcoming puzzles. Give the "Latest" entry its date when it goes live.
+- Add changes players will notice to the top of **Patch Notes** (`#patch-notes` in [index.html](index.html)), without giving away upcoming puzzles. Give the "Latest" entry its date when it goes live. For a big update, also change the popup that introduces it (`#whats-new`): its words and `data-patch`. Returning players see it once on the start screen, when accounts are on.
 - Bump the relevant `?v=` in [index.html](index.html) when changing versioned assets.
 
 ## Deployment
@@ -200,7 +200,7 @@ A random browser ID lets the Worker count each browser once per puzzle. A player
 | `POST /api/start` | Records the first guess or skip for an unfinished game. First-turn wins count through the result. |
 | `POST /api/result` | Records the first finish, turn count, outcome and distinct pros guessed. |
 | `GET /api/difficulty/<puzzle-id>` | Returns finish totals and counts of finished games that guessed each pro. |
-| `GET /api/career` | Returns combined daily and archive winner averages, the bonus per completed puzzle, counts of ranked browsers by adjusted score, the Radiant order and browsers left out of the standings, with a hash in place of each player ID. |
+| `GET /api/career` | Returns combined daily and archive winner averages, the bonus per completed puzzle, counts of ranked browsers by adjusted score, the Radiant order, the number of released puzzles and browsers left out of the standings, with a hash in place of each player ID. |
 | `GET /api/leaderboard` | Returns the top 100 players with an account, with rank, puzzles finished and, for those who show it, name. Someone signed in also gets their own place. |
 | `/api/auth/…` | Signs in with Discord or Google, and signs out. |
 | `/api/account…` | Returns or changes the account, saves its games, or deletes it. |

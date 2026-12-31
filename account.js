@@ -430,6 +430,20 @@
   }
   for (const button of document.querySelectorAll('[data-opens="leaderboard"]')) button.addEventListener("click", showBoard);
 
+  /* ---------- What's new ---------- */
+
+  // Introduces the newest patch once, on the start screen. Someone new to the game has nothing to catch up on.
+  const PATCH = MINE + "patch"; // the last one this browser was told about
+  function introduce() {
+    const news = $("whats-new"), home = $("home"), { patch } = news.dataset;
+    if (!me.providers.length || read(PATCH) === patch) return;
+    if (!localGames().length) return write(PATCH, patch);
+    if (home.hidden || home.classList.contains("gone") || document.querySelector("dialog[open]")) return; // next time
+    // The close event can come late, after a quick click has already left the page.
+    for (const event of ["click", "close"]) news.addEventListener(event, () => write(PATCH, patch));
+    news.showModal();
+  }
+
   /* ---------- Start ---------- */
 
   const outcome = new URLSearchParams(location.search).get("account");
@@ -446,8 +460,10 @@
       say(MESSAGES[outcome], "account-note", outcome === "linked");
       open();
     }
-    if (!me.signedIn) return;
-    fillForm();
-    await firstVisit();
+    if (me.signedIn) {
+      fillForm();
+      await firstVisit();
+    }
+    introduce();
   })();
 })();

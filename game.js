@@ -952,7 +952,7 @@
   const RANK_KEY = "guess-the-pro:rank", RANK_AGE = 15 * 60_000; // the server works ranks out again this often
   function showMe({ text = "Unranked", level = 0, top = "" } = {}) {
     say(top, "me-top");
-    for (const rank of ["me-rank", "home-me-rank", "mobile-me-rank"]) {
+    for (const rank of ["me-rank", "home-me-rank", "mobile-me-rank", "news-rank"]) {
       say(text, rank);
       $(rank).dataset.level = level;
     }
