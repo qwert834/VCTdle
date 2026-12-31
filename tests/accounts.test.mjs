@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { accounts, checkGame, isAccountPath, refuseResult } from "../accounts.mjs";
+import { accounts, checkGame, forgetLeaderboard, isAccountPath, refuseResult } from "../accounts.mjs";
 import { careerRanks } from "../analytics.mjs";
 import worker from "../worker.js";
 
@@ -14,6 +14,7 @@ const wrong = n => ({ guesses: Array(n).fill({ key: "vlr:1", name: "other" }) })
 const browser = letter => letter.repeat(24);
 
 function fixture(t, extra = {}) {
+  forgetLeaderboard(); // the last test's
   const sql = new DatabaseSync(":memory:");
   for (const file of ["results.sql", "schedule.sql", "accounts.sql"]) sql.exec(readFileSync(new URL("../" + file, import.meta.url), "utf8"));
   const statement = (query, args = []) => ({
@@ -140,7 +141,7 @@ test("changes need a session and our own origin, sessions expire, and signing ou
   const a = visitor(env);
   assert.equal((await a.post("/api/account/sync", {})).status, 401);
   await a.signIn("discord", "1");
-  for (const path of ["/api/account", "/api/account/sync", "/api/account/delete", "/api/auth/logout"]) {
+  for (const path of ["/api/account", "/api/account/sync", "/api/account/delete", "/api/auth/logout", "/api/auth/logout-all"]) {
     for (const headers of [{}, { Origin: "https://evil.test" }, { Origin: "null" }]) assert.equal((await a.post(path, {}, headers)).status, 403);
     if (path !== "/api/account") assert.equal((await a.send(path)).status, 405);
   }
@@ -157,6 +158,30 @@ test("changes need a session and our own origin, sessions expire, and signing ou
   env.ACCOUNT_LIMIT = { limit: async () => ({ success: false }) };
   assert.equal((await a.post("/api/account/sync", {})).status, 429);
   assert.equal((await a.send("/api/auth/discord")).headers.get("Location"), "/?account=busy");
+});
+
+test("signing out everywhere ends every session of that account and no other", async t => {
+  const { env, sql } = fixture(t);
+  const laptop = visitor(env), phone = visitor(env), thief = visitor(env), other = visitor(env);
+  assert.equal((await laptop.post("/api/auth/logout-all", {})).status, 401);
+  await laptop.signIn("discord", "1");
+  await phone.signIn("discord", "1");
+  await other.signIn("discord", "2");
+  await laptop.sync({ games: [{ puzzle: 1, game: win(1) }] });
+  thief.jar.set("__Host-vctdle-session", phone.jar.get("__Host-vctdle-session"));
+  await laptop.post("/api/auth/logout", {}); // signing out normally leaves the other devices alone
+  assert.equal((await thief.me()).signedIn, true);
+  await laptop.signIn("discord", "1");
+  env.ACCOUNT_LIMIT = { limit: async () => ({ success: false }) }; // a thief can't block it with too many requests
+  assert.equal((await laptop.post("/api/auth/logout-all", {})).status, 200);
+  delete env.ACCOUNT_LIMIT;
+  assert.equal(laptop.jar.has("__Host-vctdle-session"), false);
+  for (const who of [laptop, phone, thief]) assert.equal((await who.me()).signedIn, false);
+  assert.equal((await thief.post("/api/account/sync", {})).status, 401);
+  assert.equal((await other.me()).signedIn, true);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM sessions").get().n, 1);
+  await laptop.signIn("discord", "1"); // the games are still there
+  assert.equal((await laptop.sync({ all: true })).games.length, 1);
 });
 
 test("games are the same on every device, and the one further along wins", async t => {
@@ -313,14 +338,74 @@ test("the leaderboard follows Career's order and only names players who chose to
   // Career's public standings say nothing about accounts.
   const standings = await (await careerRanks(new Request(origin + "/api/career"), env.RESULTS, puzzles)).json();
   assert.equal(standings.accounts, undefined);
-  await visitors[1].post("/api/account", { board: false }); // hiding works at once, without waiting for new standings
+  await visitors[1].post("/api/account", { board: false }); // hiding doesn't wait for new standings
   assert.deepEqual((await board()).players.map(p => p.name), [null, null, "Middle", "Slow"]);
   sql.exec("UPDATE accounts SET board = -1, name = NULL WHERE name = 'Slow'"); // removed by us: not listed at all
+  t.mock.timers.tick(30_000);
   const after = await board(visitors[0]);
   assert.deepEqual([after.players.map(p => p.name), after.total, after.you], [[null, null, "Middle"], 3, undefined]);
   sql.exec("DROP TABLE accounts");
   sql.exec("DELETE FROM saved_report");
   assert.equal((await careerRanks(new Request(origin + "/api/career"), env.RESULTS, puzzles)).status, 200); // Career works without accounts.sql
+});
+
+test("many visitors to the leaderboard cost the database next to nothing", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
+  const keys = [];
+  let full = false;
+  const { env, sql } = fixture(t, { ACCOUNT_LIMIT: { limit: async ({ key }) => { keys.push(key); return { success: !full }; } } });
+  // 130 ranked accounts, best first, and many that aren't ranked
+  const account = sql.prepare("INSERT INTO accounts (id, player, name, board) VALUES (?, ?, ?, 1)");
+  const result = sql.prepare("INSERT INTO results (puzzle, player, guesses, solved, finished) VALUES (?, ?, ?, 1, '2026-12-05 17:00:00')");
+  for (let i = 0; i < 1000; i++) {
+    const player = "player" + String(i).padStart(18, "0");
+    account.run("id" + i, player, "Name " + i);
+    if (i < 130) for (const { id } of puzzles) result.run(id, player, Math.min(100, 2 + i));
+  }
+  const queries = [], { prepare } = env.RESULTS;
+  env.RESULTS.prepare = query => { queries.push(query); return prepare(query); };
+  const guest = visitor(env);
+  const board = async (who = guest) => (await who.send("/api/leaderboard")).json();
+
+  const first = await board();
+  assert.deepEqual([first.players.length, first.total, first.players[0].name, first.players[99].name], [100, 130, "Name 0", "Name 99"]);
+  const lookup = queries.find(query => /FROM accounts WHERE id IN/.test(query));
+  const plan = sql.prepare("EXPLAIN QUERY PLAN " + lookup).all("[]").map(row => row.detail).join("; ");
+  assert.match(plan, /SEARCH accounts USING INDEX/);
+  assert.doesNotMatch(plan, /SCAN accounts/); // never every account
+
+  queries.length = 0;
+  for (let i = 0; i < 50; i++) assert.deepEqual(await board(), first);
+  assert.deepEqual(queries, []);
+
+  // Someone signed in only looks up who they are.
+  await guest.signIn("discord", "1");
+  const id = (await guest.me()).id;
+  queries.length = 0;
+  assert.equal((await board()).you, undefined);
+  assert.equal(queries.length, 1);
+  assert.match(queries[0], /FROM sessions/);
+
+  // A removed account makes room for the next one, and nobody else's place is off.
+  sql.exec("UPDATE accounts SET board = -1, name = NULL WHERE id = 'id0'");
+  sql.prepare("UPDATE sessions SET account = 'id120'").run();
+  assert.equal((await board()).you, 121);
+  t.mock.timers.tick(29_999);
+  assert.equal((await board()).players[0].name, "Name 0");
+  t.mock.timers.tick(1);
+  const later = await board();
+  assert.deepEqual([later.players.length, later.total, later.players[0].name, later.players[99].name, later.you], [100, 129, "Name 1", "Name 100", 120]);
+  assert.ok(id && !JSON.stringify(later).includes('"id'));
+
+  // The limit is per connection, and comes before the database.
+  full = true;
+  forgetLeaderboard();
+  queries.length = 0;
+  const refused = await visitor(env).send("/api/leaderboard", { headers: { "CF-Connecting-IP": "192.0.2.7" } });
+  assert.equal(refused.status, 429);
+  assert.match((await refused.json()).error, /Try again in a minute/);
+  assert.equal(keys.at(-1), "board 192.0.2.7");
+  assert.deepEqual(queries, []);
 });
 
 test("a browser left out of the standings by hand stays out after joining an account", async t => {
@@ -335,6 +420,7 @@ test("a browser left out of the standings by hand stays out after joining an acc
   assert.deepEqual(await names(), ["Sneaky"]);
   await who.sync({ player: browser("b") });
   sql.exec("DELETE FROM saved_report");
+  forgetLeaderboard();
   assert.deepEqual(await names(), []);
 });
 

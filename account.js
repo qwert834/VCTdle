@@ -380,16 +380,25 @@
   });
   onPress("account-add", () => adopt(true));
   onPress("account-separate", () => adopt(false));
-  onPress("account-sign-out", async () => {
-    // Anything not saved yet would be lost with this browser's copy.
-    if (state !== "choose" && read(OWNER) === me.id) await inTurn(() => syncAll());
-    await ask("/api/auth/logout", {});
-    if (read(OWNER)) {
+  async function signOut(everywhere) {
+    // Anything not saved yet would be lost with this browser's copy. Signing out everywhere can't wait for that, so
+    // then the games stay here until the next sign-in.
+    let saved = true;
+    if (state !== "choose" && read(OWNER) === me.id) {
+      try { await inTurn(() => syncAll()); } catch (error) {
+        if (!everywhere) throw error;
+        saved = false;
+      }
+    }
+    await ask(everywhere ? "/api/auth/logout-all" : "/api/auth/logout", {});
+    if (saved && read(OWNER)) {
       restoreGuest();
       localStorage.removeItem(OWNER);
     }
     location.reload();
-  });
+  }
+  onPress("account-sign-out", () => signOut(false));
+  onPress("account-sign-out-all", () => signOut(true));
   const confirmDelete = on => {
     document.querySelector("#stats .leave").hidden = on;
     $("account-confirm").hidden = !on;
