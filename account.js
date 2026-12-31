@@ -44,7 +44,7 @@
   async function ask(path, body, options) {
     let response;
     try {
-      response = await fetch(path, body === undefined ? { cache: "no-store" } : {
+      response = await fetch(path, body === undefined ? { cache: "no-store", ...options } : {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), ...options,
       });
     } catch { throw new Refused(0, "You seem to be offline. Try again later."); }
@@ -242,7 +242,7 @@
     $("account-choose").hidden = state !== "choose";
     say(state === "expired" ? "You've been signed out" : "Keep your career", "account-pitch");
     say(state === "expired" ? "Sign in again to keep saving your games. The ones in this browser are still here."
-      : "Sign in to have your games, streak and rank on every device, and get a place on the leaderboard.", "account-why");
+      : "Sign in to have your games, streak and rank on every device, and show your name on the leaderboard when you reach Radiant.", "account-why");
     $("account-providers").replaceChildren(...providers.map(provider =>
       el("a", { className: "provider " + provider, href: signInLink(provider) }, logo(provider), "Continue with " + LABELS[provider])));
     if (!signedIn) return;
@@ -372,7 +372,7 @@
       me = await ask("/api/account", { board, ...(name && { name }) });
       fillForm();
       render();
-      say(me.board ? `Saved. ${me.name} shows on the leaderboard within 15 minutes of finishing 5 puzzles.` : me.removed ? "Saved." : "Saved. You're Anonymous on the leaderboard.", "account-note", true);
+      say(me.board ? `Saved. ${me.name} shows on the leaderboard while you're Radiant.` : me.removed ? "Saved." : "Saved. You're Anonymous on the leaderboard.", "account-note", true);
     } catch (error) {
       if (error.status === 401) failed(error);
       say(error.message);
@@ -409,14 +409,14 @@
 
   const RANK_ICONS = "https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04";
   async function showBoard() {
-    const list = $("board-list"), visible = !!(me.board && me.name);
+    const list = $("board-list"), visible = !!(me.signedIn && me.board && me.name), player = me.signedIn ? "" : read(PLAYER);
     list.replaceChildren();
     say("Loading…", "board-note");
-    say(!me.signedIn ? "Sign in to join the leaderboard." : me.removed ? "You're not on the leaderboard." : "", "board-you");
+    say(me.removed ? "You're not on the leaderboard." : "", "board-you");
     say(!me.signedIn ? "Sign in" : me.removed ? "Account" : visible ? "Edit name" : "Show my name", "board-account");
     $("board-account").classList.toggle("filled", !visible);
     try {
-      const { players, total, you } = await ask("/api/leaderboard");
+      const { players, total, you } = await ask("/api/leaderboard", undefined, /^[a-z0-9]{16,40}$/.test(player) ? { headers: { "X-VCTdle-Player": player } } : {});
       list.replaceChildren(...players.map(({ name, level, played, picture, banner }, i) => {
         const tier = window.VCTDifficulty.MODEL.levels[level - 1].label;
         const row = el("li", {},
@@ -431,10 +431,10 @@
         if (i + 1 === you) row.setAttribute("aria-current", "true");
         return row;
       }));
-      say(players.length ? "" : "Nobody is on the leaderboard yet. You could be the first.", "board-note");
-      if (me.signedIn && !me.removed) {
-        say(you ? `You're #${you} of ${total}${visible ? "" : ", as Anonymous"}`
-          : `You'll show up${visible ? "" : " as Anonymous"} within 15 minutes of finishing 5 puzzles.`, "board-you");
+      say(players.length ? "" : "Nobody is Radiant yet. You could be the first.", "board-note");
+      if (!me.removed) {
+        say(you ? `You're #${you} of ${total} Radiant ${total === 1 ? "player" : "players"}${visible ? "" : ", as Anonymous"}`
+          : `Reach Radiant to show up here${visible ? "" : " as Anonymous"}.`, "board-you");
       }
     } catch (error) { say(error.message, "board-note"); }
   }

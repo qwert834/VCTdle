@@ -96,6 +96,36 @@ async function browserEvent(request, env, kind) {
   return json({ saved: true });
 }
 
+// Whether to tell a browser it was banned from Radiant, with the ban's ID and what became of an appeal. For the first
+// two days the answer is the same as for everyone else, so that it doesn't show what gave them away.
+const BAN_NOTICE = 2 * 24 * 60 * 60_000;
+export const MAX_APPEAL = 1000;
+async function banOf(request, env, appealing) {
+  if (request.method !== "POST") return json({ error: "Use POST" }, 405);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "Not JSON" }, 400); }
+  const { player } = body ?? {};
+  if (typeof player !== "string" || !PLAYER.test(player)) return json({ error: "Bad player" }, 400);
+  const message = typeof body.message === "string" ? body.message.trim() : "";
+  if (appealing) {
+    if (!message || message.length > MAX_APPEAL) return json({ error: `Write a message of up to ${MAX_APPEAL} characters.` }, 400);
+    if (env.RESULT_LIMIT && !(await env.RESULT_LIMIT.limit({ key: "appeal " + connection(request) })).success) {
+      return json({ error: "Too many tries. Wait a minute and try again." }, 429);
+    }
+  }
+  const since = new Date(Date.now() - BAN_NOTICE).toISOString().slice(0, 19).replace("T", " ");
+  const find = () => env.RESULTS.prepare(`SELECT bans.tag, CASE WHEN ban_appeals.tag IS NOT NULL THEN COALESCE(decision, 'sent') END AS appeal
+    FROM bans LEFT JOIN ban_appeals USING (tag) WHERE player = ? AND lifted = 0 AND banned <= ?`).bind(player, since).first();
+  let row = await find();
+  if (appealing) {
+    if (!row) return json({ error: "There is no ban to appeal." }, 404);
+    // The first message stands.
+    await env.RESULTS.prepare("INSERT OR IGNORE INTO ban_appeals (tag, message) VALUES (?, ?)").bind(row.tag, message).run();
+    row = await find();
+  }
+  return json({ ban: row?.tag ?? null, appeal: row?.appeal ?? null });
+}
+
 async function event(request, env, { kind, save }) {
   if (request.method !== "POST") return json({ error: "Use POST" }, 405);
   let body;
@@ -142,6 +172,7 @@ async function results(request, env, path) {
   if (path === "/api/bullet-hell") return browserEvent(request, env, "bullet-hell");
   if (path === "/api/career-visit") return browserEvent(request, env, "career");
   if (path === "/api/play-another") return browserEvent(request, env, "play-another");
+  if (path === "/api/ban" || path === "/api/ban/appeal") return banOf(request, env, path === "/api/ban/appeal");
   if (path === "/api/result") {
     if (request.method !== "POST") return json({ error: "Use POST" }, 405);
     let body;
