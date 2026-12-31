@@ -6,6 +6,9 @@ const rate = (n,d) => d ? (100 * n / d).toFixed(1) + "%" : "—";
 const share = (returning,players) => players ? " · " + rate(returning,players) : "";
 // Share Result has been counted since this day, so earlier puzzles have finishes without a chance to share.
 const SHARES_SINCE = "2026-12-24";
+// Estimates made on December 29, 2026 from the first nine days: a steady flow of new players, some returning ones,
+// and spikes from posts on Reddit and X. They don't update themselves. Each is [players, games].
+const PROJECTIONS = { "2027-01": { low: [3400,19000], expected: [7600,43000], high: [16200,92000] } };
 const date = day => new Date(day).toLocaleDateString("en-US", {month:"short",day:"numeric",timeZone:"UTC"});
 const escape = s => String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 
@@ -31,7 +34,8 @@ ${message ? '<p role="alert">'+escape(message)+'</p>' : ""}
 
 // A link or image path from puzzles.js, kept to this site's own paths and VLR's image host.
 const local = path => /^[\w][\w ./-]*$/.test(path ?? "") && !path.includes("..") ? "/" + encodeURI(path) : "";
-const remote = url => /^https:\/\/owcdn\.net\/[\w./-]+$/.test(url ?? "") ? url : "";
+const playerPhoto = url => /^icons\/players\/\d+\.png$/.test(url ?? "") ? local(url)
+  : /^https:\/\/owcdn\.net\/[\w./-]+$/.test(url ?? "") ? url : "";
 const day = d => new Date(d).toLocaleDateString("en-US", {weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
 
 // The rank icons the game shows (rankIcon in game.js), in the order of the levels in difficulty.js.
@@ -45,7 +49,7 @@ function rank(label) {
 // The player card each upcoming puzzle ends on, with the answer, so it stays behind the password.
 function card(p, photos) {
   const pl = p.player ?? {}, clip = p.clip ?? {};
-  const photo = remote(photos[pl.id]), still = local(p.still), video = local(clip.file);
+  const photo = playerPhoto(photos[pl.id]), still = local(p.still), video = local(clip.file);
   const facts = [pl.team, pl.role, pl.country, pl.region].filter(Boolean).map(escape).join(" · ");
   const stats = (p.stats ?? []).map(([label,value]) => `<div><small>${escape(label)}</small><b>${escape(value)}</b></div>`).join("");
   const links = [
@@ -172,17 +176,36 @@ ${done.length ? `<details><summary>Answered (${number(done.length)})</summary>${
 <p>Messages from players banned from Radiant. A lifted ban lets them back in within about 15 minutes, and the automatic check won't ban them again.</p></section>`;
 }
 
-export function render({ appeals, editor, today, firstDay, activity, totals, rows, weeks = [], dailyGames, games, shares, streaks, arrivals, sources, bulletHell, career, rankedPlayers }, puzzles, upcoming = [], photos = {}) {
+function monthlySection(months, today) {
+  const list = [...new Set([...months.map(m => m.month), ...Object.keys(PROJECTIONS)])].sort().reverse();
+  const name = month => new Date(month + "-01").toLocaleDateString("en-US", {month:"long",year:"numeric",timeZone:"UTC"});
+  const guess = (month,i) => {
+    const p = PROJECTIONS[month];
+    return p ? `${number(p.expected[i])} <small>${number(p.low[i])} – ${number(p.high[i])}</small>` : "—";
+  };
+  const rows = list.map(month => {
+    const { players = 0, games = 0 } = months.find(m => m.month === month) ?? {};
+    const upcoming = month > today.slice(0,7);
+    return `<tr><th scope="row">${name(month)}${month === today.slice(0,7) ? " <small>so far</small>" : ""}</th>
+      <td>${upcoming ? "—" : number(players)}</td><td>${guess(month,0)}</td><td>${upcoming ? "—" : number(games)}</td><td>${guess(month,1)}</td></tr>`;
+  }).join("");
+  return `<section id="monthly"><h2>Monthly players</h2><div class="scroll"><table>
+    <thead><tr><th>Month</th><th>Unique players</th><th>Projected</th><th>Non-unique players</th><th>Projected</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>
+    <p>Projections show the expected number, then the low and high cases. They are rough estimates made on Dec 29, 2026 from nine days of data and don't update. The low case has one small spike, the expected case adds an even chance of a big one like Dec 26, and the high case has two of each.</p></section>`;
+}
+
+export function render({ appeals, editor, today, firstDay, activity, totals, plays, months, rows, weeks = [], dailyGames, games, shares, streaks, arrivals, sources, bulletHell, career, rankedPlayers }, puzzles, upcoming = [], photos = {}) {
   const current = rows.at(-1) ?? { active: 0, fresh: 0 };
   const complete = rows.slice(0,-2);
   const sum = key => complete.reduce((n,r) => n + r[key],0);
   const movable = editor ? upcoming.filter(p => p.date > editor.locked) : upcoming;
   const canEdit = editor && movable.length > 0;
   const cards = [
-    ["Active today", current.active, current.active - current.fresh],
-    ["Last 7 days", totals.weekly, totals.weeklyReturning],
-    ["Last 30 days", totals.monthly, totals.monthlyReturning],
-    ["Since "+date(firstDay)+", "+firstDay.slice(0,4), totals.total, totals.totalReturning]
+    ["Active today", current.active, current.active - current.fresh, plays?.today],
+    ["Last 7 days", totals.weekly, totals.weeklyReturning, plays?.weekly],
+    ["Last 30 days", totals.monthly, totals.monthlyReturning, plays?.monthly],
+    ["Since "+date(firstDay)+", "+firstDay.slice(0,4), totals.total, totals.totalReturning, plays?.total]
   ];
   const series = [["active","Active",r => r.active], ["returning","Returning",r => r.active - r.fresh], ["fresh","New",r => r.fresh]];
   const chart = graph(rows, series, (r,name,value) => number(value) + (name === "returning" ? share(value,r.active) : ""));
@@ -223,7 +246,7 @@ export function render({ appeals, editor, today, firstDay, activity, totals, row
 main{width:min(1120px,92%);margin:0 auto 64px}header,.line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 header{padding:20px 0;border-bottom:1px solid #36434c}header a{font:26px Anton;color:white}a,b,header span{color:#52e2ca;text-decoration:none}
 header span{letter-spacing:2px;font-size:12px}h1,h2,strong{font:normal 24px Anton;text-transform:uppercase;margin:0}
-h1{font-size:clamp(32px,5vw,54px);margin:32px 0 18px}strong{display:block;font-size:clamp(28px,4vw,44px);color:white}
+h1,.heading{font-size:clamp(32px,5vw,54px);margin:32px 0 18px}strong{display:block;font-size:clamp(28px,4vw,44px);color:white}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}article,section{background:#16212b;padding:clamp(14px,2.4vw,28px)}
 article{border-top:3px solid #35434e}article:first-child{border-color:#52e2ca}section{margin-top:18px}
 article span{display:block;color:#bbaaff;margin-top:5px;font-size:clamp(14px,1.4vw,17px)}
@@ -280,11 +303,15 @@ section>.stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px
 <div class="grid">${cards.map(([label,value,returning])=>`<article>${label}<strong>${number(value)}</strong><span>${number(returning)} returning${share(returning,value)}</span></article>`).join("")}</div>
 <p>Returning players were active during the period and had played on an earlier Eastern calendar day. The percentage is their share of all players in that period. Each player counts once per card.</p>
 ${appeals === undefined ? "" : appealsSection(appeals)}
+${plays ? `<h2 class="heading">Non-unique players</h2>
+<div class="grid" id="non-unique">${cards.map(([label,,,played])=>`<article>${label}<strong>${number(played)}</strong></article>`).join("")}</div>
+<p>A player counts again for every puzzle they start or finish, on the day they first played it.</p>` : ""}
+${months ? monthlySection(months, today) : ""}
 <section><div class="line"><h2>Daily activity</h2><div class="key"><span>Today</span>${series.map(([name,title,value]) => `<span><i class="${name}"></i> <b>${number(value(current))}</b> ${title.toLowerCase()}${name === "returning" ? share(value(current),current.active) : ""}</span>`).join("")}</div></div>
 <p>${rows.length ? date(rows[0].day) + (rows.length > 1 ? " – " + date(today) : "") : "No activity yet"} · Peak ${number(Math.max(0,...rows.map(r=>r.active)))} players</p>
 ${chart}
-<details><summary>Daily breakdown</summary><div class="scroll"><table><thead><tr><th>Date</th><th>Active</th><th>New</th><th>Returning</th><th>Back next day</th><th>Back 7 days later</th></tr></thead><tbody>
-${rows.map((r,i)=>`<tr><th>${date(r.day)}</th><td>${number(r.active)}</td><td>${number(r.fresh)}</td><td>${number(r.active-r.fresh)}${share(r.active-r.fresh,r.active)}</td><td>${i<complete.length?rate(r.retained,r.fresh):"—"}</td><td>${r.week != null ? rate(r.week,r.fresh) : "—"}</td></tr>`).reverse().join("")}
+<details><summary>Daily breakdown</summary><div class="scroll"><table><thead><tr><th>Date</th><th>Active</th><th>Non-unique</th><th>New</th><th>Returning</th><th>Back next day</th><th>Back 7 days later</th></tr></thead><tbody>
+${rows.map((r,i)=>`<tr><th>${date(r.day)}</th><td>${number(r.active)}</td><td>${r.games == null ? "—" : number(r.games)}</td><td>${number(r.fresh)}</td><td>${number(r.active-r.fresh)}${share(r.active-r.fresh,r.active)}</td><td>${i<complete.length?rate(r.retained,r.fresh):"—"}</td><td>${r.week != null ? rate(r.week,r.fresh) : "—"}</td></tr>`).reverse().join("")}
 </tbody></table></div></details></section>
 ${activity ? hourlyChart(activity, firstDay, today) : ""}
 <section><div class="line"><h2>Retention</h2><div class="key"><span>Overall</span>${kept.map(([name,title]) => `<span><i class="${name}"></i> <b>${overall[name]}</b> ${title.toLowerCase()}</span>`).join("")}</div></div>

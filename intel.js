@@ -3,7 +3,7 @@
 // valorant-api.com by these ids, which are listed at https://valorant-api.com/v1/agents and /v1/maps.
 window.INTEL = {
   eventClue(event) {
-    const name = event.replace(/^(VCT \d{4}) (Americas|EMEA|Pacific|China) (League|Stage \d+)$/, "$1 Regional $3");
+    const name = event.replace(/\b(Americas|EMEA|Pacific|China)\b/g, "Regional");
     // Every Esports World Cup has the same logo, a wide one in the middle of an empty square.
     const worldCup = event.startsWith("Esports World Cup")
       && { logo: "https://owcdn.net/img/6814dc624bb4c.png", darkLogo: true, wideLogo: true };
@@ -70,6 +70,10 @@ window.INTEL = {
       logo: "https://owcdn.net/img/640f5ab71dfbb.png",
       place: "Los Angeles, United States", coordinates: "34°03'N, 118°15'W",
     },
+    "VCT 2024 Masters Madrid": {
+      logo: "https://owcdn.net/img/603bfd7bf3f54.png",
+      place: "Madrid, Spain", coordinates: "40°25'N, 3°42'W",
+    },
     "VCT 2024 Masters Shanghai": {
       logo: "https://owcdn.net/img/603bfd7bf3f54.png",
       place: "Shanghai, China", coordinates: "31°14'N, 121°28'E",
@@ -78,12 +82,20 @@ window.INTEL = {
       logo: "https://owcdn.net/img/603bfd7bf3f54.png",
       place: "Bangkok, Thailand", coordinates: "13°45'N, 100°30'E",
     },
+    "VCT 2025 Masters Toronto": {
+      logo: "https://owcdn.net/img/603bfd7bf3f54.png",
+      place: "Toronto, Canada", coordinates: "43°39'N, 79°23'W",
+    },
     "VCT 2024 EMEA Stage 1": {
       logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
     },
     "VCT 2025 EMEA Stage 1": {
       logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
       place: "Berlin, Germany", coordinates: "52°31'N, 13°24'E",
+    },
+    "VCT 2024 Americas Kickoff": {
+      logo: "https://owcdn.net/img/640f5ab71dfbb.png",
+      place: "Los Angeles, United States", coordinates: "34°03'N, 118°15'W",
     },
     "VCT 2025 Americas Kickoff": {
       logo: "https://owcdn.net/img/640f5ab71dfbb.png",
@@ -117,6 +129,9 @@ window.INTEL = {
       place: "Shanghai, China", coordinates: "31°14'N, 121°28'E",
     },
     // VLR lists these under the city of their finals, so they leave the place out.
+    "VCT 2026 China Kickoff": {
+      logo: "https://owcdn.net/img/65dd97cea9a25.png",
+    },
     "VCT 2025 China Stage 2": {
       logo: "https://owcdn.net/img/65dd97cea9a25.png",
     },
@@ -129,6 +144,9 @@ window.INTEL = {
     "VCT 2026 Pacific Kickoff": {
       logo: "https://owcdn.net/img/640f5ae002674.png",
       place: "Seoul, South Korea", coordinates: "37°34'N, 126°59'E",
+    },
+    "VCT 2025 Pacific Stage 1": {
+      logo: "https://owcdn.net/img/640f5ae002674.png",
     },
     "VCT 2026 Pacific Stage 1": {
       logo: "https://owcdn.net/img/640f5ae002674.png",
@@ -147,6 +165,9 @@ window.INTEL = {
     },
     "VCT 2026 Pacific Stage 2": {
       logo: "https://owcdn.net/img/640f5ae002674.png",
+    },
+    "VCT 2026 China Stage 1": {
+      logo: "https://owcdn.net/img/65dd97cea9a25.png",
     },
     "VCT 2026 China Stage 2": {
       logo: "https://owcdn.net/img/65dd97cea9a25.png",
