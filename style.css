@@ -189,8 +189,7 @@ h1, h2 { text-transform: uppercase; }
 .mobile-tools { display: none; }
 .brand { display: flex; align-items: center; }
 .site-name { display: flex; align-items: center; gap: 6px; padding-right: 12px; color: inherit; font-size: 32px; line-height: 1; text-decoration: none; white-space: nowrap; }
-/* The spike by the question, for the holidays. It pulses white every two seconds, and pointing
-   at it or tapping it shows the time left on the player card's clock. game.js runs it. */
+/* The spike by the question */
 .spike { display: grid; flex: none; place-items: center; padding: 0 2px; border: 0; background: none; cursor: pointer; user-select: none; touch-action: manipulation; /* fast taps don't zoom */ }
 /* Each click adds one full turn around its top right corner, always clockwise. */
 .spike > img { display: block; height: 30px; aspect-ratio: 404 / 358; transform-origin: 96% 6%; rotate: calc(var(--spins, 0) * 360deg); transition: rotate 0.8s cubic-bezier(0.25, 0.8, 0.3, 1); }
@@ -198,60 +197,22 @@ h1, h2 { text-transform: uppercase; }
 .spike.gone { opacity: 0; cursor: default; }
 .spike.flying { position: fixed; z-index: 100; pointer-events: none; }
 .spike.flying > img { transform-origin: center; }
-.spike.beep > img { animation: spike-pulse 0.5s ease-out; }
+.spike > img { animation: spike-pulse 2s ease-out infinite; }
 @keyframes spike-pulse {
   0% { filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.5)); scale: 1.03; }
-  100% { filter: drop-shadow(0 0 6px rgb(255 255 255 / 0)); scale: 1; }
+  25%, 100% { filter: drop-shadow(0 0 6px rgb(255 255 255 / 0)); scale: 1; }
 }
-[data-theme="light"] .spike > img { filter: brightness(0.12); }
-[data-theme="light"] .spike.beep > img { animation-name: spike-pulse-light; }
+[data-theme="light"] .spike > img { filter: brightness(0.12); animation-name: spike-pulse-light; }
 @keyframes spike-pulse-light {
   0% { filter: brightness(0.12) drop-shadow(0 0 2px rgb(255 255 255 / 0.6)); scale: 1.03; }
-  100% { filter: brightness(0.12) drop-shadow(0 0 6px rgb(255 255 255 / 0)); scale: 1; }
+  25%, 100% { filter: brightness(0.12) drop-shadow(0 0 6px rgb(255 255 255 / 0)); scale: 1; }
 }
-/* Wider than the side panel, so it opens to the left over the clip. On phones it fills the width. */
-.spike-time {
-  position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; width: clamp(480px, 48vw, 680px); translate: 0 -4px;
-  padding: 16px 20px; background: #fff; box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
-  visibility: hidden; opacity: 0; pointer-events: none;
-  /* It goes as fast as it comes. */
-  transition: opacity 0.08s 0.05s, translate 0.08s 0.05s, visibility 0s 0.13s;
-}
-@media (max-width: 639px) { .spike-time { width: 100%; padding: 10px; } }
-/* The handwritten note. --u is one pixel of the 780 x 330 drawing, so the numbers land where they were
-   drawn at any size. holiday-digits.png has 0 to 9 across and one set of handwriting per wheel down. */
-.spike-note { position: relative; display: block; aspect-ratio: 780 / 330; container-type: inline-size; --u: calc(100cqw / 780); }
-.spike-note img { display: block; width: 100%; }
-.spike-note .clock .wheels { display: block; }
-.spike-note .clock .colon { display: none; }
-.spike-note :is(.clock .wheel, .day) { position: absolute; left: calc(var(--x) * var(--u)); top: calc(278 * var(--u)); width: calc(40 * var(--u)); height: calc(52 * var(--u)); }
-.spike-note .clock .wheel { mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); }
-.spike-note .day.day { top: calc(269 * var(--u)); }
-.spike-note .clock .reel { transform: translateY(calc(var(--row, 2) * -52 * var(--u))); }
-.spike-note :is(.clock .reel span, .day) {
-  display: block; flex: none; height: calc(52 * var(--u)); font-size: 0;
-  background: url(icons/holiday-digits.png?v=2) calc(var(--d) * -40 * var(--u)) calc(var(--set) * -52 * var(--u)) / calc(400 * var(--u)) calc(312 * var(--u)) no-repeat;
-}
-/* Scale the button separately from the image's pulse and click rotation. */
 @media (hover: hover) {
   #spike { transition: scale 0.1s ease-out; }
   #spike:hover { scale: 1.35; }
-  /* Pointing at the note keeps it open, and this fills the gap above it, so the mouse can get from the spike to the box. */
-  .spike-time { pointer-events: auto; }
-  #spike { position: relative; z-index: 6; }
-  #spike:hover::after { content: ""; position: absolute; inset: 100% 0 -20px; }
-  .spike:hover ~ .spike-time {
-    visibility: visible; opacity: 1; translate: 0;
-    transition: opacity 0.08s 0.05s, translate 0.08s 0.05s, visibility 0s 0.05s;
-  }
 }
-.spike:is(:focus-visible, .open) ~ .spike-time, .spike-time:is(:hover, :has(:focus-visible)) {
-  visibility: visible; opacity: 1; translate: 0; transition: opacity 0.08s, translate 0.08s;
-}
-.spike:is(.gone, [hidden]) ~ .spike-time { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .spike.beep > img { animation: none; }
-  .spike > img { transition: none; }
+  .spike > img { animation: none; transition: none; }
   #spike:hover { scale: none; }
 }
 .site-name::before {
@@ -441,7 +402,7 @@ main {
   .side .about { order: 0; padding-bottom: 4px; align-content: start; }
   .board, .game footer { padding-inline: 0; }
   /* After the game there is no player list to make room for, so a long result can scroll inside the panel.
-     Only the result scrolls: the question stays put, and the spike's popup isn't cut off. */
+     Only the result scrolls: the question stays put. */
   .side:has(#form[hidden]) { min-height: 0; }
   .beside:has(#form[hidden]) { max-height: calc(100svh - var(--top) - 2 * var(--edge-space)); }
   .side:has(#form[hidden]) .panel { min-height: 0; overflow-y: auto; }
