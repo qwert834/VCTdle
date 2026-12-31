@@ -857,7 +857,7 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 :is(#numbers, #history-numbers) li:nth-child(2) span { white-space: normal; text-wrap: balance; }
 /* Grow the start screen and menus together, bounded by the shorter viewing dimension. */
 @media (min-width: 1200px) and (min-height: 760px) {
-  .home, #archive, #help, #reward, #history, #stats, #leaderboard {
+  .home, #archive, #help, #reward, #history, #stats, #leaderboard, #appeal {
     --menu-type: clamp(0.9375rem, min(1.25vw, 1.95svh), 1.625rem);
     font-size: var(--menu-type);
   }
@@ -1576,7 +1576,7 @@ dialog.sheet {
 .leave { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
 .leave[hidden] { display: none; }
 #account-delete { margin-left: auto; color: var(--muted); }
-#account-confirm { margin-top: 20px; padding: 14px; border-left: 3px solid var(--red); background: var(--row); }
+.leave-confirm { margin-top: 20px; padding: 14px; border-left: 3px solid var(--red); background: var(--row); }
 #stats .danger { background: var(--wrong); color: #fff; }
 #stats .danger:hover { filter: brightness(1.15); }
 
@@ -1725,12 +1725,12 @@ dialog#leaderboard { width: min(40em, 100% - 24px); max-height: min(96svh, 60em)
 #ban { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; overflow-y: auto; background: #d3383a; color: #fff; text-align: center; }
 #ban::before, #ban::after { content: none; }
 #ban form { position: relative; display: flex; flex-direction: column; align-items: center; min-height: calc(100% - 9.4svh); margin: 4.7svh 2.4vw; padding: 5.5svh 12px 16px; border-block: 1px solid rgb(255 255 255 / 0.75); }
-.ban-logo { width: auto; height: clamp(110px, 25svh, 273px); fill: #fff; }
-#ban h2 { margin: clamp(20px, 7svh, 80px) 0 0; padding: 0; border: 0; background: none; color: #ffeaea; font: 700 clamp(2.1rem, 4.3vw, 5rem)/1.1 var(--font-text); letter-spacing: 0.07em; text-transform: uppercase; }
-#ban h3 { margin: clamp(14px, 3svh, 36px) 0 0; color: #fff; font: 500 clamp(1.4rem, 2.1vw, 2.5rem)/1.2 var(--font-text); text-transform: uppercase; }
-#ban p { margin: 4px 0 0; font-size: clamp(0.9375rem, 1.05vw, 1.25rem); line-height: 1.4; text-transform: uppercase; }
+.ban-logo { width: auto; height: clamp(110px, 25svh, 400px); fill: #fff; }
+#ban h2 { margin: clamp(20px, 7svh, 110px) 0 0; padding: 0; border: 0; background: none; color: #ffeaea; font: 700 clamp(2.1rem, min(4.3vw, 7.6svh), 7rem)/1.1 var(--font-text); letter-spacing: 0.07em; text-transform: uppercase; }
+#ban h3 { margin: clamp(14px, 3svh, 48px) 0 0; color: #fff; font: 500 clamp(1.4rem, min(2.1vw, 3.7svh), 3.4rem)/1.2 var(--font-text); text-transform: uppercase; }
+#ban p { margin: 4px 0 0; font-size: clamp(0.9375rem, min(1.05vw, 1.85svh), 1.7rem); line-height: 1.4; text-transform: uppercase; }
 .ban-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: auto; padding-top: 32px; }
-.ban-button { display: grid; place-items: center; width: 240px; min-height: 62px; border: 1px solid rgb(255 255 255 / 0.45); background: rgb(255 255 255 / 0.22); color: #fff; font: 500 1.5rem/1 var(--font-text); text-decoration: none; text-transform: uppercase; cursor: pointer; }
+.ban-button { display: grid; place-items: center; width: 10em; min-height: 2.6em; border: 1px solid rgb(255 255 255 / 0.45); background: rgb(255 255 255 / 0.22); color: #fff; font: 500 clamp(1.5rem, min(1.25vw, 2.2svh), 2rem)/1 var(--font-text); text-decoration: none; text-transform: uppercase; cursor: pointer; }
 .ban-button:hover { background: rgb(255 255 255 / 0.34); }
 #ban :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .ban-button:disabled { opacity: 0.7; cursor: default; }
@@ -1740,10 +1740,18 @@ dialog#leaderboard { width: min(40em, 100% - 24px); max-height: min(96svh, 60em)
 #appeal-message { width: 100%; padding: 10px 14px; resize: vertical; border: 1px solid var(--muted); border-radius: 0; background: var(--row); color: inherit; font: inherit; font-size: 1rem; }
 #appeal-message:focus { border-color: var(--text); outline: 1px solid var(--text); }
 #appeal-note { min-height: 1.4em; color: var(--red, #ff4655); }
-#ban .ban-contact { margin-top: 14px; font-size: 0.875rem; text-transform: none; }
+/* Follow the same viewport scale as the game menus. */
+@media (min-width: 1200px) and (min-height: 760px) {
+  #appeal { width: min(31em, 100% - 24px); padding: 0 1.33em 1.33em; }
+  #appeal h2 { margin: 1px -0.83em 0.67em; padding: 0.5em 0.83em; font-size: 1.6em; }
+  #appeal-message { font-size: 1em; }
+  #appeal .pill, .board-you .pill { min-height: 3em; padding-inline: 1.2em; font-size: 0.9em; }
+  .board-you { min-height: 4.2em; }
+}
+#ban .ban-contact { margin-top: 14px; font-size: clamp(0.875rem, min(0.73vw, 1.3svh), 1.2rem); text-transform: none; }
 #ban-id { user-select: all; }
-.ban-back { position: absolute; top: 18px; right: 2vw; display: flex; align-items: center; gap: 22px; min-height: 48px; border: 0; background: none; color: #ffeaea; font: 700 1rem/1 var(--font-text); letter-spacing: 0.22em; text-transform: uppercase; cursor: pointer; }
-.ban-back svg { width: 26px; height: 44px; fill: none; stroke: currentColor; }
+.ban-back { position: absolute; top: 18px; right: 2vw; display: flex; align-items: center; gap: 22px; min-height: 48px; border: 0; background: none; color: #ffeaea; font: 700 clamp(1rem, min(0.84vw, 1.5svh), 1.35rem)/1 var(--font-text); letter-spacing: 0.22em; text-transform: uppercase; cursor: pointer; }
+.ban-back svg { width: 1.625em; height: 2.75em; fill: none; stroke: currentColor; }
 @media (max-width: 700px) {
   #ban form { padding-top: 76px; }
   .ban-back { top: 10px; gap: 12px; }
