@@ -10,16 +10,9 @@
 // map      with the event's logo and place, which are in intel.js too.
 // still    The first frame of the clip, shown in the second round. Cover the names in the picture itself.
 // clip     { file: "clips/clip-NNN.mp4" }, plus start and end.
-//          Add censored: true if every name is already covered in the uploaded video itself.
-//          It then needs no blurs.
+//          Use a pre-blurred file and set censored: true.
 //          reveal is the same clip without the blurs, shown once the answer is out. The Worker only
 //          serves it from the puzzle's date on. Keep it after date in the entry.
-// hide     Stretches to black out: [from, to], for when the view is another player's.
-// blurs    Names that stay in one place: [left, top, width, height] in percent of the frame.
-//          Add two more numbers, from and to, for names that only show for a while.
-//          Give every name in a list the same width, so a long name doesn't stand out.
-// tags     Name tags that move: a list of [time, left, top, width, height] per appearance.
-//          Positions in between are filled in.
 // summary  Shown once the game is over.
 // stats    For the player card after a win: [label, value] pairs from the event's VLR stats page.
 //          Four fit in a row. The headshot and profile link come from the player's id.
