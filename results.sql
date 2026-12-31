@@ -92,8 +92,15 @@ CREATE TABLE IF NOT EXISTS career_exclusions (
   added TEXT NOT NULL DEFAULT (datetime('now'))
 ) WITHOUT ROWID;
 
--- Radiant players the automated check caught. They stop counting in the standings at once, and the game tells
--- them two days after banned that they lost Radiant. tag is the ban ID. lifted also keeps the check from banning them again.
+-- Radiant players the automated check caught, until we decide about them in Analytics. tag is the ban ID if they are banned.
+CREATE TABLE IF NOT EXISTS ban_reviews (
+  player TEXT PRIMARY KEY,
+  tag TEXT NOT NULL,
+  found TEXT NOT NULL
+) WITHOUT ROWID;
+
+-- Players we banned from Radiant. They stop counting in the standings, and the game tells them two days after
+-- banned that they lost Radiant. tag is the ban ID. lifted is 1 for players we cleared, whom the check leaves alone.
 CREATE TABLE IF NOT EXISTS bans (
   player TEXT PRIMARY KEY,
   tag TEXT NOT NULL,

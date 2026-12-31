@@ -54,14 +54,19 @@ Every completed puzzle counts toward rank, including games played before a previ
 
 Whenever the standings refresh, the Worker looks for fast runs of unlikely first-guess solves (`SUSPECT` in [analytics.mjs](analytics.mjs)). Nobody it catches counts in anyone else's rank, place or Top X%, but they can keep playing, and their results stay in the puzzle totals.
 
-- **Below Radiant**, a player is **shadowbanned**. They still see the rank they would have, with a dot beside the Career title. This is worked out again each time, so they come back once their games stop looking suspicious.
-- **At Radiant**, a player is **banned** and saved in `bans` until we lift it. They leave the leaderboard at once. Two days later their own Career stops at Immortal, and the game shows them the **Cheater detected** screen once by itself. After that, a **Ban appeal** button at the bottom left of the leaderboard opens it. They see the rank they would have, up to Immortal. Nothing tells them that they stopped counting: they get no dot, and `/api/career` doesn't list them.
+The check needs at least five hard puzzles, most of them solved on the first guess, and at least five finishes with a time of their own. Games that an account saves together, such as ones finished offline, share one time and don't count toward how fast someone plays.
 
-**Appeal ban** opens a popup where they can write one message, up to 1,000 characters. It shows up in **Analytics → Ban appeals**, with their name and results. **Lift ban** lets them back into Radiant at the next refresh, and stops the check from banning them again. **Keep ban** changes their button to "Appeal denied". Either answer can be changed later under **Answered**.
+- Everyone it catches is **shadowbanned**. They still see the rank they would have, with a dot beside the Career title. This is worked out again each time, so they come back once their games stop looking suspicious.
+- **At Radiant**, they are also listed in **Analytics → Suspicious players** (`ban_reviews`). The check never bans anyone by itself. **Not cheating** lets them back in at the next refresh and stops the check from catching them again. **Ban from Radiant** saves them in `bans` until we lift it. Either answer can be changed later under **Reviewed**.
+- **A banned player** isn't on the leaderboard. Two days later their own Career stops at Immortal, and the game shows them the **Cheater detected** screen once by itself. After that, a **Ban appeal** button at the bottom left of the leaderboard opens it. They see the rank they would have, up to Immortal. Nothing tells them that they stopped counting: they get no dot, and `/api/career` doesn't list them.
+
+**Appeal ban** opens a popup where they can write one message, up to 1,000 characters. It shows up in **Analytics → Ban appeals**, with their name and results. **Lift ban** lets them back into Radiant at the next refresh, and stops the check from catching them again. **Keep ban** changes their button to "Appeal denied". Either answer can be changed later under **Answered**.
+
+When a banned browser joins an account that already has its own results, the ban doesn't follow, because the browser may be someone else's. The account is listed under **Suspicious players** instead. If the browser was cleared, the account is cleared too, even if it was banned. A new account that takes over the browser's ID keeps whatever applied to it.
 
 Players added to `career_exclusions` by hand are shadowbanned until they are removed from it.
 
-**Before deploying**, create the `bans` and `ban_appeals` tables by running [results.sql](results.sql): `npx wrangler d1 execute vctdle-results --remote --file results.sql`. Career, the leaderboard and account sync fail without it.
+These need the tables in [results.sql](results.sql). See [Database setup before deployment](#database-setup-before-deployment).
 
 ## Accounts
 
@@ -71,16 +76,18 @@ Signing in with Discord or Google is optional. It keeps games, streaks and rank 
 - **First sign-in** takes over the browser's games, results and rank. If the account already has games, the player chooses whether to add this browser's or keep them separate until they sign out.
 - **Two saves of one puzzle** keep the finished one, then the one finished on release day, then the one with more turns. The first result sent still counts for the totals and rank.
 - **Signing out** removes the account's games from the browser. **Sign out everywhere** ends the account's sign-ins on every device, including this one. It doesn't disconnect Discord or Google. **Deleting** the account removes everything above and keeps the anonymous results in the totals. Browsers that have its games keep them as a guest's, together with any that were kept separate, and a new account can take them over.
-- **Signing in to another account** after a sign-in has ended sets the first account's games aside in that browser. They come back, and any unsaved ones are saved, when the first account signs in there again. If that account was deleted, they become a guest's the next time someone signs in there.
-- **The leaderboard** lists every Radiant player, 500 at most, in Career order. Anonymous is off for new accounts. Until players save a name, after they clear it, or while Anonymous is on, the leaderboard hides their name, picture and banner. Scores refresh with Career. The list is kept for 30 seconds, so changing or hiding a name can take that long to show for everyone. One connection can open it 60 times a minute. Guests are listed as Anonymous.
+- **When a sign-in ends by itself**, the page says "You've been signed out", and new games are only saved in that browser. If the same account signs in again, they are saved to it.
+- **Signing in to another account** after that sets the first account's games aside in that browser. Games started after the sign-in ended may be the new person's, so the game asks. If they aren't, they wait with the first account's. All of them come back, and any unsaved ones are saved, when the first account signs in there again. If that account was deleted, they become a guest's the next time someone signs in there, together with any that were kept separate from it.
+- **Two tabs, two accounts**: every request says which account the page is for. If another tab has signed in to a different one, nothing is saved and the page reloads.
+- **The leaderboard** lists every Radiant player, 500 at most, in Career order. Anonymous is off for new accounts. Until players save a name, after they clear it, or while Anonymous is on, the leaderboard hides their name, picture and banner. Scores refresh with Career. The list is kept for 30 seconds, so a new, changed or hidden name can take that long to show for everyone. One connection can open it 60 times a minute. Guests are listed as Anonymous.
 
-The Worker works out from the guesses whether an account's game was solved, and only takes results for an account from a browser signed in to it. This stops people from posting scores for someone else. It can't stop someone who looks up the answer first, because released answers are in `/puzzles.js` and anyone can play as a guest before signing in. Bans apply to the leaderboard too.
+Finished games that an account saves also become results, up to 10 a minute from one connection. The rest follow the next time it syncs. The Worker works out from the guesses whether an account's game was solved, and only takes results for an account from a browser signed in to it. This stops people from posting scores for someone else. It can't stop someone who looks up the answer first, because released answers are in `/puzzles.js` and anyone can play as a guest before signing in. Bans apply to the leaderboard too.
 
 ### Set up accounts
 
 Accounts stay hidden until at least one provider has both its secrets, so the code can be deployed first.
 
-1. Create the tables: `npx wrangler d1 execute vctdle-results --remote --file accounts.sql`
+1. Create the tables, if you haven't in [Database setup](#database-setup-before-deployment): `npx wrangler d1 execute vctdle-results --remote --file accounts.sql`
 2. In the [Discord developer portal](https://discord.com/developers/applications), create an application. Under **OAuth2**, add the redirect `https://vctdle.org/api/auth/discord/callback`.
 3. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), set up the consent screen and publish it, then create a **Web application** client with the redirect `https://vctdle.org/api/auth/google/callback`.
 4. Save each value as a secret of the `vctdle` Worker: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, for example with `npx wrangler secret put DISCORD_CLIENT_ID`. Never commit them.
@@ -199,9 +206,29 @@ Pushes to `main` trigger the `vctdle` Cloudflare Workers build. [wrangler.jsonc]
 - **D1** — `RESULTS` binds `vctdle-results`. [results.sql](results.sql) defines the schema. It also rebuilds `totals` from recorded results. The Worker caches the private dashboard in `saved_report` row 1 and Career standings in row 2.
 - **Web Analytics** — Cloudflare tracks site visits separately from gameplay. Update the privacy notice in [index.html](index.html) when data collection changes.
 
+### Database setup before deployment
+
+Merging to `main` puts the new Worker live within minutes, so the database has to be ready **first**. Use the files from the branch you are about to merge, not from `main`, which may not have the new tables yet. Every file is safe to run again.
+
+1. Check out the branch to be merged, and run the [checks](#checks).
+2. Create or update the tables, in this order. Signing in to Cloudflare with `npx wrangler login` comes first if you haven't.
+
+   ```sh
+   npx wrangler d1 execute vctdle-results --remote --file results.sql
+   npx wrangler d1 execute vctdle-results --remote --file schedule.sql
+   npx wrangler d1 execute vctdle-results --remote --file accounts.sql
+   ```
+
+   Without the `bans` and `ban_appeals` tables in `results.sql`, Career, the leaderboard and account sync fail. Without `schedule.sql`, puzzles don't load. Without `accounts.sql`, signing in fails.
+3. Merge to `main` and wait for the Cloudflare build to finish.
+4. Open the site, finish a puzzle, and check Career, the leaderboard and Analytics.
+5. Add the sign-in secrets last ([Set up accounts](#set-up-accounts)). Accounts stay hidden until then.
+
+To go back, roll back the Worker in the Cloudflare dashboard. Leave the tables: an older version ignores ones it doesn't know.
+
 ### Schedule setup before deployment
 
-1. Apply [schedule.sql](schedule.sql) to the existing database **before deploying this Worker**. Run `npx wrangler d1 execute vctdle-results --remote --file schedule.sql`. This creates an empty history table and leaves gameplay results alone. Missing or inconsistent schedule data returns a 503 on uncached schedule requests to prevent publishing the wrong answer.
+1. Apply [schedule.sql](schedule.sql) to the existing database **before deploying this Worker**. Run `npx wrangler d1 execute vctdle-results --remote --file schedule.sql`. It's part of the steps above. This creates an empty history table and leaves gameplay results alone. Missing or inconsistent schedule data returns a 503 on uncached schedule requests to prevent publishing the wrong answer.
 2. Anyone signed in with the existing analytics password can reorder future puzzles. Share the password only with trusted editors. There is no separate editor login or MFA. Saves require a valid session and a same-origin request, and are rate-limited by IP. History cannot distinguish individual editors.
 3. After deploying, verify the current puzzle, the next scheduled date and the editor in Analytics. Keep the D1 history when rolling back code. Deploying an older build without scheduled IDs can invalidate the saved order.
 
@@ -219,7 +246,7 @@ A random browser ID lets the Worker count each browser once per puzzle. A player
 | `POST /api/ban/appeal` | Saves the one message a banned browser can send. |
 | `GET /api/leaderboard` | Returns every Radiant player, with rank, puzzles finished and, for those who show it, name. Someone signed in, or a guest who sends their browser ID in `X-VCTdle-Player`, also gets their own place. |
 | `/api/auth/…` | Signs in with Discord or Google, and signs out here or everywhere. |
-| `/api/account…` | Returns or changes the account, saves its games, says whether an account still exists, or deletes it. |
+| `/api/account…` | Returns or changes the account, saves its games, says whether an account still exists, or deletes it. Answers 412 if the page is for a different account than the one signed in. |
 | `POST /api/share` | Counts a Share Result press once per browser per puzzle. |
 | `POST /api/arrival` | Counts a visit through a shared `?s` link once per browser. |
 | `POST /api/bullet-hell` | Counts a browser that plays Wingman's bullet hell once per Eastern day. |
