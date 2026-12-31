@@ -97,7 +97,7 @@ To turn accounts off, delete the secrets. Saved accounts stay in D1.
 
 Offensive public names are refused when someone saves them. The word lists are in [names.mjs](names.mjs).
 
-To take a player off the leaderboard for good, run this in the D1 console: `UPDATE accounts SET board = -1, name = NULL WHERE name = 'the name'`. They disappear within 30 seconds, and everyone below moves up a place in Career too when the standings refresh, within 15 minutes. They still see the rank they would have. It lasts if they delete the account and join a new one from a browser that has their old results. To undo it, run `UPDATE accounts SET board = 1 WHERE id = 'the id'`.
+To take a player off the leaderboard for good, run this in the D1 console: `UPDATE accounts SET board = -1, name = NULL WHERE name = 'the name'`. The next time the leaderboard is opened after 30 seconds, they are gone and everyone below moves up a place, in Career too. A browser that opened Career shortly before can show the old place for up to 15 minutes. They still see the rank they would have. It lasts if they delete the account and join a new one from a browser that has their old results. To undo it, run `UPDATE accounts SET board = 1 WHERE id = 'the id'`.
 
 ### Try accounts locally
 

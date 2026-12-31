@@ -504,20 +504,45 @@
     });
   }
 
-  $("account-form").addEventListener("submit", async e => {
-    e.preventDefault();
+  // Saves the name or the switch, one after the other, so that neither puts back an older version of the other.
+  let saving = Promise.resolve();
+  const saveProfile = work => saving = saving.then(async () => {
     say("");
-    const name = $("account-name").value.trim(), board = !$("account-board").checked;
     try {
-      // An empty box takes the name away, if there is one.
-      me = await askAs("/api/account", { board, ...(name ? { name } : me.name && { name: null }) });
-      fillForm();
+      if (!await work()) return;
       render();
-      say(me.board && me.name ? `Saved. ${me.name} shows on the leaderboard while you're Radiant.` : me.removed ? "Saved." : "Saved. You're Anonymous on the leaderboard.", "account-note", true);
+      say(me.removed ? "Saved." : me.board && me.name ? `Saved. ${me.name} shows on the leaderboard while you're Radiant.`
+        : me.board ? "Saved. You're listed as Anonymous until you save a public name." : "Saved. You're Anonymous on the leaderboard.", "account-note", true);
     } catch (error) {
       if (error.status === 401) failed(error);
       say(error.message);
     }
+  });
+  let flips = 0; // of the Anonymous switch
+  $("account-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const name = $("account-name").value.trim(), before = flips;
+    saveProfile(async () => {
+      // An empty box takes the name away, if there is one.
+      me = await askAs("/api/account", name ? { name } : me.name ? { name: null } : {});
+      $("account-name").value = me.name ?? "";
+      if (flips === before) $("account-board").checked = !me.board; // it may have changed on another device
+      return true;
+    });
+  });
+  // The switch saves by itself. If it's flipped again before that's done, only the last flip counts. A name that is
+  // still being typed stays in the box.
+  $("account-board").addEventListener("change", () => {
+    const flip = ++flips, board = !$("account-board").checked;
+    saveProfile(async () => {
+      if (flip !== flips) return false;
+      try {
+        me = await askAs("/api/account", { board });
+        return true;
+      } finally {
+        if (flip === flips) $("account-board").checked = !me.board; // back to what the account has if it didn't save
+      }
+    });
   });
   onPress("account-add", () => {
     settleLater(true);
@@ -573,14 +598,11 @@
     switched();
     location.reload();
   });
-  // Only Save changes the name and the switch, so opening the window always shows what the account has. The close
+  // Only Save changes the name, so opening the window always shows what the account has. The close
   // event can come late, after the window is open again.
   for (const button of document.querySelectorAll('[data-opens="stats"]')) {
     button.addEventListener("click", () => { if (me.signedIn) fillForm(); });
   }
-  $("account-board").addEventListener("change", () => {
-    say($("account-board").checked === !me.board ? "" : "Press Save to change this on the leaderboard.");
-  });
   $("stats").addEventListener("close", () => { confirmLeaving(); say(""); });
 
   /* ---------- The leaderboard ---------- */

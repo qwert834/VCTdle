@@ -325,7 +325,7 @@ test("public names are checked and unique, and moderation sticks", async t => {
   await b.signIn("discord", "2");
   const set = async (who, body) => (await who.post("/api/account", body)).status;
   for (const name of ["", "ab", "x".repeat(21), " - ", "a  b", "<b>hi</b>", "VCTdle team", "admin", "Admin1", "Riot", "R1ot", "Riot Support", "RiotSupport", "riotstaff", "Riot Games", "Anonymous", "Sh1t", "a\u200bbc", 5]) assert.equal(await set(a, { name, board: true }), 400, String(name));
-  assert.equal(await set(a, { board: true }), 400);
+  assert.equal(await set(a, { board: true }), 200); // Anonymous can be off before there is a name
   assert.equal(await set(a, { name: "Demo One", board: true }), 200);
   assert.equal(await set(b, { name: "demo one", board: true }), 409);
   for (const name of ["Patriot", "Chariot", "Riotous"]) assert.equal(await set(b, { name, board: false }), 200, name);
@@ -671,7 +671,8 @@ test("removing someone moves everyone below up in Career too", async t => {
   const career = async () => (await careerRanks(new Request(origin + "/api/career"), env.RESULTS, puzzles)).json();
   assert.deepEqual([(await career()).top.length, (await boardOf(nice)).you], [2, 2]);
   sql.prepare(REMOVE).run("Rude");
-  refresh(sql);
+  t.mock.timers.tick(30_000); // the leaderboard is made again, and Career doesn't wait for its next refresh
+  assert.equal((await boardOf(nice)).you, 1);
   const { top, out } = await career();
   assert.deepEqual([top.length, out, (await boardOf(nice)).you, (await boardOf(rude)).you], [1, [], 1, undefined]);
   // Taking it back

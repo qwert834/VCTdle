@@ -208,7 +208,6 @@ async function update(account, body, env) {
     if (reserved(clean)) return json({ error: "That name is reserved. Pick another one." }, 400);
     if (offensive(clean)) return json({ error: "That name isn't allowed. Pick another one." }, 400);
   }
-  if (body.board === true && !clean && name !== null) return json({ error: "Pick a name first." }, 400);
   try {
     await env.RESULTS.prepare("UPDATE accounts SET name = ?, board = CASE board WHEN -1 THEN -1 ELSE ? END, picture = ?, banner = ? WHERE id = ?")
       .bind(clean, Number(board), picture, banner, account.id).run();
@@ -391,14 +390,18 @@ export const forgetLeaderboard = () => { kept = undefined; };
 // BOARD_AGE. Guests and players who hide theirs have no name, picture or banner here: the page calls them Anonymous.
 async function standings(env) {
   if (kept && Date.now() < kept.until) return kept;
-  const { data } = await careerSnapshot(env.RESULTS, env.SCHEDULE.puzzles, Date.now());
+  let { data } = await careerSnapshot(env.RESULTS, env.SCHEDULE.puzzles, Date.now());
+  // If we removed someone since, everyone below moves up now, so that Career gives them the same place as this list.
+  const removed = await env.RESULTS.prepare("SELECT 1 AS found FROM accounts WHERE board = -1 AND player IN (SELECT value FROM json_each(?)) LIMIT 1")
+    .bind(JSON.stringify(data.radiant.map(([player]) => player))).first();
+  if (removed) ({ data } = await careerSnapshot(env.RESULTS, env.SCHEDULE.puzzles, Date.now(), true));
   const { results } = await env.RESULTS.prepare(`SELECT id, player, board, CASE board WHEN 1 THEN name END AS name,
     CASE WHEN board = 1 AND name IS NOT NULL THEN picture END AS picture,
     CASE WHEN board = 1 AND name IS NOT NULL THEN banner END AS banner
     FROM accounts WHERE player IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(data.radiant.map(([player]) => player))).all();
   const owners = new Map(results.map(row => [row.player, row]));
   const listed = data.radiant.map(([player, played]) => ({ played, player, owner: owners.get(player) }))
-    .filter(({ owner }) => !(owner?.board < 0)) // removed by us since the standings were made
+    .filter(({ owner }) => !(owner?.board < 0)) // removed by us just now
     .map(({ owner, ...row }) => ({ ...row, id: owner?.id ?? null, name: owner?.name ?? null, picture: owner?.picture ?? null, banner: owner?.banner ?? null }));
   const players = listed.map(({ name, picture, banner, played }, i) => ({ name, picture, banner, place: i + 1, level: RADIANT, played }));
   kept = { until: Date.now() + BOARD_AGE, listed, players };

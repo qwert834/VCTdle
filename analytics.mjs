@@ -171,12 +171,13 @@ async function unranked(db) {
   }
 }
 
-export async function careerSnapshot(db, puzzles, now) {
+// refresh works them out again before they are due.
+export async function careerSnapshot(db, puzzles, now, refresh = false) {
   const today = eastern.format(now);
   const saved = await db.prepare("SELECT made, report FROM saved_report WHERE id = 2").first();
   let data = saved && JSON.parse(saved.report);
   let expires = (saved?.made ?? 0) + RANK_INTERVAL;
-  if (data?.scoring !== SCORING || data.today !== today || now >= expires) {
+  if (refresh || data?.scoring !== SCORING || data.today !== today || now >= expires) {
     const dates = puzzles.filter(p => p.date <= today).map(({ id, date }) => ({ id, date }));
     // Use the same denominator for every player, including puzzles with no results yet.
     const bonusPerGame = dates.length ? MAX_COMPLETION_BONUS / dates.length : 0;
