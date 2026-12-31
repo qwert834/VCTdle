@@ -1304,6 +1304,9 @@ body:has(.home.nightfall) .site-name span {
   background: var(--bar); border: 1px solid var(--line); border-top: 2px solid var(--accent);
   box-shadow: 0 6px 18px #0005; font: 500 0.95rem/1.4 var(--font-text);
 }
+.rank-tip ul { display: grid; gap: 0.45em; margin: 0; padding: 0 0 0 1.1em; list-style: disc; }
+.rank-tip li::marker { color: var(--accent); }
+@media (max-width: 340px) { .rank-tip { font-size: 0.875rem; } }
 #stats .numbers { grid-column: 1 / -1; margin: 0; }
 #stats .numbers strong { max-width: 100%; font-size: min(1.75rem, 30cqw); }
 #history-open { margin-top: 14px; width: 100%; min-height: 46px; }
