@@ -23,17 +23,6 @@
     } catch { return 1; }
   }
 
-  // A track is one appearance of a moving name, sampled at keyframes in source time.
-  function position(track, time) {
-    if (!track.length || time < track[0][0]) return null;
-    const i = track.findIndex(([at]) => at >= time);
-    if (i < 0) return null;
-    if (i === 0) return track[0].slice(1);
-    const a = track[i - 1], b = track[i];
-    const fraction = (time - a[0]) / (b[0] - a[0]);
-    return a.slice(1).map((value, j) => value + (b[j + 1] - value) * fraction);
-  }
-
   // Draws a reveal snippet on a see-through canvas. The top half of the snippet's picture is the
   // color and the bottom half is how solid each pixel is, since MP4 can't store transparency.
   function snippetCanvas(film) {
@@ -76,12 +65,11 @@
     };
   }
 
-  function clipPlayer(host, src, { clip, blurs = [], tags = [], hide = [], canUnmute = false, transition }, fail) {
-    // Only the composited frame is visible. The original cannot flash through on a seek.
-    // Where that can't work, a clip with nothing to cover shows its video instead.
+  function clipPlayer(host, src, { clip, canUnmute = false, transition }, fail) {
+    // The uploaded file already covers names. The canvas holds the last frame during reveals.
     const video = make("video", { muted: true, playsInline: true, preload: "auto" });
     const frame = make("canvas");
-    const direct = !drawsVideo && !blurs.length && !tags.length && !hide.length;
+    const direct = !drawsVideo;
     const shown = direct ? video : frame;
     shown.className = "clip-frame";
     shown.setAttribute("aria-label", "Tournament clip");
@@ -144,11 +132,11 @@
     play.disabled = seek.disabled = true;
     level.append(volume);
     speaker.append(sound, level);
-    // Expand the whole player so the masked canvas and controls stay together.
     const fullscreen = button("clip-fullscreen", toggleFullscreen);
-    let expanded = false;
+    const iphone = /iPhone|iPod/.test(globalThis.navigator?.userAgent ?? "");
+    let expanded = false, native = false;
     function syncFullscreen() {
-      const active = expanded || document.fullscreenElement === host;
+      const active = native || expanded || document.fullscreenElement === host;
       fullscreen.title = active ? "Exit fullscreen" : "Enter fullscreen";
       fullscreen.setAttribute("aria-label", fullscreen.title);
     }
@@ -162,8 +150,50 @@
     function escapeExpanded(event) {
       if (event.key === "Escape") expandInPage(false);
     }
+    function nativeEnded() {
+      native = false;
+      syncFullscreen();
+      draw(video.currentTime);
+      showVolume();
+      showControls();
+    }
+    if (iphone) {
+      video.addEventListener("webkitendfullscreen", nativeEnded);
+      // The locked player has no system dismissal gesture. Keep the seek bar free for scrubbing.
+      let swipe;
+      shown.onpointerdown = e => {
+        swipe = expanded && e.isPrimary ? e : null;
+      };
+      shown.onpointerup = e => {
+        const from = swipe;
+        swipe = null;
+        if (!from || e.pointerId !== from.pointerId) return;
+        const dy = e.clientY - from.clientY;
+        if (dy > 70 && dy > Math.abs(e.clientX - from.clientX)) expandInPage(false);
+      };
+      shown.onpointercancel = () => { swipe = null; };
+    }
     async function toggleFullscreen() {
       if (expanded) return expandInPage(false);
+      if (native) return video.webkitExitFullscreen?.();
+      if (iphone) {
+        // System controls can unmute independently, so only offer them after sound unlocks.
+        if (unmuteAllowed && !holding && video.readyState >= 1 && video.webkitEnterFullscreen) {
+          try {
+            if (!host.contains(video)) {
+              video.className = "clip-source";
+              host.insertBefore(video, shown);
+            }
+            if (video.webkitSupportsFullscreen === false) return expandInPage(true);
+            if (finished) jump(0);
+            video.webkitEnterFullscreen();
+            native = true;
+            syncFullscreen();
+            return;
+          } catch { /* Embedded browsers can refuse native playback. */ }
+        }
+        return expandInPage(true);
+      }
       if (document.fullscreenElement === host) {
         await document.exitFullscreen().catch(syncFullscreen);
         return;
@@ -207,29 +237,12 @@
       volume.setAttribute("aria-valuetext", `${Math.round(loud * 100)}%`);
     }
 
-    function block([x, y, w, h]) {
-      const sx = frame.width / 100, sy = frame.height / 100;
-      ctx.fillRect(Math.floor(x * sx), Math.floor(y * sy), Math.ceil(w * sx) + 1, Math.ceil(h * sy) + 1);
-    }
-
     function draw(at) {
       if (direct || holding || video.seeking || video.readyState < 2 || at < start || at >= end) return;
-      if (!revealed && hide.some(([from, to]) => at >= from && at < to)) {
-        ctx.clearRect(0, 0, frame.width, frame.height);
-        return;
-      }
       ctx.drawImage(video, 0, 0, frame.width, frame.height);
       if (wipe) {
         wipe = false;
         host.querySelector(".clip-wipe")?.classList.add("go");
-      }
-      if (revealed) return;
-      for (const box of blurs) {
-        if (box.length === 4 || (at >= box[4] && at < box[5])) block(box);
-      }
-      for (const track of tags) {
-        const box = position(track, at);
-        if (box) block(box);
       }
     }
 
@@ -394,7 +407,23 @@
       }
     }
 
-    shown.onclick = toggle;
+    // A click on the clip plays or pauses it. A finger can't point at the clip to bring up the controls,
+    // so there a tap shows or hides them instead, and their button plays and pauses. They also hide
+    // by themselves while the clip plays, 3 seconds after they were last used.
+    const touch = matchMedia("(hover: none)");
+    let hiding;
+    function showControls(on = true) {
+      clearTimeout(hiding);
+      host.classList.toggle("clip-bare", !on);
+      if (on && touch.matches && !video.paused) hiding = setTimeout(showControls, 3000, false);
+    }
+    showControls();
+    shown.onclick = () => {
+      if (touch.matches) showControls(host.classList.contains("clip-bare"));
+      else toggle();
+    };
+    controls.onpointerdown = () => clearTimeout(hiding); // not under a finger
+    controls.onpointerup = controls.onpointercancel = controls.oninput = () => showControls();
     seek.oninput = () => seek.valueAsNumber >= end - start ? finish() : jump(seek.valueAsNumber);
     video.onloadedmetadata = () => {
       end = Math.min(clip.end ?? Infinity, video.duration);
@@ -410,15 +439,31 @@
       if (resume.playing) video.play().catch(() => {}); // autoplay can be refused; Play still works
     };
     video.onloadeddata = video.onseeked = () => draw(video.currentTime);
+    // Native seeking and replay can move outside the puzzle's selected time range.
+    video.onseeking = video.ontimeupdate = () => {
+      if (!native || !end) return;
+      if (video.currentTime < start) return jump(0);
+      if (video.currentTime >= end) {
+        if (video.currentTime > end) video.currentTime = end;
+        if (!finished || !video.paused) finish();
+        return;
+      }
+      if (finished) showAction(video.paused ? "Play" : "Pause");
+      finished = false;
+      progress(video.currentTime - start);
+    };
     video.onplay = () => {
+      if (native && (finished || video.currentTime < start)) jump(0);
       big.hidden = true;
       showAction("Pause");
+      showControls();
       tick();
     };
     video.onpause = () => {
       if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(animation);
       else cancelAnimationFrame(animation);
       big.hidden = holding;
+      showControls();
       if (!finished) showAction("Play");
     };
     video.onvolumechange = () => {
@@ -439,7 +484,7 @@
 
     return {
       get canReveal() {
-        return Boolean((clip.reveal && !revealBroken) || blurs.length || tags.length || hide.length);
+        return Boolean(clip.reveal && !revealBroken);
       },
       // replay starts the clip over and plays it, for the reveal after a win.
       showNames(on, replay = false) {
@@ -455,12 +500,13 @@
           return;
         }
         if (on) unmuteOnFirstReveal();
-        ctx.clearRect(0, 0, frame.width, frame.height);
-        draw(video.currentTime);
       },
       setCanUnmute(allowed) {
         unmuteAllowed = Boolean(allowed);
-        if (!unmuteAllowed) video.muted = true;
+        if (!unmuteAllowed) {
+          video.muted = true;
+          if (native) video.webkitExitFullscreen?.();
+        }
         showVolume();
       },
       loadSnippet,
@@ -470,6 +516,9 @@
         video.pause();
       },
       dispose() {
+        clearTimeout(hiding);
+        if (iphone) video.removeEventListener("webkitendfullscreen", nativeEnded);
+        if (native) video.webkitExitFullscreen?.();
         host.onfullscreenchange = null;
         if (expanded) expandInPage(false);
         if (document.fullscreenElement === host) document.exitFullscreen().catch(() => {});

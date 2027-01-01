@@ -46,6 +46,11 @@ globalThis.VCTRules = (() => {
   }
 
   const PLACEMENTS = 5;
+  // Radiant is for the best scores that also finished a share of every released puzzle, and some on their release day.
+  // A ban rules it out, which the callers check. Everyone else stops at Immortal. ahead is how many ranked players are in front. The page and the server both use this.
+  const RADIANT = { places: 500, share: 0.7, daily: 5 };
+  const isRadiant = (ahead, played, daily, released) =>
+    ahead < RADIANT.places && played / released >= RADIANT.share && daily >= RADIANT.daily;
 
   function careerOutcome(game) {
     return game.dailyResult || (game.finished === "Solved" ? "won" : game.finished === "Gave up" ? "lost" : null);
@@ -73,7 +78,7 @@ globalThis.VCTRules = (() => {
   }
 
   // Match the server's scoring and precision so floating point noise cannot break ties.
-  function careerRank(saves, { means, groups, top, bonusPerGame = 0 }, tag) {
+  function careerRank(saves, { means, groups, top, released, banned, bonusPerGame = 0 }, tag) {
     let sum = 0, games = 0, daily = 0;
     for (const [puzzle, game] of saves) {
       const contribution = careerScore(game, means[puzzle.id]);
@@ -87,22 +92,40 @@ globalThis.VCTRules = (() => {
     if (games < PLACEMENTS || !groups.length) return { score };
     // Keep the displayed +/- raw. Apply the standings snapshot's bonus only for comparisons.
     const rankScore = Number((sum / games - bonusPerGame * games).toFixed(8));
-    let beaten = 0, ahead = 0, total = 0;
+    let beaten = 0, ahead = 0, tied = 0, total = 0;
     for (const group of groups) {
       total += group.players;
+      if (group.score === rankScore) tied = group.players;
       if (group.score > rankScore) beaten += group.players;
       if (group.score < rankScore) ahead += group.players;
     }
     if (!total) return { score };
-    const level = Math.min(9, 1 + Math.floor(9 * beaten / total));
-    if (level === 9 && top) {
-      // Ties go to more puzzles finished on release day, then to whoever got there first. A score that is
-      // newer than the standings waits behind its ties until the next refresh.
-      const [, days, since] = top.find(([s, , , t]) => t === tag && s === rankScore) ?? [0, daily, Infinity];
-      ahead = top.filter(([s, d, at, t]) => t !== tag
-        && (s < rankScore || s === rankScore && (d > days || d === days && (at < since || at === since && t < tag)))).length;
+    let level = Math.min(9, 1 + Math.floor(9 * beaten / total));
+    // Ties go to more puzzles finished on release day, then to whoever got there first, which only the server knows: top
+    // has the Radiant players in that order. Anyone else waits behind their ties, such as with a score that is newer than
+    // the standings, so that no more than 500 players are Radiant.
+    const own = top ? top.findIndex(([s, , t]) => t === tag && s === rankScore) : -1;
+    const others = top ? top.filter(([, , t]) => t !== tag) : [];
+    if (own >= 0) ahead = own;
+    else if (top) {
+      ahead += tied - others.filter(([s, d]) => s === rankScore && d < daily).length;
+      if (top.some(([s, , t]) => t === tag && s < rankScore)) ahead--; // their own older score
     }
+    // Standings saved before this rule don't say how many puzzles were out.
+    if (released) level = !banned && isRadiant(ahead, games, daily, released) ? 9 : Math.min(8, level);
+    // The number is the place among Radiant players.
+    if (level === 9 && top && own < 0) ahead = others.filter(([s, d]) => s < rankScore || s === rankScore && d >= daily).length;
     return { score, level, percent: 100 * beaten / total, ...(level === 9 && { placement: ahead + 1 }) };
+  }
+
+  // Which of two saves of the same puzzle to keep: a finished one, then one finished on release day, then the one
+  // that got further. The first one stands if neither is ahead. The page and the server both use this.
+  function mergeGames(first, second) {
+    if (!first || !second) return first || second;
+    const rank = game => [Number(!!resume(game).finished), Number(!!game.dailyResult)];
+    const [a, b] = [first, second].map(rank);
+    for (const i of a.keys()) if (a[i] !== b[i]) return a[i] > b[i] ? first : second;
+    return !a[0] && second.guesses.length > first.guesses.length ? second : first;
   }
 
   function takeTurn(game, guess, solution, daily) {
@@ -263,13 +286,14 @@ globalThis.VCTRules = (() => {
 
   // Played counts every finish. Only release-day wins build streaks.
   function stats(released, today, readGame) {
-    const totals = { played: 0, wins: 0, streak: 0, best: 0, spread: {} };
+    const totals = { played: 0, wins: 0, streak: 0, daily: 0, spread: {} };
     let lastWin;
     const dayNumber = date => Date.parse(date) / 86400000;
     for (const p of [...released].reverse()) {
       const game = readGame(p);
       if (careerOutcome(game)) totals.played++;
       if (!game.dailyResult) continue;
+      totals.daily++; // won or lost, as Radiant counts them
       if (game.dailyResult === "lost") {
         totals.streak = 0;
         continue;
@@ -279,12 +303,11 @@ globalThis.VCTRules = (() => {
       totals.spread[n] = (totals.spread[n] || 0) + 1;
       const day = dayNumber(p.date);
       totals.streak = lastWin === day - 1 ? totals.streak + 1 : 1;
-      totals.best = Math.max(totals.best, totals.streak);
       lastWin = day;
     }
     if (lastWin < dayNumber(today) - 1) totals.streak = 0;
     return totals;
   }
 
-  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, takeTurn, giveUp, careerResult, PLACEMENTS, careerOutcome, rankedSaves, nextArchive, careerScore, careerRank, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, otherPicks, stats };
+  return { SOUND_AFTER, CLOSE_WINNINGS, money, clues, hasSound, resume, mergeGames, takeTurn, giveUp, careerResult, PLACEMENTS, isRadiant, careerOutcome, rankedSaves, nextArchive, careerScore, careerRank, dayKey, nextMidnight, countdown, schedule, calendar, normalize, names, searchNames, searchPlayers, compare, roster, results, otherPicks, stats };
 })();

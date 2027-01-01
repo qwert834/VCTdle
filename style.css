@@ -24,9 +24,9 @@
   font-display: swap;
 }
 
-/* Night mode. The screen with the clues stays like this in light mode too, because its pictures are dark.
+/* Night mode. The screen with the clues stays like this in light mode too, because its pictures are dark, and so does the profile editor.
    player.css uses some of these. */
-:root, .stage {
+:root, .stage, #look, #signed-out {
   color-scheme: dark;
   --text: #f4f7f9;
   --muted: rgb(255 255 255 / 0.55);
@@ -178,17 +178,30 @@ h1, h2 { text-transform: uppercase; }
 .filled { background: var(--text); color: var(--ink); }
 .filled:hover { background: var(--filled-hover); }
 
+/* Says that a sign-in has ended. Not over the start screen, where it would cover the Play button on phones. */
+#signed-out {
+  position: fixed; z-index: 21; left: 50%; bottom: 12px; translate: -50%; display: flex; align-items: center; gap: 12px;
+  width: max-content; max-width: calc(100% - 24px); padding: 8px 4px 8px 14px; border-left: 3px solid #ff4655; background: #24303a; color: var(--text);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.45);
+}
+#signed-out[hidden], :root:has(.home:not(.gone):not([hidden])) #signed-out { display: none; }
+#signed-out p { margin: 0; font-size: 0.9375rem; line-height: 1.3; }
+#signed-out .pill { flex: none; }
+#signed-out-close { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+#signed-out-close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; }
+
 /* Top bar */
 /* Edge to edge, and it stays on screen */
 .top { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2px; min-height: var(--top); border-bottom: 1px solid var(--line); background: var(--bar); }
 .top nav { display: flex; flex: 0 1 auto; gap: 2px; }
 .top .pill { min-height: 100%; }
-.top nav svg, #reward .actions svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+.top nav svg, #reward :is(.actions, .reward-top) svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+.top .me-art { width: 32px; height: 32px; }
 .top .donate img { width: 31px; height: 26px; object-fit: contain; }
+.mobile-tools { display: none; }
 .brand { display: flex; align-items: center; }
 .site-name { display: flex; align-items: center; gap: 6px; padding-right: 12px; color: inherit; font-size: 32px; line-height: 1; text-decoration: none; white-space: nowrap; }
-/* The spike by the question, for the holidays. It pulses white every two seconds, and pointing
-   at it or tapping it shows the time left on the player card's clock. game.js runs it. */
+/* The spike by the question */
 .spike { display: grid; flex: none; place-items: center; padding: 0 2px; border: 0; background: none; cursor: pointer; user-select: none; touch-action: manipulation; /* fast taps don't zoom */ }
 /* Each click adds one full turn around its top right corner, always clockwise. */
 .spike > img { display: block; height: 30px; aspect-ratio: 404 / 358; transform-origin: 96% 6%; rotate: calc(var(--spins, 0) * 360deg); transition: rotate 0.8s cubic-bezier(0.25, 0.8, 0.3, 1); }
@@ -196,69 +209,22 @@ h1, h2 { text-transform: uppercase; }
 .spike.gone { opacity: 0; cursor: default; }
 .spike.flying { position: fixed; z-index: 100; pointer-events: none; }
 .spike.flying > img { transform-origin: center; }
-.spike.beep > img { animation: spike-pulse 0.5s ease-out; }
+.spike > img { animation: spike-pulse 2s ease-out infinite; }
 @keyframes spike-pulse {
   0% { filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.5)); scale: 1.03; }
-  100% { filter: drop-shadow(0 0 6px rgb(255 255 255 / 0)); scale: 1; }
+  25%, 100% { filter: drop-shadow(0 0 6px rgb(255 255 255 / 0)); scale: 1; }
 }
-[data-theme="light"] .spike > img { filter: brightness(0.12); }
-[data-theme="light"] .spike.beep > img { animation-name: spike-pulse-light; }
+[data-theme="light"] .spike > img { filter: brightness(0.12); animation-name: spike-pulse-light; }
 @keyframes spike-pulse-light {
   0% { filter: brightness(0.12) drop-shadow(0 0 2px rgb(255 255 255 / 0.6)); scale: 1.03; }
-  100% { filter: brightness(0.12) drop-shadow(0 0 6px rgb(255 255 255 / 0)); scale: 1; }
+  25%, 100% { filter: brightness(0.12) drop-shadow(0 0 6px rgb(255 255 255 / 0)); scale: 1; }
 }
-/* Wider than the side panel, so it opens to the left over the clip. On phones it fills the width. */
-.spike-time {
-  position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; width: clamp(480px, 48vw, 680px); translate: 0 -4px;
-  padding: 16px 20px; background: #fff; box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
-  visibility: hidden; opacity: 0; pointer-events: none;
-  /* It goes as fast as it comes. */
-  transition: opacity 0.08s 0.05s, translate 0.08s 0.05s, visibility 0s 0.13s;
-}
-@media (max-width: 639px) { .spike-time { width: 100%; padding: 10px; } }
-/* Hangs off the bottom right of the note. On touch screens only this part catches taps: the note lets them through. */
-.spike-art {
-  position: absolute; top: 100%; right: 0; padding: 9px 16px; border: 0; border-top: 1px solid rgb(15 25 35 / 0.2);
-  background: #fff; color: #0f1923; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; pointer-events: auto;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45); clip-path: inset(0 -24px -30px -24px); transition: background 0.06s, box-shadow 0.06s;
-}
-/* Pointed at or while pressed, it turns green and glows. Only then, so it does not stay lit after a click. */
-.spike-art:active { background: var(--green); box-shadow: 0 0 8px rgb(75 233 195 / 0.4), 0 6px 18px rgb(0 0 0 / 0.45); }
-@media (hover: hover) { .spike-art:hover { background: var(--green); box-shadow: 0 0 8px rgb(75 233 195 / 0.4), 0 6px 18px rgb(0 0 0 / 0.45); } }
-/* The handwritten note. --u is one pixel of the 780 x 330 drawing, so the numbers land where they were
-   drawn at any size. holiday-digits.png has 0 to 9 across and one set of handwriting per wheel down. */
-.spike-note { position: relative; display: block; aspect-ratio: 780 / 330; container-type: inline-size; --u: calc(100cqw / 780); }
-.spike-note img { display: block; width: 100%; }
-.spike-note .clock .wheels { display: block; }
-.spike-note .clock .colon { display: none; }
-.spike-note :is(.clock .wheel, .day) { position: absolute; left: calc(var(--x) * var(--u)); top: calc(278 * var(--u)); width: calc(40 * var(--u)); height: calc(52 * var(--u)); }
-.spike-note .clock .wheel { mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); }
-.spike-note .day.day { top: calc(269 * var(--u)); }
-.spike-note .clock .reel { transform: translateY(calc(var(--row, 2) * -52 * var(--u))); }
-.spike-note :is(.clock .reel span, .day) {
-  display: block; flex: none; height: calc(52 * var(--u)); font-size: 0;
-  background: url(icons/holiday-digits.png?v=2) calc(var(--d) * -40 * var(--u)) calc(var(--set) * -52 * var(--u)) / calc(400 * var(--u)) calc(312 * var(--u)) no-repeat;
-}
-/* Scale the button separately from the image's pulse and click rotation. */
 @media (hover: hover) {
   #spike { transition: scale 0.1s ease-out; }
   #spike:hover { scale: 1.35; }
-  /* Pointing at the note keeps it open, and this fills the gap above it, so the mouse can get from the spike to the box. */
-  .spike-time { pointer-events: auto; }
-  #spike { position: relative; z-index: 6; }
-  #spike:hover::after { content: ""; position: absolute; inset: 100% 0 -20px; }
-  .spike:hover ~ .spike-time {
-    visibility: visible; opacity: 1; translate: 0;
-    transition: opacity 0.08s 0.05s, translate 0.08s 0.05s, visibility 0s 0.05s;
-  }
 }
-.spike:is(:focus-visible, .open) ~ .spike-time, .spike-time:is(:hover, :has(:focus-visible)) {
-  visibility: visible; opacity: 1; translate: 0; transition: opacity 0.08s, translate 0.08s;
-}
-.spike:is(.gone, [hidden]) ~ .spike-time { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .spike.beep > img { animation: none; }
-  .spike > img { transition: none; }
+  .spike > img { animation: none; transition: none; }
   #spike:hover { scale: none; }
 }
 .site-name::before {
@@ -272,6 +238,40 @@ h1, h2 { text-transform: uppercase; }
   .top .pill { padding-inline: 9px; }
   .site-name { gap: 5px; }
 }
+/* Ranks in the colors of their emblems, from Iron to Radiant. Darker on light backgrounds. */
+.tier[data-level="1"] { --tier: #b4b8bb; --tier-light: #5a6165; }
+.tier[data-level="2"] { --tier: #d09a5c; --tier-light: #87551c; }
+.tier[data-level="3"] { --tier: #d3dde2; --tier-light: #56656d; }
+.tier[data-level="4"] { --tier: #f2c14e; --tier-light: #8a6100; }
+.tier[data-level="5"] { --tier: #4fd0de; --tier-light: #0a7482; }
+.tier[data-level="6"] { --tier: #d79bff; --tier-light: #8a35c4; }
+.tier[data-level="7"] { --tier: #45d995; --tier-light: #0b7a48; }
+.tier[data-level="8"] { --tier: #ff6b85; --tier-light: #c01f45; }
+.tier[data-level="9"] { --tier: #fff1a6; --tier-light: #806a00; }
+.tier { color: var(--tier, inherit); font-weight: 700; }
+[data-theme="light"] .tier { color: var(--tier-light, inherit); }
+[data-theme="light"] .banner .tier { color: var(--tier, inherit); }
+/* Career and the account: the rank, the name and the tier in one button */
+/* The light and night switch lies on the button's right end, which the button keeps free for it. */
+.me-row { display: grid; flex: none; }
+.me-row > * { grid-area: 1 / 1; }
+.me-row .theme { z-index: 1; place-self: center end; min-height: 0; margin-right: 14px; padding: 0; }
+.me { min-width: 0; justify-content: flex-start; gap: 14px; min-height: 60px; padding: 0 96px 0 12px; border: 1px solid var(--line); background: linear-gradient(rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.04)), var(--panel); text-align: left; text-transform: none; }
+.me:hover { background: linear-gradient(var(--row-hover), var(--row-hover)), var(--panel); }
+/* The chosen banner, darker on the left behind the words */
+.me.banner { --muted: rgb(255 255 255 / 0.85); position: relative; isolation: isolate; overflow: hidden; background: #1b262e; color: #f2f4f6; text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); }
+.me > .banner-art { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.me.banner::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgb(12 19 24 / 0.8), rgb(12 19 24 / 0.55) 45%, rgb(12 19 24 / 0.15)); transition: opacity 0.18s; }
+.me.banner:hover::after { opacity: 0.75; }
+.me-art { position: relative; flex: none; width: 40px; height: 40px; }
+.me-art img { width: 100%; height: 100%; object-fit: contain; }
+.me-emblem.small { position: absolute; right: -15%; bottom: -12%; width: 55%; height: 55%; }
+/* A name too wide for the button, such as 20 W's, gets smaller letters from account.js. */
+.me-text { display: grid; align-content: center; flex: 1; min-width: 0; line-height: 1.2; container-type: inline-size; }
+@container (max-width: 130px) { #me-top { display: none; } } /* only room for the rank itself */
+.me-text > * { overflow: hidden; text-overflow: ellipsis; }
+.me-text strong { font-size: calc(1.125rem * var(--fit, 1)); line-height: 1.35rem; }
+.me-text small { color: var(--muted); font-size: 0.8125rem; font-weight: 500; }
 /* The switch between light and night mode: a track with the sun on the left and the moon on the right,
    and a square knob that slides over the mode that is on, orange for light and purple for night. */
 .switch {
@@ -300,11 +300,11 @@ h1, h2 { text-transform: uppercase; }
 .switch img:last-child { rotate: calc(var(--turn) + 180deg); }
 :root:not([data-theme="light"]) .switch img:first-child { opacity: 0.4; }
 [data-theme="light"] .switch img:last-child { filter: brightness(0); opacity: 0.35; }
-#theme, #theme:hover { background: none; }
+.theme, .theme:hover { background: none; }
 @media (hover: hover) {
-  #theme:hover .switch::before { filter: brightness(1.12); }
-  #theme:hover .switch img { opacity: 1; }
-  #theme:active .switch::before { scale: 0.9; }
+  .theme:hover .switch::before { filter: brightness(1.12); }
+  .theme:hover .switch img { opacity: 1; }
+  .theme:active .switch::before { scale: 0.9; }
 }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::before, .switch img { transition: none; } }
 /* The smallest phones: tighter menu buttons */
@@ -312,18 +312,30 @@ h1, h2 { text-transform: uppercase; }
   .top .pill { padding-inline: 6px; }
   .site-name { gap: 4px; padding-right: 6px; }
 }
-/* Phones: the logo, name and night switch on one row, then the four menu buttons as equal boxes under them. */
+/* Phones: the brand and account controls share the first row above four equal buttons. */
 @media (max-width: 639px) {
   .top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding-bottom: 2px; }
   .top nav { display: contents; }
-  .brand { grid-column: 1 / 4; }
-  .site-name { min-height: 54px; gap: 5px; }
-  .site-name::before { width: 44px; background: var(--logo) center / 30px no-repeat; }
-  .top #theme { grid-column: 4; justify-self: end; align-self: center; padding-inline: 2px; }
+  .brand { grid-area: 1 / 1 / 2 / 4; }
+  .site-name { min-height: 54px; gap: 3px; padding-right: 0; font-size: min(8vw, 32px); }
+  .site-name::before { width: min(11vw, 44px); background: var(--logo) center / min(8vw, 30px) no-repeat; }
+  .mobile-tools {
+    grid-area: 1 / 1 / 2 / -1; justify-self: end; position: relative;
+    display: flex; align-items: center; padding-right: 10px;
+    max-width: calc(100% - min(39vw, 156px));
+  }
+  .top .mobile-account { min-width: 0; padding: 0; gap: 8px; background: none; text-align: left; }
+  .mobile-account .me-text { container-type: normal; }
+  .mobile-account strong { font-size: min(4vw, 1rem); line-height: 1.2; }
+  .mobile-account small { font-size: min(3.5vw, 0.8125rem); }
+  .mobile-account:is(:hover, :focus-visible, :active) { color: #00ffd1; }
+  [data-theme="light"] .mobile-account:is(:hover, :focus-visible, :active) { color: #007661; }
+  .mobile-account:is(:hover, :focus-visible, :active) .tier { color: inherit; }
+  .mobile-account:is(:hover, :focus-visible, :active) .me-art { filter: drop-shadow(0 0 4px #00ffd166); }
   /* The menu buttons are stronger boxes than other buttons, so they stand out from the bar */
   .top { --row: rgb(255 255 255 / 0.2); --row-hover: rgb(255 255 255 / 0.3); }
   [data-theme="light"] .top { --row: rgb(15 25 35 / 0.13); --row-hover: rgb(15 25 35 / 0.2); }
-  .top nav > :not(#theme) { display: grid; place-items: center; min-height: 36px; padding-inline: 2px; font-size: clamp(0.72rem, 3.4vw, 0.95rem); text-align: center; }
+  .top nav > .pill { display: grid; place-items: center; min-height: 36px; padding-inline: 2px; }
 }
 
 main {
@@ -339,7 +351,7 @@ main {
 @media (min-width: 600px) {
   :root { --gutter: 12px; --top: 62px; }
   .top .pill { padding-inline: min(22px, 2.4vw); font-size: 1.0625rem; }
-  .top #theme { padding-inline: 14px; }
+  .top .theme { padding-inline: 14px; }
   .switch { --h: 32px; }
   .site-name { gap: 8px; font-size: 49px; }
   .site-name::before { width: 66px; background-size: 46px; }
@@ -347,12 +359,18 @@ main {
 
 /* The game on a narrow screen: video, guess box, guesses, then the question */
 .game { gap: 0; width: 100%; padding: 0; }
-.side { display: contents; }
+.beside, .side { display: contents; }
 /* The question and its hint sit right above the typing box. */
 .about { order: 1; padding-bottom: 0; }
 .panel { order: 1; }
 .board { order: 2; padding: var(--gap) var(--gutter) 24px; container-type: inline-size; }
 .game footer { order: 4; padding-inline: var(--gutter); }
+@media (max-width: 639px) { .me-row { display: none; } } /* they are in the top bar there */
+.me-row { --grown: 1.07; position: relative; transition: scale 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+@media (hover: hover) { .me-row:hover { z-index: 1; scale: var(--grown); } }
+.me-row:has(.me:focus-visible) { z-index: 1; scale: var(--grown); }
+.me-row:has(.me:active) { /* not for the switch */ scale: 1.01; }
+@media (prefers-reduced-motion: reduce) { .me-row { transition: none; } }
 
 /* Wider: a panel beside the video, with the question on top and the guess box right under it, only as tall as it needs. It stays put while the guesses scroll. */
 @media (min-width: 640px) {
@@ -376,7 +394,7 @@ main {
   .game #clues:empty, .game #clues button { min-height: var(--tabs); }
   .game .columns { min-height: var(--labels); }
   .game .guess > :is(.tile, .portrait, .face) { min-height: var(--guess-height); }
-  .side {
+  .beside {
     position: sticky;
     top: calc(var(--top) + var(--edge-space));
     grid-area: 1 / 2 / 4 / 3;
@@ -384,15 +402,21 @@ main {
     width: var(--side);
     display: flex;
     flex-direction: column;
+    gap: 12px;
     align-self: start;
+  }
+  .side {
+    display: flex;
+    flex-direction: column;
     border: 1px solid var(--line);
     background: linear-gradient(rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.04)), var(--panel);
   }
   .side .about { order: 0; padding-bottom: 4px; align-content: start; }
   .board, .game footer { padding-inline: 0; }
   /* After the game there is no player list to make room for, so a long result can scroll inside the panel.
-     Only the result scrolls: the question stays put, and the spike's popup isn't cut off. */
-  .side:has(#form[hidden]) { max-height: calc(100svh - var(--top) - 2 * var(--edge-space)); }
+     Only the result scrolls: the question stays put. */
+  .side:has(#form[hidden]) { min-height: 0; }
+  .beside:has(#form[hidden]) { max-height: calc(100svh - var(--top) - 2 * var(--edge-space)); }
   .side:has(#form[hidden]) .panel { min-height: 0; overflow-y: auto; }
 }
 /* Leave extra room for wrapping on shorter laptop screens. */
@@ -401,9 +425,11 @@ main {
   .side .about { padding-top: 10px; gap: 4px; }
   .side h1 { font-size: 1.5rem; }
   .side #player { height: 44px; }
+  .me { min-height: 50px; }
+  .me-art { width: 34px; height: 34px; }
 }
 /* Too short to hold the panel: it scrolls with the page */
-@media (min-width: 640px) and (max-height: 600px) { .side { position: static; } }
+@media (min-width: 640px) and (max-height: 600px) { .beside { position: static; } .beside:has(#form[hidden]) { max-height: none; } }
 
 /* The mascot sits in the bottom right corner, in the empty space under the panel. In a narrow window it's at the end of the page. */
 .mascot { order: 1; display: grid; align-self: flex-end; width: 72px; margin: 0 16px 16px; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -519,6 +545,12 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 #form { display: grid; grid-template: "left left" auto "field field" auto "enter skip" auto / minmax(0, 1fr) auto; }
 [data-theme="light"] #form { --edge: #0f1923; } /* the outline of the guess box and its list */
 #left { grid-area: left; padding: 7px 12px; border: solid var(--edge); border-width: 1px 1px 0; background: var(--solid); font-weight: 700; }
+#left { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 8px; }
+#sound-in { color: var(--muted); font-size: 0.875em; font-weight: 400; }
+#sound-bar { display: flex; flex-basis: 100%; gap: 3px; }
+#sound-bar span { flex: 1; height: 4px; background: var(--plate); transition: background-color 0.3s; }
+#sound-bar .done { background: var(--text); }
+:is(#sound-in, #sound-bar)[hidden] { display: none; }
 .field { position: relative; grid-area: field; }
 .enter { grid-area: enter; min-height: 44px; margin: 8px 8px 0 0; }
 .enter svg { width: 26px; }
@@ -709,7 +741,13 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 /* Scale controls and labels with the smaller of the desktop dimensions. */
 @media (min-width: 1200px) and (min-height: 760px) {
   .game { --type: clamp(15px, min(1.1vw, 1.85svh), 24px); }
-  .side, .guess { font-size: var(--type); }
+  .beside, .guess { font-size: var(--type); }
+  .me { min-height: 4em; padding-right: calc(4.4em + 34px); font-size: 1em; }
+  .me-row .theme { font-size: 1em; }
+  .me-row .switch { --h: 2.2em; }
+  .me-art { width: 2.7em; height: 2.7em; }
+  .me-text strong { font-size: calc(1.2em * var(--fit, 1)); line-height: 1.3; }
+  .me-text small { font-size: 0.85em; }
   .side h1 { font-size: 1.95em; }
   .side .about { padding: 1.2em 1em 0.5em; gap: 0.7em; }
   .side .panel { padding: 1em 1em 0.5em; }
@@ -729,10 +767,10 @@ p.intel-agent { position: absolute; top: 50%; left: 24cqw; transform: translate(
 /* Footer */
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; padding-block: 12px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.8125rem; }
 footer a { color: inherit; }
-footer > p { font-size: 0.6875rem; } /* the artwork link and the VLR.gg credit */
+footer > p { font-size: 0.6875rem; } /* VLR.gg credit */
 footer .links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; flex-basis: 100%; margin-top: 4px; }
-footer :is(.links button, .text-link) { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
-footer :is(.links button, .links a, .text-link):hover { color: var(--text); }
+footer .links button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+footer .links :is(button, a):hover { color: var(--text); }
 
 /* Dialogs */
 dialog { width: min(460px, 100% - 24px); margin: auto; padding: 0 20px 20px; border: 0; background-color: var(--bar); color: inherit; }
@@ -740,7 +778,6 @@ dialog::backdrop { background: rgb(8 13 17 / 0.75); }
 dialog h2 { margin: 1px -20px 16px; padding: 12px 20px; background: var(--row); font-size: 1.5rem; }
 dialog h3 { margin-top: 20px; color: var(--label); }
 dialog form { display: flex; justify-content: flex-end; margin-top: 20px; }
-#click-spike { align-self: flex-end; margin-right: auto; color: var(--muted); font-size: 0.8125rem; }
 #bh-lock { padding-top: 20px; }
 #bh-lock-form { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; margin: 0; }
 #bh-lock-form :is(label, input, p) { grid-column: 1 / -1; margin: 0; }
@@ -833,40 +870,39 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 .numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 0; list-style: none; }
 .numbers li { display: flex; flex-direction: column-reverse; align-items: center; justify-content: flex-end; gap: 4px; padding: 10px 4px; background: var(--row); text-align: center; }
 .numbers span { color: var(--label); font-size: 0.75rem; }
-/* Equal columns share a type size capped by the space needed for BEST STREAK. */
-#numbers li { position: relative; container-type: inline-size; justify-content: flex-start; background: transparent; }
-#numbers li + li::before {
+/* Equal columns share a type size capped by the space needed for DAILY PUZZLES. */
+:is(#numbers, #history-numbers) li { position: relative; container-type: inline-size; justify-content: flex-start; background: transparent; }
+:is(#numbers, #history-numbers) li + li::before {
   content: ""; position: absolute; inset: 18% auto 18% -1px; width: 1px; background: var(--line);
 }
-#numbers li span { font-size: min(0.8em, 17cqw); white-space: nowrap; }
-#numbers li:nth-child(2) span { white-space: normal; text-wrap: balance; }
+:is(#numbers, #history-numbers) li span { font-size: min(0.8em, 15.5cqw); white-space: nowrap; }
+:is(#numbers, #history-numbers) li:nth-child(2) span { white-space: normal; text-wrap: balance; }
 /* Grow the start screen and menus together, bounded by the shorter viewing dimension. */
 @media (min-width: 1200px) and (min-height: 760px) {
-  .home, #archive, #stats, #help, #reward {
+  .home, #archive, #help, #reward, #history, #stats, #leaderboard, #appeal, #whats-new, #patch-notes {
     --menu-type: clamp(0.9375rem, min(1.25vw, 1.95svh), 1.625rem);
     font-size: var(--menu-type);
   }
-  :is(#archive, #stats, #help, #reward) {
+  :is(#archive, #help, #reward) {
     width: min(31em, 100% - 24px);
     max-height: calc(100svh - 32px);
     padding: 0 1.33em 1.33em;
     overflow-y: auto;
   }
-  :is(#archive, #stats, #help, #reward) h2 {
+  :is(#archive, #help, #reward) h2 {
     font-size: 1.6em;
     margin: 1px -0.83em 0.67em;
     padding: 0.5em 0.83em;
   }
-  :is(#archive, #stats, #help) form { margin-top: 1.33em; }
-  :is(#archive, #stats, #help, #reward) .pill { font-size: 0.9em; min-height: 3em; padding-inline: 1.2em; }
+  :is(#archive, #help) form { margin-top: 1.33em; }
+  :is(#archive, #help, #reward) .pill { font-size: 0.9em; min-height: 3em; padding-inline: 1.2em; }
   #days { margin-top: 1em; }
   #days a { min-height: 3em; padding: 0.4em 0.8em; }
   #days div { min-height: 2.3em; padding-inline: 0.8em; }
   #days small { font-size: 0.87em; padding: 0.25em 0.6em; }
-  :is(#stats, #reward) .numbers li { padding-block: 0.7em; gap: 0.27em; }
-  :is(#stats, #reward) .numbers strong { font-size: 1.87em; }
-  :is(#stats, #reward) .numbers span { font-size: 0.8em; }
-  #stats h3 { font-size: 0.9em; margin-top: 1.5em; }
+  #reward .numbers li { padding-block: 0.7em; gap: 0.27em; }
+  #reward .numbers strong { font-size: 1.87em; }
+  #reward .numbers span { font-size: 0.8em; }
 
 }
 
@@ -874,6 +910,13 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 .rank-confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 #reward-verdict { margin-bottom: 0; background: #18806a; color: #fff; }
 #reward-verdict:focus { outline: none; }
+/* A plain close button on the strip. The title leaves room for it, and shrinks to fit if it has to. */
+.reward-top { position: relative; }
+#reward #reward-verdict { padding-right: 56px; }
+.reward-top form { position: absolute; inset: 1px -20px 0 auto; margin: 0; }
+.reward-top button { display: grid; place-items: center; width: 56px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; opacity: 0.85; }
+.reward-top button:hover { opacity: 1; }
+.reward-top:has(.gave-up) button { color: inherit; }
 #reward-title { display: block; white-space: nowrap; }
 #reward-verdict.gave-up { background: var(--solid); color: var(--text); }
 .pro { display: grid; grid-template-columns: clamp(112px, 36%, 160px) minmax(0, 1fr); align-items: center; gap: 14px; margin-inline: -20px; padding-right: 20px; border-bottom: 1px solid var(--line); background: var(--row); }
@@ -999,11 +1042,13 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
 #reward-another .pill { width: 100%; margin-top: 0.65em; background: var(--accent); color: #0f1923; }
 #reward-another .pill:hover { filter: brightness(1.08); }
 #reward-note:not(:empty) { margin-top: 10px; white-space: pre-line; }
-#reward .actions { margin-top: 10px; }
+#reward .actions { display: grid; grid-template-columns: 2fr 1fr; margin-top: 10px; }
 @media (min-width: 1200px) and (min-height: 760px) {
   /* Leave room for the extra live difficulty line and the countdown on short desktops. */
   #reward { font-size: min(var(--menu-type), max(0.9375rem, 1.85svh)); }
   #reward #reward-verdict { margin-bottom: 0; }
+  .reward-top form { right: -1.33em; }
+  .reward-top button { font-size: 0.9em; }
   .pro { grid-template-columns: 10.65em minmax(0, 1fr); gap: 0.93em; margin-inline: -1.33em; padding-right: 1.33em; }
   #reward-name { font-size: 2.93em; }
   #reward-team, .prediction strong { font-size: 1.13em; }
@@ -1019,7 +1064,7 @@ dialog .updated { color: var(--muted); font-size: 0.8125rem; }
   .next-play { margin-top: 0.8em; column-gap: 0.8em; }
   #next-play { font-size: 1.6em; }
   #reward .actions { margin-top: 0.67em; gap: 0.53em; }
-  #reward .actions svg { width: 1.9em; height: 1.9em; }
+  #reward :is(.actions, .reward-top) svg { width: 1.9em; height: 1.9em; }
 }
 @media (max-width: 459px) { #reward-name { font-size: min(2.125rem, 9vw); } }
 
@@ -1074,16 +1119,51 @@ body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the p
 /* ---------- Start screen ---------- */
 /* It covers the game until Play. It keeps the dark look in day mode too, like the link preview. */
 .no-home .home { display: none; } /* #N links go straight to the game */
-.home { position: fixed; inset: 0; z-index: 20; overflow-y: auto; background: #0c1318; color: #f4f7f9; transition: opacity 0.3s, visibility 0.3s; }
+.home { position: fixed; inset: 0; z-index: 20; overflow: hidden auto; background: #0c1318; color: #f4f7f9; transition: opacity 0.3s, visibility 0.3s; }
 .home::before { content: ""; position: fixed; inset: -30px; background: url("arena.jpg") center / cover; filter: blur(6px) brightness(0.55) saturate(1.1); }
 .home::after { content: ""; position: fixed; inset: 0; background: radial-gradient(ellipse at center, rgb(12 19 24 / 0.88) 0 35%, rgb(12 19 24 / 0.55) 80%); }
 .home.gone { opacity: 0; visibility: hidden; }
 .home[hidden] { display: none; }
 :root:has(.home:not(.gone):not([hidden])) { overflow: hidden; }
-.home-inner { position: relative; z-index: 1; display: grid; align-content: center; gap: 24px; width: min(480px, 100%); min-height: 100%; margin: 0 auto; padding: 40px 24px; }
+.home-inner { position: relative; z-index: 1; display: grid; align-content: start; gap: 24px; width: min(480px, 100%); min-height: 100%; margin: 0 auto; padding: 80px 24px 24px; }
 .home-brand { display: flex; align-items: center; gap: 14px; }
 .home-brand img { width: clamp(48px, 13vw, 64px); height: auto; }
 .home-brand h1 { margin: 0; font: 400 clamp(60px, 17vw, 84px)/0.9 var(--font-display, Anton); letter-spacing: 0.03em; text-transform: none; }
+/* The menu and the profile, at the top of the start screen, as wide as .home-inner */
+.home-bar { position: absolute; z-index: 3; inset: 0 0 auto; width: min(480px, 100%); margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 24px; }
+.home-menu { position: relative; flex: none; }
+.home-me { --muted: rgb(255 255 255 / 0.6); min-height: 44px; padding: 0; gap: 12px; border: 0; background: none; color: #f2f4f6; font-size: 1rem; }
+.home-me:hover { background: none; }
+.home-me:hover strong { color: #4be9c3; }
+.home-me .me-text { container-type: normal; }
+.home-me .me-art { width: 36px; height: 36px; }
+.home-me .me-text strong { font-size: 1rem; line-height: 1.25rem; white-space: nowrap; }
+.home-me .me-text small { white-space: nowrap; }
+.home-me .tier { color: var(--tier, inherit); }
+#home-menu-open { display: grid; place-items: center start; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #f4f7f9; cursor: pointer; }
+#home-menu-open svg { width: 30px; height: 30px; margin-left: -3.75px; }
+#home-menu-open:hover, #home-menu-open[aria-expanded="true"] { color: #4be9c3; }
+/* The choices open large, a little above the middle of the screen. */
+#home-menu { position: fixed; top: 50%; left: 50%; display: grid; gap: clamp(6px, 1.5svh, 14px); width: min(432px, 100vw - 48px); translate: -50% -50%; }
+@media (min-height: 500px) { #home-menu { top: 45%; } } /* a sideways phone has no room to spare */
+#home-menu > * { display: flex; align-items: center; gap: 22px; min-height: clamp(44px, 10svh, 72px); padding: 0 26px; border: 1px solid rgb(255 255 255 / 0.3); background: #1b262e; color: #f4f7f9; font: 700 22px/1 var(--font-text); letter-spacing: 0.03em; text-transform: uppercase; text-decoration: none; box-shadow: 0 6px 18px rgb(0 0 0 / 0.45); cursor: pointer; }
+#home-menu[hidden], #home-menu > [hidden] { display: none; }
+#home-menu > :hover { border-color: #4be9c3; background: #24313a; }
+#home-menu svg, #home-menu img { flex: none; width: 36px; height: 36px; object-fit: contain; }
+#home-menu svg { padding: 1px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; }
+/* The rest blurs a little behind the open menu, and a tap on it only closes the menu. */
+.home-inner { transition: filter 0.2s, opacity 0.2s; }
+.home-bar:has(#home-menu:not([hidden])) ~ .home-inner { filter: blur(2px); opacity: 0.85; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .home-inner { transition: none; } }
+/* They slide up one after another. */
+@media (prefers-reduced-motion: no-preference) {
+  #home-menu > * { animation: menu-out 0.22s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+  #home-menu > :nth-child(2) { animation-delay: 0.035s; }
+  #home-menu > :nth-child(3) { animation-delay: 0.07s; }
+  #home-menu > :nth-child(4) { animation-delay: 0.105s; }
+  #home-menu > :nth-child(5) { animation-delay: 0.14s; }
+}
+@keyframes menu-out { from { opacity: 0; transform: translateY(18px); } }
 .home-words::before { content: ""; display: block; width: 64px; height: 4px; margin-bottom: 14px; background: #4be9c3; }
 .home-tag { margin: 0; font: 400 clamp(26px, 7.5vw, 32px)/1.08 var(--font-display, Anton); text-transform: uppercase; }
 .home-credit { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-weight: 500; font-size: 14px; color: rgb(255 255 255 / 0.45); }
@@ -1145,10 +1225,19 @@ body:has(.prepare)::before { --dim: 0.85; } /* all its text is straight on the p
   .home::after { border-left-width: 4px; background: linear-gradient(180deg, rgb(12 19 24 / 0.9), rgb(12 19 24 / 0.7) 60%, rgb(12 19 24 / 0.9)); }
 }
 @media (min-width: 1200px) and (min-height: 760px) {
-  .home-inner { width: 32em; gap: 1.6em; padding: 2em 1.6em; }
+  #home-menu > * { gap: 1em; min-height: 3.3em; padding: 0 1.2em; font-size: 1.35em; }
+  #home-menu :is(svg, img) { width: 1.65em; height: 1.65em; }
+  .home-inner { width: 32em; gap: 1.6em; padding: 5.4em 1.6em 2em; }
   .home-brand { gap: 0.95em; }
   .home-brand img { width: 4.27em; }
   .home-brand h1 { font-size: 5.6em; }
+  .home-bar { width: 32em; padding: 1em 1.6em; }
+  .home-me { min-height: 2.93em; padding: 0; font-size: 1em; }
+  .home-me .me-art { width: 2.5em; height: 2.5em; }
+  .home-me .me-text strong { font-size: 1.1em; line-height: 1.3; }
+  #home-menu-open { font-size: inherit; width: 2.93em; height: 2.93em; }
+  #home-menu-open svg { width: 2em; height: 2em; margin-left: -0.25em; }
+  #home-menu { gap: 0.75em; width: 28.8em; }
   .home-board { gap: 0.53em; }
   .home-heads, .home-row { grid-template-columns: calc(4.53 * var(--menu-type)) repeat(4, minmax(0, 1fr)); gap: calc(0.33 * var(--menu-type)); }
   .home-heads { font-size: 0.67em; }
@@ -1220,60 +1309,32 @@ body:has(.home.nightfall) .site-name span {
 }
 
 
-/* Career keeps the daily totals visible while the puzzle history scrolls. */
-dialog#stats {
-  width: min(56em, 100% - 24px);
-  max-height: min(90svh, 58em);
-  padding: 0 clamp(10px, 2vw, 22px) 1em;
-  background: #151a23;
-  color: #f2f4f6;
-}
-[data-theme="light"] dialog#stats { background: var(--bar); color: var(--text); }
-#stats[open] { display: flex; flex-direction: column; }
-/* Behind the stats: a net that waves like cloth, plus marks and two dashes, like in VALORANT's esports pictures. It fades out toward the history. */
-#stats::before {
-  content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 18.75em; pointer-events: none;
-  background: linear-gradient(currentColor 55%, transparent); opacity: 0.16;
-  --net: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 170' fill='none' stroke='%23000'%3E%3Cpath d='M11 60h10M16 55v10M11 106h10M16 101v10M11 152h10M16 147v10M145 60h10M150 55v10M145 106h10M150 101v10M145 152h10M150 147v10M279 60h10M284 55v10M279 106h10M284 101v10M279 152h10M284 147v10'/%3E%3C/svg%3E") left top / 21.8em 10.9em no-repeat,
-    url("icons/career-net.svg") right top / cover no-repeat;
-  mask: var(--net);
-}
-@media (max-height: 480px) { #stats::before { display: none; } }
-#stats #stats-title { margin: 0; padding: 0.65em 0; border: 0; background: none; }
-#stats-title.out::after { content: ""; display: inline-block; width: 0.28em; height: 0.28em; margin-left: 0.4em; border-radius: 50%; vertical-align: middle; background: #fff; }
-[data-theme="light"] #stats-title.out::after { background: #000; }
-#stats form { position: absolute; top: 0.65em; right: 0.65em; margin: 0; align-items: center; gap: 0.5em; }
-#stats form button { font: 400 1.85em/1 var(--font-text); width: 1.45em; height: 1.45em; color: inherit; background: transparent; border: none; cursor: pointer; }
-#stats form button:hover { background: var(--row); }
-.career-rating {
-  flex: none; display: grid; justify-items: center; text-align: center; text-transform: uppercase;
-  margin-bottom: 0.6em; padding: 0 0 0.65em;
-}
-#career-emblem { height: clamp(48px, 8svh, 5em); filter: drop-shadow(0 3px 6px #001d3740); }
-.career-heading { position: relative; display: flex; align-items: center; }
-#rank-help {
-  position: absolute; left: calc(100% + 0.5em); width: 1.35em; height: 1.35em; padding: 0;
+/* ---------- Career ---------- */
+:is(#stats-title, #history-title).out::after { content: ""; display: inline-block; width: 0.28em; height: 0.28em; margin-left: 0.4em; border-radius: 50%; vertical-align: middle; background: #fff; }
+[data-theme="light"] :is(#stats-title, #history-title).out::after { background: #000; }
+.career-heading { display: flex; align-items: center; gap: 0.5em; width: fit-content; }
+.rank-help {
+  position: relative; flex: none; width: 1.35em; height: 1.35em; padding: 0;
   color: var(--muted); background: none; border: 1px solid currentColor; border-radius: 50%;
   font: 700 0.95em/1 var(--font-text); cursor: help;
 }
-#rank-help::after { content: ""; position: absolute; inset: -5px; }
-#rank-help:is(:hover, :focus) { color: var(--accent); }
-#rank-tip {
-  position: absolute; z-index: 2; top: 100%; left: 50%; transform: translateX(-50%);
-  width: min(21rem, 100vw - 64px); padding: 0.8em 1em; text-align: left; text-transform: none;
+.rank-help::after { content: ""; position: absolute; inset: -5px; }
+.rank-help:is(:hover, :focus) { color: var(--accent); }
+.rank-tip {
+  position: absolute; z-index: 2; align-self: start; margin-top: 2rem; left: 0; right: 0;
+  padding: 0.8em 1em; text-align: left; text-transform: none;
   background: var(--bar); border: 1px solid var(--line); border-top: 2px solid var(--accent);
   box-shadow: 0 6px 18px #0005; font: 500 0.95rem/1.4 var(--font-text);
 }
-#career-tier { font: 400 1.55em/1.25 var(--font-display); color: #fff2bf; }
-[data-theme="light"] #career-tier { color: var(--text); }
-#career-progress, #career-comparison { margin-top: 0.45em; line-height: 1.3; }
-#career-progress { max-width: 14em; text-transform: none; text-wrap: balance; }
-#career-comparison { font-weight: 700; font-size: 0.9em; color: var(--muted); }
-#career-percentile { color: var(--text); font-size: 1.25em; font-variant-numeric: tabular-nums; }
-#numbers strong { max-width: 100%; font-size: min(1.87em, 30cqw); }
-#numbers { flex: none; }
-.career-tools { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 1.15em 0 0.55em; border-bottom: 1px solid var(--line); padding-bottom: 0.55em; }
-#stats .career-tools h3 { font-size: 1em; margin: 0; color: inherit; }
+.rank-tip ul { display: grid; gap: 0.45em; margin: 0; padding: 0 0 0 1.1em; list-style: disc; }
+.rank-tip li::marker { color: var(--accent); }
+@media (max-width: 340px) { .rank-tip { font-size: 0.875rem; } }
+#stats .numbers { grid-column: 1 / -1; margin: 0; }
+#stats .numbers strong { max-width: 100%; font-size: min(1.75rem, 30cqw); }
+#history-open { margin-top: 14px; width: 100%; min-height: 46px; }
+#board-open { margin-top: 6px; width: 100%; min-height: 34px; }
+.career-tools { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 1em 0 0.55em; padding-bottom: 0.55em; border-bottom: 1px solid var(--line); }
+.career-tools h3 { margin: 0; color: inherit; font-size: 1em; }
 #career-filter {
   width: min(42%, 15em); min-width: 9.5em; padding: 0.55em 0.85em;
   font: 500 0.95em/1.3 var(--font-text); text-transform: uppercase; cursor: pointer;
@@ -1291,34 +1352,6 @@ dialog#stats {
 #career-list { list-style: none; padding: 0; margin: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #80858e transparent; }
 #career-list li + li { margin-top: 5px; }
 #career-empty { padding: 2em 0; text-align: center; color: var(--muted); }
-@media (min-width: 960px) and (min-height: 620px) {
-  #stats[open] {
-    display: grid;
-    grid-template-columns: 1fr 1fr 2.2fr 1fr 1fr;
-    grid-template-rows: auto auto auto minmax(0, 1fr);
-    column-gap: 2px;
-  }
-  #stats-title, .career-tools, #career-list, #career-empty { grid-column: 1 / -1; }
-  #stats::before {
-    grid-row: 1 / 3; inset: 0; height: auto;
-    mask: linear-gradient(#000 0 0) 7.5em 1.7em / 5em 2px no-repeat, linear-gradient(#000 0 0) 16em 1.7em / 3.9em 2px no-repeat, var(--net);
-  }
-  #stats #stats-title { padding-block: 0.48em; }
-  #stats form { top: 0.3em; }
-  .career-rating { grid-area: 2 / 3; align-content: center; margin: 0; padding: 0; }
-  #career-emblem { height: 3.2em; }
-  #career-progress, #career-comparison { margin-top: 0.2em; font-size: 0.86em; }
-  #numbers { display: contents; }
-  #numbers li { grid-row: 2; justify-content: center; }
-  /* The numbers step down toward the rank from both sides. */
-  #numbers li > *, #numbers li::before, #numbers li::after { translate: 0 -0.4rem; }
-  #numbers li:is(:first-child, :last-child) > * { translate: 0 -0.8rem; }
-  #numbers li:nth-child(2)::after {
-    content: ""; position: absolute; inset: 18% -1px 18% auto; width: 1px; background: var(--line);
-  }
-  #numbers li span { font-size: min(0.8em, 12cqw); }
-  .career-tools { margin-top: 0.75em; }
-}
 .career-row {
   --tone: #234052; --stripe: #9ab8ca; --result: #ffe198;
   display: grid; grid-template-columns: 5em 4em calc(39% - 9em) 24% 1fr; align-items: center;
@@ -1349,31 +1382,448 @@ dialog#stats {
   .career-result strong { font-size: 1.06em; }
   .career-map { width: 25%; }
   .career-row small { position: absolute; right: 0; bottom: 0; margin: 0; font-size: 0.76em; padding: 0.12em 0.24em; }
-  #stats .career-tools h3 { font-size: 0.84em; }
   #career-filter { font-size: 0.85em; }
 }
 @media (max-width: 350px) {
-  dialog#stats { width: calc(100% - 12px); max-width: none; padding-inline: 6px; }
-  #stats .career-tools h3 { font-size: 0.76em; }
   #career-filter { font-size: 0.78em; }
   .career-row { grid-template-columns: 16% 12% 21% 35% 1fr; }
 }
-@media (max-height: 480px) {
-  #stats #stats-title { padding-block: 0.32em; }
-  #stats form { top: 0; }
-  #numbers li { padding-block: 3px; }
-  #numbers strong { font-size: 1.25em; }
-  .career-tools { margin-block: 4px; padding-bottom: 0; }
-  dialog#stats { max-height: 96svh; }
-  .career-rating { grid-template-columns: auto auto 1fr; gap: 0.5em; padding: 0.4em; }
-  #career-emblem { height: 2.4em; }
-  #career-tier { font-size: 1.1em; }
-  .career-heading { margin-right: 2em; }
-  #rank-tip { left: 0; transform: none; width: min(21rem, 100vw - 120px); }
-  #career-progress, #career-comparison { margin: 0; font-size: 0.85em; }
+/* ---------- Account and leaderboard ---------- */
+/* Career, its history and the leaderboard share this look. */
+dialog.sheet {
+  --good: #20e8a0;
+  width: min(31rem, 100% - 24px); max-height: min(96svh, 60rem); padding: 0 20px 20px; overflow-y: auto;
+  background: #151a23; color: #f2f4f6; scrollbar-width: thin; scrollbar-color: #80858e transparent;
 }
-@media (max-width: 480px) and (max-height: 480px) {
-  .career-rating { grid-template-columns: 1fr 2fr; gap: 0; }
-  .career-rating p { grid-column: 2; grid-row: 1 / 3; }
-  #career-tier { font-size: 0.95em; }
+[data-theme="light"] dialog.sheet { --good: #08795a; background: var(--bar); color: var(--text); }
+.sheet::before {
+  content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 11em; pointer-events: none;
+  background: linear-gradient(currentColor 40%, transparent); opacity: 0.16;
+  mask: url("icons/career-net.svg") right top / cover no-repeat;
+}
+.sheet h2 { margin: 0; padding: 0.5em 0; border: 0; background: none; outline: none; }
+/* Takes no room, so that it sits beside the title. */
+.sheet > form { position: relative; z-index: 5; top: 8px; align-items: flex-start; gap: 4px; height: 0; margin: 0 -10px 0 0; }
+.sheet > form button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.sheet > form button[hidden] { display: none; }
+.sheet > form svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; }
+/* The button to the left of the close button */
+.sheet > form .pill { display: flex; gap: 5px; width: auto; min-height: 0; height: 32px; margin: 6px 0; padding: 0 8px; font: 700 0.8125rem/1 var(--font-text); }
+.sheet > form button:hover { background: var(--row); }
+.sheet p { margin: 0; line-height: 1.45; }
+.sheet .fine { color: var(--muted); font-size: 0.875rem; }
+.sheet .link { padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sheet .fine .link { padding: 0; }
+.sheet .link:hover { color: var(--accent); }
+/* Patch notes */
+.patch { padding: 18px 0; border-top: 1px solid var(--line); }
+.patch:last-child { padding-bottom: 0; }
+.patch-when { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 0.875rem; }
+.patch-when strong { padding: 3px 8px; background: var(--row); color: var(--text); font-size: 0.8125rem; line-height: 1.2; }
+.patch:first-of-type .patch-when strong { background: #ff4655; color: #0f1923; }
+.patch h3 { margin: 8px 0 10px; color: var(--text); font: 400 1.625rem/1.15 var(--font-display); text-transform: uppercase; }
+.patch ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.patch li { padding-left: 12px; border-left: 2px solid var(--line); color: var(--muted); font-size: 0.9375rem; line-height: 1.4; }
+.patch li strong { display: block; color: var(--text); }
+/* What's new: the popup that introduces a patch */
+#whats-new { width: min(28rem, 100% - 24px); padding-top: 16px; }
+#whats-new > form { top: -8px; }
+#whats-new .patch-when strong { background: #ff4655; color: #0f1923; }
+#whats-new h2 { padding: 8px 0 14px; font: 400 2.25rem/1.1 var(--font-display); text-transform: uppercase; }
+#whats-new ul { display: grid; gap: 12px; margin: 18px 0 0; padding: 0; list-style: none; }
+#whats-new li { color: var(--muted); font-size: 0.9375rem; line-height: 1.4; }
+#whats-new li strong { display: block; color: var(--text); font-size: 1.0625rem; }
+#whats-new .actions { margin-top: 20px; }
+#whats-new .actions .pill { min-height: 46px; }
+.news-rows { display: grid; gap: 5px; }
+/* Always dark, like the leaderboard's rows, because the banners are behind the words. */
+.news-row { position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; height: 52px; margin-inline: 14px; padding: 0 12px; overflow: hidden; border-left: 4px solid #5d7788; background: #20303e; color: #f6f8fa; filter: brightness(0.55); }
+.news-row::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, rgb(12 19 24 / 0.85), rgb(12 19 24 / 0.5) 50%, rgb(12 19 24 / 0.1)); }
+.news-banner { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.news-row > span:last-child { display: grid; line-height: 1.25; }
+.news-row small { font-size: 0.8125rem; }
+.news-rows .news-row .tier { color: var(--tier, rgb(255 255 255 / 0.85)); } /* the dark theme's rank colors in both themes */
+.news-face { position: relative; flex: none; width: 36px; aspect-ratio: 1; }
+.news-face i { position: absolute; inset: 0; border-radius: 50%; }
+.news-face img { position: absolute; right: -18%; bottom: -14%; width: 55%; height: 55%; object-fit: contain; }
+.news-you { height: 84px; margin-inline: 0; border-color: #4be9c3; filter: none; }
+.news-you .news-face { width: 60px; }
+.news-you strong { font: 400 1.5rem/1.2 var(--font-display); text-transform: uppercase; }
+.news-you small { font-size: 0.9375rem; }
+/* The second and third look each cover the one before, and the third stays. */
+@media (prefers-reduced-motion: no-preference) {
+  .news-you :is(.news-banner, i):nth-of-type(2) { animation: news-look 0.45s 1.3s backwards; }
+  .news-you :is(.news-banner, i):nth-of-type(3) { animation: news-look 0.45s 2.8s backwards; }
+}
+@keyframes news-look { from { opacity: 0; } }
+/* Follow the same viewport scale as the start screen behind it. */
+@media (min-width: 1200px) and (min-height: 760px) {
+  #whats-new { width: min(28em, 100% - 24px); max-height: 96svh; padding: 1em 1.25em 1.25em; }
+  #whats-new > form { top: -0.5em; margin-right: -0.6em; }
+  :is(#whats-new, #patch-notes) > form button { width: 2.75em; height: 2.75em; font-size: inherit; }
+  :is(#whats-new, #patch-notes) > form svg { width: 1.25em; height: 1.25em; }
+  :is(#whats-new, #patch-notes) .patch-when { gap: 0.7em; font-size: 0.875em; }
+  :is(#whats-new, #patch-notes) .patch-when strong { padding: 0.2em 0.6em; font-size: 0.93em; }
+  #whats-new h2 { padding: 0.22em 0 0.39em; font-size: 2.25em; }
+  #whats-new ul { gap: 0.75em; margin-top: 1.1em; }
+  #whats-new li { font-size: 0.9375em; }
+  #whats-new li strong { font-size: 1.13em; }
+  #whats-new .actions { gap: 0.5em; margin-top: 1.25em; }
+  #whats-new .actions .pill { min-height: 3.5em; padding-inline: 1em; font-size: 0.82em; }
+  .news-rows { gap: 0.3em; }
+  .news-row { gap: 0.875em; height: 3.25em; margin-inline: 0.875em; padding-inline: 0.75em; border-left-width: 0.25em; }
+  .news-row small { font-size: 0.8125em; }
+  .news-face { width: 2.25em; }
+  .news-you { height: 5.25em; margin-inline: 0; }
+  .news-you .news-face { width: 3.75em; }
+  .news-you strong { font-size: 1.5em; }
+  .news-you small { font-size: 0.9375em; }
+}
+@media (min-width: 1200px) and (min-height: 760px) {
+  #patch-notes { width: min(31em, 100% - 24px); max-height: min(96svh, 60em); padding: 0 1.25em 1.25em; }
+  #patch-notes > h2 { font-size: 1.6em; }
+  #patch-notes > form { top: 0.3em; margin-right: -0.6em; }
+  .patch { padding-block: 1.125em; }
+  .patch h3 { margin: 0.3em 0 0.4em; font-size: 1.625em; }
+  .patch ul { gap: 0.625em; }
+  .patch li { padding-left: 0.8em; font-size: 0.9375em; }
+}
+/* Short phones: tighter, so that the buttons fit without scrolling. */
+@media (max-width: 700px) and (max-height: 740px) {
+  #whats-new { padding-top: 12px; padding-bottom: 14px; }
+  #whats-new h2 { padding: 4px 0 10px; font-size: 2rem; }
+  #whats-new ul { gap: 8px; margin-top: 12px; }
+  #whats-new li { font-size: 0.875rem; line-height: 1.35; }
+  #whats-new li strong { font-size: 1rem; }
+  #whats-new .actions { margin-top: 14px; }
+  .news-row { height: 40px; }
+  .news-face { width: 30px; }
+  .news-you { height: 66px; }
+  .news-you .news-face { width: 48px; }
+}
+#account-note:empty, #board-note:empty { display: none; }
+#account-note { position: sticky; z-index: 2; top: 8px; margin-top: 14px; padding: 10px 12px; border-left: 3px solid var(--red); background: #2f343c; }
+[data-theme="light"] #account-note { background: #d9d5ce; }
+#account-note.good { border-color: var(--good); }
+
+#stats :is(#account-pitch, #account-choose-text) { margin: 4px 0 8px; color: inherit; font: 400 1.75rem/1.15 var(--font-display); text-wrap: balance; }
+#account-providers { display: grid; gap: 10px; margin-block: 20px; }
+.provider { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; background: #fff; color: #1f1f1f; font-weight: 700; text-decoration: none; }
+.provider.discord { background: #5865f2; color: #fff; }
+.provider:hover { filter: brightness(0.92); }
+.provider img { width: 22px; height: 22px; }
+
+.choice { display: grid; gap: 3px; width: 100%; margin-top: 10px; padding: 14px 16px; border: 0; border-left: 4px solid var(--edge); background: var(--row); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.choice:hover { border-color: var(--accent); background: var(--row-hover); }
+.choice strong { font-size: 1.125rem; }
+.choice span { color: var(--muted); font-size: 0.9375rem; }
+
+.profile { position: relative; z-index: 1; display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 18px 16px; margin-top: 4px; }
+.profile > img { width: 72px; height: 72px; object-fit: contain; filter: drop-shadow(0 3px 6px #001d3740); }
+.profile > div { display: grid; gap: 3px; }
+.profile .theme { display: none; }
+@media (max-width: 639px) {
+  #stats .profile > div { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
+  #stats .profile .theme {
+    display: grid; grid-area: 1 / 2; place-items: center;
+    min-height: 44px; margin-block: -7px; padding: 0; border: 0; cursor: pointer;
+  }
+  #profile-name { grid-area: 1 / 1; align-self: center; }
+  #stats .career-heading, #career-progress { grid-column: 1 / -1; }
+}
+#profile-name, .look-name { font: 400 1.75rem/1.2 var(--font-display); overflow-wrap: anywhere; }
+#career-tier { font-size: 1.0625rem; }
+#career-top { color: var(--muted); font-size: 0.9375rem; font-weight: 700; }
+#profile-name[hidden] + .career-heading #career-tier { font: 400 1.75rem/1.2 var(--font-display); }
+.profile p { color: var(--muted); font-size: 0.9375rem; line-height: 1.3; }
+/* With a picture, the rank moves to its corner. */
+.profile .picture { grid-area: 1 / 1; filter: none; }
+/* The art is see-through around the head, so the backdrop is what makes the circle. */
+:is(.profile .picture, .me-picture, .board-picture) { border-radius: 50%; background: var(--plate); }
+#board-list .board-picture { background: rgb(15 25 35 / 0.55); }
+.profile > .picture:not([hidden]) + img { grid-area: 1 / 1; place-self: end; width: 34px; height: 34px; translate: 8px 6px; }
+.sheet > form #look-open svg { width: 14px; height: 14px; stroke-width: 2.2; }
+.profile > div { grid-area: 1 / 2; }
+/* The banner fills the top of the window: behind the title, the profile and the stats. It is darker behind the words. */
+:is(.profile, .career-top).banner {
+  --muted: rgb(255 255 255 / 0.85); --label: rgb(255 255 255 / 0.8); --line: rgb(255 255 255 / 0.35); --text: #f2f4f6; --plate: rgb(15 25 35 / 0.55);
+  background: #1b262e; color: #f2f4f6;
+}
+.profile.banner {
+  margin: -4rem -20px 0; padding: 6.25rem 20px 14px; row-gap: 32px;
+}
+:is(.profile, .career-top) > .banner-art { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: none; }
+:is(.profile, .career-top).banner::after {
+  content: ""; position: absolute; z-index: -1; inset: 0;
+  background: linear-gradient(rgb(12 19 24 / 0.6), rgb(12 19 24 / 0.1) 4.5rem, rgb(12 19 24 / 0.25) 45%, rgb(12 19 24 / 0.88)), linear-gradient(90deg, rgb(12 19 24 / 0.5), transparent 75%);
+}
+.banner :is(#profile-name, .look-name, .profile p, .career-rating p, .career-heading, .numbers) { text-shadow: 0 1px 4px rgb(0 0 0 / 0.7); }
+.sheet > h2 { position: relative; z-index: 4; }
+:is(.profile, .career-top):has(.rank-tip:not([hidden])) { z-index: 3; }
+.sheet:not(.choosing):has(> .banner) > h2 { color: #f2f4f6; }
+.banner .rank-tip { background: #0f1923; text-shadow: none; }
+.sheet:not(.choosing):has(> .banner) > form button { color: #f2f4f6; text-shadow: 0 1px 4px rgb(0 0 0 / 0.7); }
+.sheet:not(.choosing):has(> .banner) > form svg { filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.7)); }
+.sheet:not(.choosing):has(> .banner) > form :is(.pill, button):hover { background: #0c1318; }
+.choosing #look-open { display: none !important; }
+/* Editing the profile, like the menu and the agent select screen in VALORANT */
+#look {
+  --picked: #eceea6; --cream: #ece8e1;
+  width: min(47rem, 100% - 24px); background: #111a23; color: var(--cream); box-shadow: inset 0 0 0 1px rgb(236 232 225 / 0.12);
+}
+#look[open] { display: flex; flex-direction: column; overflow: hidden auto; } /* scrolls on short screens */
+#look::before { display: none; }
+#look > * { flex: none; }
+#look > h2 { display: flex; align-items: center; justify-content: center; gap: 24px; margin: 6px 44px 0; font-size: 1.75rem; text-align: center; }
+#look > h2::before, #look > h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgb(236 232 225 / 0.25) calc(100% - 8px), var(--cream) 0); }
+#look > h2::after { scale: -1 1; }
+#look > form svg { width: 26px; height: 26px; }
+#look > #look-preview { min-height: 92px; margin: 8px 0 0; padding: 10px 16px; border: 1px solid rgb(236 232 225 / 0.18); }
+.look-tabs, #look .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+:is(.look-tabs button, #look .actions .pill) {
+  min-height: 46px; border: 1px solid rgb(236 232 225 / 0.18); background: linear-gradient(#20282f, #2b333a); color: var(--cream);
+  font: 700 0.9375rem/1 var(--font-text); text-transform: uppercase; cursor: pointer;
+}
+:is(.look-tabs button, #look .actions .pill):hover { background: linear-gradient(#2c353d, #3b454d); }
+#look .look-tabs button[aria-pressed="true"] { border-color: var(--picked); color: var(--picked); }
+#look .actions .look-cancel { gap: 8px; border-color: #ff5c62; background: linear-gradient(#433a3e, #6b464b); }
+#look .actions .look-cancel:hover { background: linear-gradient(#55464b, #8a5359); }
+#look .look-cancel svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+.look-heading { margin: 16px 0 0; color: var(--picked); font: 700 1.375rem/1.2 var(--font-text); text-align: center; }
+.look-heading small { display: block; min-height: 1.3em; color: var(--muted); font-size: 0.9375rem; }
+#look > .look-choices { flex: 0 1 15.5rem; align-content: start; min-height: 9rem; margin-top: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #80858e transparent; }
+@media (max-width: 759px) { #look > .look-choices { flex-basis: 28rem; } }
+.look-choices > div[hidden] { display: none; }
+.look-choices > div:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 11px; padding: 7px; }
+@media (min-width: 760px) { .look-choices > #look-pictures:not([hidden]) { grid-template-columns: repeat(11, 1fr); } } /* like in the game */
+.look-choices > #look-banners:not([hidden]) { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
+/* A thin square with a dot on each corner. The picked one has a second frame around it. */
+.look-choices button { position: relative; padding: 2px; border: 1px solid rgb(236 232 225 / 0.38); background: #25272b; color: inherit; font: 700 0.8125rem/1.2 var(--font-text); cursor: pointer; }
+.look-choices button::before {
+  --dot: linear-gradient(var(--cream) 0 0) no-repeat;
+  content: ""; position: absolute; inset: -2px; pointer-events: none;
+  background: var(--dot) left top / 3px 3px, var(--dot) right top / 3px 3px, var(--dot) left bottom / 3px 3px, var(--dot) right bottom / 3px 3px;
+}
+.look-choices button:hover { background: #43474d; }
+.look-choices button[aria-pressed="true"] { border-color: var(--picked); outline: 2px solid var(--picked); outline-offset: 2px; }
+.look-choices button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.look-choices :is(img, .sheet-face) { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }
+.sheet-face { background: url("icons/agents.jpg") 0 0 / 600% 500%; }
+#look-pictures span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* for screen readers */
+#look-banners button { display: grid; gap: 4px; align-content: end; min-height: 56px; padding-bottom: 6px; }
+#look-banners img { aspect-ratio: 456 / 100; object-fit: cover; }
+#look-note:not(:empty) { margin-top: 10px; color: var(--red); }
+/* The question about this browser's games comes before anything else. */
+.choosing > :not(form, h2, #account-note, #account-choose) { display: none; }
+#account-out { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+#account-state { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 0.9375rem; }
+#account-state::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+#account-state.saved::before { background: var(--good); }
+#account-state.waiting::before { background: var(--gold); }
+#account-in h3 { margin: 22px 0 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+#account-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 0; }
+#account-form > label { grid-column: 1 / -1; }
+#account-name { min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--edge); background: var(--field); color: var(--text); font: inherit; font-size: 1rem; }
+#account-form .pill { min-width: 6em; }
+.toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 6px; cursor: pointer; }
+.toggle small { display: block; margin-top: 2px; color: var(--muted); font-size: 0.875rem; }
+.anonymous-switch { flex: none; display: grid; align-items: center; width: 53px; }
+.anonymous-switch input, .anonymous-switch svg { grid-area: 1 / 1; width: 100%; }
+.anonymous-switch input { appearance: none; height: 33px; padding: 0; margin: 0; border: 0; background: none; cursor: inherit; }
+/* On is green and off is white, the outline and the diamond alike */
+.anonymous-switch svg { pointer-events: none; color: #fff; transition: color 167ms ease-in-out; }
+.anonymous-switch .diamond { fill: currentColor; transition: transform 167ms ease-in-out; }
+.anonymous-switch input:checked + svg { color: #38ffce; }
+.anonymous-switch input:checked + svg .diamond { transform: translateX(30px); }
+.toggle:has(:disabled) { cursor: not-allowed; }
+.anonymous-switch input:disabled + svg { opacity: 0.5; }
+#account-linked { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+#account-linked li { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 12px; min-height: 50px; padding: 0 12px 0 10px; background: var(--row); }
+#account-linked img { width: 30px; height: 30px; padding: 6px; background: #fff; }
+#account-linked .discord img { background: #5865f2; }
+#account-linked small { color: var(--good); font-size: 0.875rem; font-weight: 700; }
+#account-linked .pill { min-height: 34px; }
+.leave { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
+.leave[hidden] { display: none; }
+#account-delete { margin-left: auto; color: var(--muted); }
+.leave-confirm { margin-top: 20px; padding: 14px; border-left: 3px solid var(--red); background: var(--row); }
+#stats .danger { background: var(--wrong); color: #fff; }
+#stats .danger:hover { filter: brightness(1.15); }
+
+dialog:is(#leaderboard, #history) { width: min(38rem, 100% - 24px); overflow: hidden; }
+dialog#history {
+  --edge-gap: clamp(10px, 2vw, 22px);
+  width: min(56em, 100% - 24px);
+  max-height: min(90svh, 58em);
+  padding: 0 var(--edge-gap) 1em;
+}
+/* Follow the same viewport scale as the game menus, including the profile controls. */
+@media (min-width: 1200px) and (min-height: 760px) {
+  dialog#stats { width: min(max(31rem, 31em), 100% - 24px); max-height: calc(100svh - 32px); padding: 0 1.33em 1.33em; }
+  :is(#stats, #history, #leaderboard) > h2 { font-size: 1.6em; }
+  :is(#stats, #history, #leaderboard) > form { top: 0.3em; align-items: center; }
+  #stats > form { top: 1.7em; }
+  :is(#stats, #history, #leaderboard) > form button { font-size: inherit; width: 2.8em; height: 2.8em; }
+  :is(#stats, #history, #leaderboard) > form .pill { font-size: 0.85em; width: auto; height: 2.5em; padding-inline: 0.7em; }
+  :is(#stats, #history, #leaderboard) > form svg { width: 1.3em; height: 1.3em; }
+  :is(#stats, #history) .numbers li { padding-block: 0.7em; gap: 0.27em; }
+  :is(#stats, #history) .rank-tip { font-size: 0.95em; }
+  #history .rank-tip { width: 21em; }
+  #stats .profile { grid-template-columns: 4.8em minmax(0, 1fr); gap: 1.2em 1em; }
+  #stats .profile.banner { margin: -4em -1.33em 0; padding: 6em 1.33em 1em; }
+  #stats .profile > img:not(.banner-art) { width: 4.8em; height: 4.8em; }
+  #stats .profile > .picture:not([hidden]) + img { width: 2.25em; height: 2.25em; }
+  #stats :is(#profile-name, #account-pitch, #account-choose-text), #stats #profile-name[hidden] + .career-heading #career-tier { font-size: 1.8em; }
+  #stats .numbers strong { font-size: min(1.87em, 30cqw); }
+  #stats #career-tier, #stats .choice strong { font-size: 1.125em; }
+  #stats :is(#career-top, .profile p, .choice span, #account-state, #account-name) { font-size: 1em; }
+  #stats :is(.fine, .toggle small, #account-linked small, #account-in h3) { font-size: 0.9em; }
+  #stats :is(.pill, .provider) { font-size: 0.9em; min-height: 3em; padding-inline: 1em; }
+  #stats #look-open svg { width: 1.1em; height: 1.1em; }
+  #stats .provider img { width: 1.5em; height: 1.5em; }
+  #stats #account-linked li { grid-template-columns: 2em 1fr auto; min-height: 3.4em; }
+  #stats #account-linked img { width: 2em; height: 2em; }
+  #stats .anonymous-switch { width: 3.5em; }
+}
+dialog#leaderboard { width: min(40em, 100% - 24px); max-height: min(96svh, 60em); padding: 0 min(1.33em, 3vw); }
+:is(#leaderboard, #history)[open] { display: flex; flex-direction: column; }
+:is(#leaderboard, #history) > * { flex: none; }
+#history > #career-list { flex: 0 1 auto; }
+:is(#leaderboard, #history) > form { position: absolute; right: 10px; height: auto; margin: 0; }
+#history #career-board svg { width: 1.1em; height: 1.1em; fill: currentColor; stroke: none; filter: none; }
+@media (max-width: 380px) {
+  #history > form { right: 2px; gap: 0; }
+  #history > form .pill { padding-inline: 4px; }
+}
+.career-top { position: relative; z-index: 1; margin: -4em calc(-1 * var(--edge-gap)) 0; padding: 4em var(--edge-gap) 0; }
+/* The banner runs on behind the Puzzle history row and fades out there. Light mode fades sooner, so the dark heading stays readable. */
+.career-top.banner { --fade: linear-gradient(#000 calc(100% - 100px), transparent); background: none; }
+[data-theme="light"] .career-top.banner { --fade: linear-gradient(#000 calc(100% - 88px), transparent calc(100% - 52px)); }
+.career-top.banner > .banner-art, .career-top.banner::after { mask-image: var(--fade); }
+.career-top.banner > .banner-art { background: #1b262e; }
+.career-top.banner .career-tools { margin-top: 26px; }
+[data-theme="light"] .career-top.banner .career-tools { --line: #0f192340; color: #0f1923; }
+@media (max-width: 660px) { .career-tools h3 { font-size: 0.84em; } }
+@media (max-width: 350px) {
+  dialog#history { --edge-gap: 6px; width: calc(100% - 12px); max-width: none; }
+  .career-tools h3 { font-size: 0.76em; }
+}
+/* The career window: the rank in the middle, with the stats under it, or on both sides where there is room. */
+.career-rating { display: grid; justify-items: center; gap: 3px; margin-bottom: 8px; text-align: center; }
+.career-rating > img { height: clamp(48px, 8svh, 5rem); filter: drop-shadow(0 3px 6px #001d3740); }
+.career-rating .career-heading { position: relative; }
+.career-rating .rank-help { position: absolute; left: calc(100% + 0.5em); }
+.career-rating .rank-tip { top: 100%; right: auto; left: 50%; width: min(21rem, 100vw - 64px); margin-top: 6px; translate: -50%; }
+#history-tier { font: 400 1.55em/1.25 var(--font-display); }
+#history-top { color: var(--muted); font-weight: 700; font-size: 0.9em; }
+#history-top, #history-progress { line-height: 1.3; }
+#history-top:empty { display: none; }
+#history-progress { max-width: 14em; text-wrap: balance; }
+#history-numbers { margin: 0; }
+#history-numbers strong { max-width: 100%; font-size: min(1.87em, 30cqw); }
+@media (min-width: 960px) and (min-height: 620px) {
+  .career-top { display: grid; grid-template-columns: 1fr 1fr 2.2fr 1fr 1fr; column-gap: 2px; }
+  .career-tools { grid-column: 1 / -1; }
+  .career-rating { grid-area: 1 / 3; align-content: center; margin: 0; }
+  #history-emblem { height: 3.2em; }
+  #history-top, #history-progress { font-size: 0.86em; }
+  #history-numbers { display: contents; }
+  #history-numbers li { grid-row: 1; justify-content: center; }
+  /* The numbers step down toward the rank from both sides. */
+  #history-numbers li:is(:nth-child(2), :nth-child(3)) > * { translate: 0 -0.4rem; }
+  #history-numbers li:is(:first-child, :last-child) > * { translate: 0 -0.8rem; }
+  #history-numbers li:nth-child(2)::after { content: ""; position: absolute; inset: 18% -1px 18% auto; width: 1px; background: var(--line); }
+  #history-numbers li span { font-size: min(0.8em, 12cqw); }
+}
+@media (max-height: 480px) {
+  dialog#history { max-height: 96svh; }
+  #history-title { padding-block: 0.32em; }
+  #history-numbers strong { font-size: 1.25em; }
+  .career-rating { grid-template-columns: auto auto auto; justify-content: center; align-items: center; column-gap: 12px; margin-bottom: 2px; }
+  #history-emblem { height: 2.4em; }
+  .career-rating .career-heading { margin-right: 2em; }
+  #history-tier { font-size: 1.1em; }
+  #history-progress { font-size: 0.85em; }
+  #history-numbers li { padding-block: 4px; }
+  #history .career-tools { margin-block: 4px; padding-bottom: 4px; }
+}
+.board-head, #board-list li { display: grid; grid-template-columns: 3.6em 2.65em minmax(0, 1fr) 4em; align-items: center; gap: 10px; padding-inline: 10px 14px; }
+.board-head { margin-top: 0.9em; padding-bottom: 0.55em; border-left: 4px solid transparent; color: var(--label); text-transform: uppercase; }
+.board-head span { font-size: 0.85em; font-weight: 400; }
+.board-head span:nth-child(2) { grid-column: 2 / 4; }
+.board-head span:first-child, .board-place { text-align: center; }
+.board-head span:last-child, .board-played { text-align: right; }
+#board-note { padding: 2.5em 0; color: var(--muted); text-align: center; }
+#leaderboard > #board-list { flex: 0 1 auto; min-height: 0; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; scrollbar-color: #80858e transparent; }
+#board-list li {
+  --tone: #20303e; --stripe: #5d7788; min-height: 3.75em; border-left: 4px solid var(--stripe); color: #f6f8fa; font-variant-numeric: tabular-nums;
+  background: linear-gradient(100deg, rgb(255 255 255 / 0.11), transparent 38%), var(--tone);
+}
+#board-list li + li { margin-top: 4px; }
+#board-list li:nth-child(1) { --tone: #4a3d1c; --stripe: #ffd45e; }
+#board-list li:nth-child(2) { --tone: #3a434b; --stripe: #d5dfe6; }
+#board-list li:nth-child(3) { --tone: #42301f; --stripe: #db9560; }
+#board-list li[aria-current] { box-shadow: inset 0 0 0 1px #34ffda; }
+.board-place { font: 400 2.2em/1 var(--font-display); color: #ece8e1; }
+#board-list img { width: 2.65em; height: 2.65em; object-fit: contain; }
+.board-art { position: relative; display: grid; }
+#board-list .board-picture:not([hidden]) + img { position: absolute; right: -6px; bottom: -4px; width: 1.4em; height: 1.4em; }
+#board-list .board-banner { position: absolute; z-index: -1; right: 0; width: 60%; height: 100%; object-fit: cover; opacity: 0.55; mask-image: linear-gradient(90deg, transparent, #000 70%); }
+#board-list li { position: relative; isolation: isolate; }
+.board-name { display: grid; line-height: 1.25; }
+.board-name { padding-block: 6px; }
+.board-name strong { font-size: 1.125em; overflow-wrap: anywhere; }
+.board-name .unnamed { color: #cdd6db; font-weight: 500; }
+.board-name small, .board-played { color: #cdd6db; font-size: 0.93em; }
+.board-you { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; margin-top: 12px; border-top: 1px solid var(--line); font-weight: 700; }
+@media (max-width: 480px) {
+  dialog.sheet { padding-inline: 14px; }
+  .sheet > form { margin-right: -8px; }
+  .profile { grid-template-columns: 60px minmax(0, 1fr); column-gap: 12px; }
+  .profile > img { width: 60px; height: 60px; }
+  .profile.banner { margin-inline: -14px; padding-inline: 14px; }
+  #profile-name { font-size: 1.5rem; }
+  .board-head, #board-list li { grid-template-columns: 2.7rem 2rem minmax(0, 1fr) 2.9rem; gap: 6px; padding-inline: 4px 8px; }
+  .board-name strong { font-size: 1rem; }
+  .board-place { font-size: 1.75rem; }
+  .board-head span { font-size: 0.76rem; }
+  #board-list img { width: 2rem; height: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) { .anonymous-switch :is(svg, .diamond) { transition: none; } }
+
+/* The full-screen notice for banned cheaters, after the game's own. The same red in both themes. */
+#ban { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; overflow-y: auto; background: #d3383a; color: #fff; text-align: center; }
+#ban::before, #ban::after { content: none; }
+#ban form { position: relative; display: flex; flex-direction: column; align-items: center; min-height: calc(100% - 9.4svh); margin: 4.7svh 2.4vw; padding: 5.5svh 12px 16px; border-block: 1px solid rgb(255 255 255 / 0.75); }
+.ban-logo { width: auto; height: clamp(110px, 25svh, 400px); fill: #fff; }
+#ban h2 { margin: clamp(20px, 7svh, 110px) 0 0; padding: 0; border: 0; background: none; color: #ffeaea; font: 700 clamp(2.1rem, min(4.3vw, 7.6svh), 7rem)/1.1 var(--font-text); letter-spacing: 0.07em; text-transform: uppercase; }
+#ban h3 { margin: clamp(14px, 3svh, 48px) 0 0; color: #fff; font: 500 clamp(1.4rem, min(2.1vw, 3.7svh), 3.4rem)/1.2 var(--font-text); text-transform: uppercase; }
+#ban p { margin: 4px 0 0; font-size: clamp(0.9375rem, min(1.05vw, 1.85svh), 1.7rem); line-height: 1.4; text-transform: uppercase; }
+.ban-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: auto; padding-top: 32px; }
+.ban-button { display: grid; place-items: center; width: 10em; min-height: 2.6em; border: 1px solid rgb(255 255 255 / 0.45); background: rgb(255 255 255 / 0.22); color: #fff; font: 500 clamp(1.5rem, min(1.25vw, 2.2svh), 2rem)/1 var(--font-text); text-decoration: none; text-transform: uppercase; cursor: pointer; }
+.ban-button:hover { background: rgb(255 255 255 / 0.34); }
+#ban :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.ban-button:disabled { opacity: 0.7; cursor: default; }
+#appeal-form { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; margin: 0; }
+#appeal-form :is(label, textarea, p) { grid-column: 1 / -1; margin: 0; }
+#appeal-cancel { grid-column: 2; }
+#appeal-message { width: 100%; padding: 10px 14px; resize: vertical; border: 1px solid var(--muted); border-radius: 0; background: var(--row); color: inherit; font: inherit; font-size: 1rem; }
+#appeal-message:focus { border-color: var(--text); outline: 1px solid var(--text); }
+#appeal-note { min-height: 1.4em; color: var(--red, #ff4655); }
+/* Follow the same viewport scale as the game menus. */
+@media (min-width: 1200px) and (min-height: 760px) {
+  #appeal { width: min(31em, 100% - 24px); padding: 0 1.33em 1.33em; }
+  #appeal h2 { margin: 1px -0.83em 0.67em; padding: 0.5em 0.83em; font-size: 1.6em; }
+  #appeal-message { font-size: 1em; }
+  #appeal .pill, .board-you .pill { min-height: 3em; padding-inline: 1.2em; font-size: 0.9em; }
+  .board-you { min-height: 4.2em; }
+}
+#ban .ban-contact { margin-top: 14px; font-size: clamp(0.875rem, min(0.73vw, 1.3svh), 1.2rem); text-transform: none; }
+#ban-id { user-select: all; }
+.ban-back { position: absolute; top: 18px; right: 2vw; display: flex; align-items: center; gap: 22px; min-height: 48px; border: 0; background: none; color: #ffeaea; font: 700 clamp(1rem, min(0.84vw, 1.5svh), 1.35rem)/1 var(--font-text); letter-spacing: 0.22em; text-transform: uppercase; cursor: pointer; }
+.ban-back svg { width: 1.625em; height: 2.75em; fill: none; stroke: currentColor; }
+@media (max-width: 700px) {
+  #ban form { padding-top: 76px; }
+  .ban-back { top: 10px; gap: 12px; }
+  .ban-back svg { height: 30px; }
 }

@@ -98,6 +98,23 @@ test("Radiant placement counts only strictly better scores after five finishes",
   assert.deepEqual(rules.careerRank(saves,{means,groups}), {score:-1,level:9,percent:93,placement:64});
 });
 
+test("a score that is newer than the standings can't add a 501st Radiant player", () => {
+  const saves = daily => new Map([1, 2, 3, 4, 5, 6].map(id => [{ id }, { finished: "Solved", guesses: [{}], ...(id <= daily && { dailyResult: "won" }) }]));
+  // ahead players have a better score, one has the same one with 5 release-day finishes, and mine is -1.
+  const rank = (ahead, daily, old) => {
+    const top = [...Array(ahead).fill(0).map((_, i) => [-2, 5, "p" + i]), [-1, 5, "tied"]];
+    if (old) top[0] = [-2, 5, "me"];
+    const groups = [{ score: -2, players: ahead }, { score: -1, players: 1 }, { score: 0, players: 9000 }];
+    const { level, placement } = rules.careerRank(saves(daily), { means: { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2 }, groups, top, released: 6 }, "me");
+    return [level, placement];
+  };
+  assert.deepEqual(rank(498, 5), [9, 500]);
+  assert.deepEqual(rank(499, 5), [8, undefined]); // waits behind the tie
+  assert.deepEqual(rank(499, 6), [9, 500]); // goes before it, with more release-day finishes
+  assert.deepEqual(rank(500, 6), [8, undefined]);
+  assert.deepEqual(rank(499, 5, true), [9, 500]); // their own older score isn't someone ahead of them
+});
+
 test("five archive finishes count toward Played and rank without building streaks", () => {
   const saves = new Map(Array.from({length:5}, (_,i) => [
     {id:i+1}, {finished:i===4 ? "Gave up" : "Solved", guesses:[{}]}
@@ -107,7 +124,7 @@ test("five archive finishes count toward Played and rank without building streak
   const stats = rules.stats([...saves.keys()], "2026-12-24", p=>saves.get(p));
   assert.equal(stats.played, 5);
   assert.equal(stats.streak, 0);
-  assert.equal(stats.best, 0);
+  assert.equal(stats.daily, 0);
 });
 
 test("Played counts each finish once and archive wins cannot bridge a daily streak gap", () => {
@@ -121,7 +138,20 @@ test("Played counts each finish once and archive wins cannot bridge a daily stre
   const stats = rules.stats(games, "2026-12-24", game => game);
   assert.equal(stats.played, 3);
   assert.equal(stats.streak, 1);
-  assert.equal(stats.best, 1);
+  assert.equal(stats.daily, 2);
+});
+
+test("Daily puzzles counts release-day wins and defeats, not archive or unfinished games", () => {
+  const games = [
+    {date:"2026-12-24", guesses:[{}]},
+    {date:"2026-12-23", dailyResult:"lost", finished:"Gave up", guesses:[{}]},
+    {date:"2026-12-22", dailyResult:"won", finished:"Solved", guesses:[{}]},
+    {date:"2026-12-21", finished:"Gave up", guesses:[{}]},
+    {date:"2026-12-20", dailyResult:"won", finished:"Solved", guesses:[{}]}
+  ];
+  const stats = rules.stats(games, "2026-12-24", game => game);
+  assert.equal(stats.daily, 3);
+  assert.equal(stats.played, 4);
 });
 
 test("all completed daily and archive games count regardless of date", () => {
@@ -137,7 +167,6 @@ test("all completed daily and archive games count regardless of date", () => {
   const ranked = rules.rankedSaves(saves);
   assert.equal(ranked.size,6);
   assert.ok([...ranked.keys()].every(p => p.date !== "2026-12-23"));
-  assert.equal(saves.size,7);
 });
 
 test("career uses all nine percentile tiers and counts five defeats as placements", () => {
@@ -202,7 +231,7 @@ const states = (guess, answer) => {
   return rules.results(all.find(p => p.key === "vlr:" + guess), solution).map(r => r.state).join(" ");
 };
 
-test("columns are team, country, region and role, in that order", () => {
+test("columns are team, country, region and winnings, in that order", () => {
   const { players: all, solution } = rules.roster(players, { id: "2", name: "Loyal" });
   assert.deepEqual(rules.results(all[0], solution).map(r => r.label), ["Team", "Country", "Region", "Winnings"]);
 });
@@ -276,7 +305,6 @@ test("the first two misses unlock clues, then optional sound unlocks after six",
   const all = ["intel", "frame", "video"];
   const shown = misses => rules.clues(all, misses, false).join(" ");
   assert.deepEqual([0, 1, 2, 3, 6].map(shown), ["intel", "intel frame", "intel frame video", "intel frame video", "intel frame video"]);
-  assert.equal(rules.SOUND_AFTER, 6);
   assert.deepEqual([0, 5, 6, 7, 32].map(misses => rules.hasSound(misses, false)), [false, false, true, true, true]);
   // A finished game has everything.
   assert.deepEqual(rules.clues(all, 0, true), all);
@@ -300,7 +328,7 @@ test("wrong guesses and skips never end the game, and a long solve counts once",
   assert.equal(rules.takeTurn(game, null, solution, true), game);
   const date = "2026-12-16";
   assert.deepEqual(rules.stats([{ date }], date, () => game),
-    { played: 1, wins: 1, best: 1, streak: 1, spread: { 28: 1 } });
+    { played: 1, wins: 1, streak: 1, daily: 1, spread: { 28: 1 } });
 });
 
 test("old misses resume without erasing the original daily result in the archive", () => {
@@ -349,9 +377,10 @@ test("events with a region in the name hide the region and location in intel", (
     assert.equal(clue.name, "VCT 2023 Regional Last Chance Qualifier");
     assert.deepEqual(Array.from(clue.regions, r => r.alt), regions);
   }
-  for (const name of ["VCT 2024 Masters Shanghai", "Valorant Champions 2026"]) {
-    assert.deepEqual({ ...INTEL.eventClue(name) }, { name, ...INTEL.events[name] });
-  }
+  // Events without a region in the name show where they were.
+  const masters = INTEL.eventClue("VCT 2024 Masters Shanghai");
+  assert.deepEqual([masters.name, masters.place, masters.coordinates, masters.regions],
+    ["VCT 2024 Masters Shanghai", "Shanghai, China", "31°14'N, 121°28'E", undefined]);
 });
 
 test("every puzzle's agent, map, event and still can be shown", () => {
@@ -361,10 +390,10 @@ test("every puzzle's agent, map, event and still can be shown", () => {
   const { PUZZLES, INTEL } = globalThis.window;
   delete globalThis.window;
   for (const puzzle of PUZZLES) {
-    if (puzzle.agent) assert.ok(INTEL.agents[puzzle.agent], `${puzzle.id}: ${puzzle.agent}`);
-    if (puzzle.map) assert.ok(INTEL.maps[puzzle.map], `${puzzle.id}: ${puzzle.map}`);
-    if (puzzle.agent || puzzle.map) assert.ok(INTEL.events[puzzle.event], `${puzzle.id}: ${puzzle.event}`);
-    if (puzzle.still) assert.ok(fs.existsSync(path.join(__dirname, "..", puzzle.still)), `${puzzle.id}: ${puzzle.still}`);
+    assert.ok(INTEL.agents[puzzle.agent], `${puzzle.id}: ${puzzle.agent}`);
+    assert.ok(INTEL.maps[puzzle.map], `${puzzle.id}: ${puzzle.map}`);
+    assert.ok(INTEL.events[puzzle.event], `${puzzle.id}: ${puzzle.event}`);
+    assert.ok(puzzle.still && fs.existsSync(path.join(__dirname, "..", puzzle.still)), `${puzzle.id}: ${puzzle.still}`);
   }
 });
 

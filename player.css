@@ -9,6 +9,8 @@
   border: 0;
 }
 .clip-frame { object-fit: contain; cursor: pointer; }
+.clip-source { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#video.clip-expanded .clip-frame { touch-action: none; }
 
 /* The reveal: an ability animation from reveals/ covers the picture while the clip is swapped */
 .clip-snippet { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; animation: clip-snippet 0.12s; }
@@ -53,6 +55,11 @@
 @media (hover: hover) {
   .clip-controls { opacity: 0; transition: opacity 0.2s; }
   #video:hover .clip-controls, .clip-controls:focus-within { opacity: 1; }
+}
+/* On a touch screen, a tap on the clip hides them or brings them back (player.js) */
+@media (hover: none) {
+  .clip-controls { transition: opacity 0.2s; }
+  .clip-bare .clip-controls:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
 }
 .clip-controls {
   position: absolute;

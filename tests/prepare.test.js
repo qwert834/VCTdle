@@ -72,7 +72,9 @@ test("reserved footage may span two cuts or bisect a single highlight", () => {
   assert.ok(c.reviewed);
   const remaining = excludeUsed([c, untouched], [{start: 18, end: 24}]);
   assert.deepEqual(remaining.map(p => [p.start, p.end]), [[0, 18], [24, 29]]);
-  assert.ok(remaining.every(c => c.end - c.start >= 1));
+  // A piece shorter than a second is dropped.
+  assert.deepEqual(excludeUsed([c, untouched], [{ start: 0.5, end: 28.5 }]), []);
+  assert.deepEqual(excludeUsed([c], [{ start: 1, end: 19 }]).map(p => [p.start, p.end]), [[0, 1], [19, 20]]);
 });
 
 test("identify matches and resolve player names without guessing between namesakes", () => {

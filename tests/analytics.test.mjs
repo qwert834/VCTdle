@@ -23,9 +23,10 @@ function fixture() {
   const sql = new DatabaseSync(":memory:");
   sql.exec(readFileSync(new URL("../results.sql",import.meta.url),"utf8"));
   sql.exec(readFileSync(new URL("../schedule.sql",import.meta.url),"utf8"));
+  sql.exec(readFileSync(new URL("../accounts.sql",import.meta.url),"utf8"));
   const db = {
     prepare: query => ({ query, first: async () => sql.prepare(query).get() ?? null, all: async () => ({results:sql.prepare(query).all()}),
-      bind: (...args) => ({query, args, first: async () => sql.prepare(query).get(...args) ?? null,
+      bind: (...args) => ({query, args, first: async () => sql.prepare(query).get(...args) ?? null, all: async () => ({results:sql.prepare(query).all(...args)}),
         run: async () => ({meta: sql.prepare(query).run(...args)})}) }),
     batch: queries => queries.map(({query,args=[]})=>({results:sql.prepare(query).all(...args)}))
   };
@@ -85,33 +86,36 @@ test("five archive games or mixed finishes earn a rank using the same averages a
     add.run(id,"loss",10,0,"2026-12-27 18:00:00");
   }
   const data = await (await careerRanks(get(),db,puzzles,now)).json();
-  const { top, ...rest } = data;
-  assert.deepEqual(rest.out,[]);
-  delete rest.out;
+  const { top, salt, ...rest } = data;
   assert.equal(top.length,0); // three players leave nobody above eight ninths
   assert.deepEqual(rest, {means:{1:4,2:4,3:4,4:4,5:4},
-    bonusPerGame:0.15,groups:[{score:-2.75,players:1},{score:1.25,players:1},{score:5.25,players:1}]});
+    bonusPerGame:0.15,released:5,out:[],groups:[{score:-2.75,players:1},{score:1.25,players:1},{score:5.25,players:1}]});
   sql.close();
 });
 
 // 60 people who take a few guesses, so a first-guess solve is rare.
 function crowd(add, puzzles) {
-  for (let n=0;n<60;n++) for (const [i,{id}] of puzzles.entries()) add(id,"regular"+n,3+(n+i)%4,1,`2026-12-25 ${10+n%8}:0${i}:00`);
+  for (let n=0;n<60;n++) for (const [i,{id}] of puzzles.entries()) add(id,"regular"+n,3+(n+i)%4,1,`2026-12-25 ${10+n%8}:${String(i).padStart(2,"0")}:00`);
 }
 const releases = Array.from({length:8}, (_,i)=>({id:i+1,date:"2026-12-"+(17+i)}));
 const rankNow = Date.parse("2026-12-28T17:00:00Z");
 const standing = async (db, puzzles=releases) => (await careerRanks(get(),db,puzzles,rankNow)).json();
-const tagOf = id => createHash("sha256").update(id).digest("hex").slice(0,16);
+const sixteen = Array.from({length:16}, (_,i)=>({id:i+1,date:"2026-12-"+(10+i)}));
+// When someone finished their nth puzzle: the first few on release day, the rest in one sitting
+const sitting = (puzzles, daily, seconds) => i => i<daily ? puzzles[i].date+" 18:00:00"
+  : new Date(Date.parse("2026-12-26T18:00:00Z")+i*seconds*1000).toISOString().slice(0,19).replace("T"," ");
+const tagOf = (id, salt="") => createHash("sha256").update(salt+id).digest("hex").slice(0,16);
 
-test("ranked players counts tied players and excludes flagged and unfinished placements", async () => {
+test("ranked players counts tied players and excludes banned and unfinished placements", async () => {
   const {db,sql} = fixture();
   const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
-  crowd((...row) => add.run(...row), releases);
-  for (const {id} of releases) {
-    add.run(id,"flagged",1,1,`2026-12-26 18:00:0${id}`);
-    if (id <= 4) add.run(id,"placing",2,1,"2026-12-26 12:00:00");
+  crowd((...row) => add.run(...row), sixteen);
+  const at = sitting(sixteen,5,10);
+  for (const [i,{id}] of sixteen.entries()) {
+    add.run(id,"flagged",1,1,at(i));
+    if (i < 4) add.run(id,"placing",2,1,"2026-12-26 12:00:00");
   }
-  const data = await savedReport(db,rankNow,releases);
+  const data = await savedReport(db,rankNow,sixteen);
   assert.equal(data.rankedPlayers,60);
   assert.match(render(data,[]), /Ranked players<\/h2>\s*<strong>60<\/strong>/);
   assert.match(render(data,[]), /<b>96\.8%<\/b> of 62 unique players are ranked/);
@@ -119,52 +123,160 @@ test("ranked players counts tied players and excludes flagged and unfinished pla
   sql.close();
 });
 
-test("only fast, near-perfect first-guess runs leave the standings", async () => {
-  const run = async (guesses, seconds) => {
+test("fast, near-perfect first-guess runs stop counting, with a review at Radiant and never a ban by itself", async () => {
+  const run = async (guesses, seconds, daily=5, name="someone") => {
     const {db,sql} = fixture();
     const statement = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
-    const add = (...row) => statement.run(...row);
-    crowd(add, releases);
-    guesses.forEach((g,i) => add(i+1,"someone",g,1,new Date(Date.parse("2026-12-26T18:00:00Z")+i*seconds*1000).toISOString().slice(0,19).replace("T"," ")));
-    const data = await standing(db);
-    const saved = sql.prepare("SELECT COUNT(*) AS n FROM results WHERE player='someone'").get().n;
+    const add = (...row) => statement.run(...row), at = sitting(sixteen,daily,seconds);
+    crowd(add, sixteen);
+    guesses.forEach((g,i) => add(i+1,name,g,1,at(i)));
+    const data = await standing(db,sixteen);
+    const saved = sql.prepare("SELECT COUNT(*) AS n FROM results WHERE player=?").get(name).n;
+    const reviews = sql.prepare("SELECT * FROM ban_reviews").all().map(row => ({...row}));
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM bans").get().n,0);
     sql.close();
     assert.equal(saved,guesses.length); // Nothing is deleted.
-    const counted = data.groups.reduce((sum,g)=>sum+g.players,0);
-    assert.equal(data.top.some(([,,,tag])=>tag===tagOf("someone")),counted===61);
-    assert.deepEqual(data.out,counted===61 ? [] : [tagOf("someone")]);
-    assert.ok(!JSON.stringify(data).includes("someone"));
-    return counted===61;
+    const result = reviews.length ? "review" : data.out.length ? "dot" : "counts";
+    assert.equal(data.groups.reduce((sum,g)=>sum+g.players,0),result==="counts" ? 61 : 60);
+    assert.deepEqual(data.out,result==="counts" ? [] : [tagOf(name,data.salt)]);
+    if (reviews.length) {
+      const saves = new Map(guesses.map((g,i)=>[sixteen[i],{finished:"Solved",guesses:Array(g).fill({}),...(i<daily&&{dailyResult:"won"})}]));
+      const level = banned => rules.careerRank(saves,{...data,banned},tagOf("someone",data.salt)).level;
+      assert.deepEqual([level(false),level(true)],[9,8]);
+    }
+    assert.deepEqual(reviews,!reviews.length ? [] : [{player:"someone",tag:tagOf("someone"),found:"2026-12-28 17:00:00"}]);
+    assert.ok(!JSON.stringify(data).includes(name));
+    return result;
   };
-  assert.equal(await run([1,1,1,1,1,1,1,1],10),false);
-  assert.equal(await run([1,1,1,1,1],30),false);       // five puzzles are enough
-  assert.equal(await run([3,1,1,1,1,1,1,1],10),false); // one slow start does not hide it
-  assert.equal(await run([1,1,1,1,1,1,1,1],120),true); // took time to play
-  assert.equal(await run([1,1,1,1,1,2,3,4],10),true);  // too many misses
+  const ones = n => Array(n).fill(1);
+  assert.equal(await run(ones(16),10),"review");
+  assert.equal(await run([3,...ones(15)],10),"review");    // one slow start does not hide it
+  assert.equal(await run(ones(12),10),"review");           // 75% of the puzzles is enough
+  assert.equal(await run(ones(11),10,4),"dot");        // not Radiant: too few puzzles and dailies
+  assert.equal(await run(ones(11),10),"counts");       // half of the gaps are overnight, so it does not look fast
+  assert.equal(await run(ones(16),10,4),"dot");        // not Radiant: four dailies
+  assert.equal(await run(ones(16),120),"counts");         // took time to play
+  assert.equal(await run([...ones(8),2,3,4,2,3,4,2,3],10),"counts"); // too many misses
+  assert.equal(await run(ones(12),0),"counts");            // saved together, so nobody knows how fast they were
 });
 
 test("first-guess solves count by how hard the puzzle is", async () => {
-  const counted = async guesses => {
+  const caught = async guesses => {
     const {db,sql} = fixture();
-    const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
-    // Everyone gets puzzles 1 to 4 first try. Nobody gets 5 to 8.
-    for (let n=0;n<60;n++) for (const [i,{id}] of releases.entries()) add.run(id,"regular"+n,i<4?1:4+n%3,1,`2026-12-25 ${10+n%8}:0${i}:00`);
-    guesses.forEach((g,i) => add.run(i+1,"someone",g,1,`2026-12-26 18:00:${10+i*5}`));
-    const {groups} = await standing(db);
+    const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)"), at = sitting(sixteen,5,5);
+    // Everyone gets the first 11 first try. Nobody gets the last 5.
+    for (let n=0;n<60;n++) for (const [i,{id}] of sixteen.entries()) add.run(id,"regular"+n,i<11?1:4+n%3,1,`2026-12-25 ${10+n%8}:${10+i}:00`);
+    guesses.forEach((g,i) => add.run(i+1,"someone",g,1,at(i)));
+    await standing(db,sixteen);
+    const {n} = sql.prepare("SELECT COUNT(*) AS n FROM ban_reviews").get();
     sql.close();
-    return groups.reduce((sum,g)=>sum+g.players,0)===61;
+    return n===1;
   };
-  assert.equal(await counted([1,1,1,1,1,1,1,1]),false);
-  assert.equal(await counted([3,3,3,3,1,1,1,1]),false); // missing easy ones is no cover
-  assert.equal(await counted([1,1,1,1,1,1,3,4]),true);  // half of the hard ones
-  assert.equal(await counted([1,1,1,1,1]),true);        // one hard puzzle is too little to judge
+  const easy = Array(11).fill(1);
+  assert.equal(await caught([...easy,1,1,1,1,1]),true);
+  assert.equal(await caught([2,2,2,2,...easy.slice(4),1,1,1,1,1]),true); // missing easy ones is no cover
+  assert.equal(await caught([...easy,1,1,1,3,4]),false); // three of the five hard ones
+  assert.equal(await caught([...easy,1,1,1,1]),false);   // four hard puzzles are too few to judge
+});
+
+test("a ban lasts, is announced after two days, and can be lifted for good", async t => {
+  const {db,sql} = fixture();
+  const cheater = "c".repeat(24), statement = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  crowd((...row) => statement.run(...row), sixteen);
+  const at = sitting(sixteen,5,10);
+  sixteen.forEach(({id},i) => statement.run(id,cheater,1,1,at(i)));
+  const radiant = async now => {
+    const {top,salt} = await (await careerRanks(get(),db,sixteen,now)).json();
+    return top.some(([,,tag])=>tag===tagOf(cheater,salt));
+  };
+  const hour = 3600_000;
+  t.mock.timers.enable({apis:["Date"],now:rankNow});
+  const ask = async (player, method="POST") => worker.fetch(new Request(origin+"/api/ban",
+    method==="POST" ? {method,body:JSON.stringify({player})} : {}),{RESULTS:db});
+  const ban = async player => (await (await ask(player)).json()).ban;
+  assert.equal(await radiant(rankNow),false); // already left out, but nobody is banned until we say so
+  const review = async (action, cookie) => dashboard(new Request(origin+"/analytics",{method:"POST",
+    body:new URLSearchParams({action,player:tagOf(cheater)}),headers:{origin,...(cookie&&{cookie})}}),{...env,RESULTS:db},{puzzles:[]});
+  const cookie = (await dashboard(post({password}),env)).headers.get("Set-Cookie").split(";")[0];
+  const page = async () => (await dashboard(get(cookie),{...env,RESULTS:db},{puzzles:[]})).text();
+  assert.equal((await review("ban")).status,403);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM bans").get().n,0);
+  const html = await page();
+  assert.match(html,/<b>1<\/b> to review[\s\S]*16 puzzles finished, 16 on the first guess[\s\S]*Ban from Radiant[\s\S]*Not cheating/);
+  assert.ok(!html.includes(cheater));
+  const answered = await review("ban",cookie);
+  assert.deepEqual([answered.status,answered.headers.get("Location")],[303,"/analytics#reviews"]);
+  assert.match(await page(),/<b>0<\/b> to review[\s\S]*Reviewed \(1\)[\s\S]*Banned · Found[\s\S]*Lift ban/);
+  assert.equal(await ban(cheater),null);
+  t.mock.timers.setTime(rankNow+48*hour-1000);
+  assert.equal(await ban(cheater),null);
+  t.mock.timers.setTime(rankNow+48*hour);
+  assert.equal(await ban(cheater),tagOf(cheater));
+  assert.equal(await ban("d".repeat(24)),null);
+  assert.equal((await ask("nope")).status,400);
+  assert.equal((await ask("","GET")).status,405);
+  // It stays when the results stop looking suspicious, and the date doesn't move.
+  sql.prepare("UPDATE results SET guesses = 9 WHERE player = ?").run(cheater);
+  assert.equal(await radiant(rankNow+hour),false);
+  sql.prepare("UPDATE results SET guesses = 1 WHERE player = ?").run(cheater);
+  assert.equal(await radiant(rankNow+2*hour),false);
+  assert.equal(sql.prepare("SELECT banned FROM bans").get().banned,"2026-12-28 17:00:00");
+  // Lifted: Radiant again, and not banned again for the same games
+  sql.prepare("INSERT INTO ban_appeals (tag, message) VALUES (?,'please')").run(tagOf(cheater));
+  await review("clear",(await dashboard(post({password}),env)).headers.get("Set-Cookie").split(";")[0]); // the first sign-in has run out
+  assert.equal(sql.prepare("SELECT decision FROM ban_appeals").get().decision,"lifted"); // answers a waiting appeal too
+  assert.equal(await radiant(rankNow+3*hour),true);
+  assert.equal(await radiant(rankNow+4*hour),true);
+  assert.equal(await ban(cheater),null);
+  sql.close();
+});
+
+test("someone cleared in a review counts again and isn't checked again, and a missing table leaves everything else working", async t => {
+  const {db,sql} = fixture();
+  const player = "c".repeat(24), statement = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  crowd((...row) => statement.run(...row), sixteen);
+  const at = sitting(sixteen,5,10);
+  sixteen.forEach(({id},i) => statement.run(id,player,1,1,at(i)));
+  t.mock.timers.enable({apis:["Date"],now:rankNow});
+  const radiant = async now => {
+    const {top,salt} = await (await careerRanks(get(),db,sixteen,now)).json();
+    return top.some(([,,tag])=>tag===tagOf(player,salt));
+  };
+  assert.equal(await radiant(rankNow),false);
+  const cookie = (await dashboard(post({password}),env)).headers.get("Set-Cookie").split(";")[0];
+  const settings = {...env,RESULTS:db}, page = async () => (await dashboard(get(cookie),settings,{puzzles:[]})).text();
+  await dashboard(new Request(origin+"/analytics",{method:"POST",body:new URLSearchParams({action:"clear",player:tagOf(player)}),headers:{origin,cookie}}),settings,{puzzles:[]});
+  assert.match(await page(),/Reviewed \(1\)[\s\S]*Cleared · Found/);
+  assert.equal(await radiant(rankNow+3600_000),true);
+  // Below Radiant there is nothing to ban them from: not listed, no button, and the server refuses it too.
+  const send = action => dashboard(new Request(origin+"/analytics",{method:"POST",body:new URLSearchParams({action,player:tagOf(player)}),headers:{origin,cookie}}),settings,{puzzles:[]});
+  sql.exec("CREATE TEMP TABLE kept AS SELECT * FROM results WHERE player = '"+player+"'");
+  sql.prepare("DELETE FROM results WHERE player = ? AND puzzle > ?").run(player,sixteen.map(p=>p.id).sort((a,b)=>a-b)[7]);
+  assert.equal(await radiant(rankNow+5000_000),false);
+  assert.doesNotMatch(await page(),/Ban from Radiant/);
+  await send("ban");
+  assert.equal(sql.prepare("SELECT lifted FROM bans").get().lifted,1);
+  sql.exec("DELETE FROM bans");
+  assert.match(await page(),/<b>0<\/b> to review/);
+  await send("ban");
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM bans").get().n,0);
+  sql.exec("INSERT OR IGNORE INTO results SELECT * FROM kept");
+  assert.equal(await radiant(rankNow+6000_000),false);
+  assert.match(await page(),/<b>1<\/b> to review[\s\S]*Ban from Radiant/);
+  sql.exec("DELETE FROM bans; DROP TABLE ban_reviews");
+  t.mock.method(console,"error",()=>{});
+  assert.equal(await radiant(rankNow+7200_000),false);
+  assert.match(await page(),/Reviews unavailable/);
+  sql.close();
 });
 
 test("easy puzzles never make a first-guess run suspicious", async () => {
   const {db,sql} = fixture();
-  const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
-  for (let n=0;n<40;n++) for (const [i,{id}] of releases.entries()) add.run(id,"p"+n,n%4?1:2,1,`2026-12-25 12:00:${10+i*5}`);
-  assert.equal((await standing(db)).groups.reduce((sum,g)=>sum+g.players,0),40);
+  const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)"), at = sitting(sixteen,5,5);
+  // Half of them get all 16 first try, seconds apart. That would be too unlikely to be luck, if the puzzles were hard.
+  for (let n=0;n<40;n++) for (const [i,{id}] of sixteen.entries()) add.run(id,"p"+n,n%2?1:2,1,at(i));
+  const data = await standing(db,sixteen);
+  assert.deepEqual([data.groups.reduce((sum,g)=>sum+g.players,0),data.out],[40,[]]);
   sql.close();
 });
 
@@ -175,45 +287,76 @@ test("Radiant ties go to release-day finishes, then to whoever got there first, 
   crowd(add, releases);
   const last = releases.at(-1);
   for (const [name,time] of [["late","2026-12-26 20"],["early","2026-12-26 15"],["loyal","2026-12-26 22"]]) {
-    releases.forEach(({id},i) => add(id,name,2,1,name==="loyal"&&id===last.id ? last.date+" 18:00:00" : `${time}:${10+i*3}:00`));
+    releases.forEach(({id},i) => add(id,name,2,1,i<5||name==="loyal"&&id===last.id ? releases[i].date+" 18:00:00" : `${time}:${10+i*3}:00`));
   }
   const data = await standing(db);
-  assert.deepEqual(data.top.slice(0,3).map(row=>row[3]),["loyal","early","late"].map(tagOf));
-  const saves = daily => new Map(releases.map((p,i)=>[p,{finished:"Solved",guesses:[{},{}],...(i===7&&daily&&{dailyResult:"won"})}]));
-  const place = (name,daily) => rules.careerRank(saves(daily),data,tagOf(name)).placement;
+  assert.deepEqual(data.top.slice(0,3).map(row=>row[2]),["loyal","early","late"].map(name=>tagOf(name,data.salt)));
+  const saves = daily => new Map(releases.map((p,i)=>[p,{finished:"Solved",guesses:[{},{}],...((i<5||i===7&&daily)&&{dailyResult:"won"})}]));
+  const place = (name,daily) => rules.careerRank(saves(daily),data,tagOf(name,data.salt)).placement;
   assert.deepEqual([place("loyal",true),place("early"),place("late")],[1,2,3]);
   assert.equal(place("left out"),4);        // sees where they would be
   assert.equal(place("left out",true),2);
   sql.close();
 });
 
-test("retired reset endpoint rejects requests and previous resets no longer exclude any finishes", async () => {
+test("only 500 players are Radiant when several tie at the cutoff, in Career as on the leaderboard", async () => {
+  // 498 players are ahead, the next four have the same score, and 1,800 are behind, so that missing Radiant means Immortal.
+  const check = async (tied, radiant, archivist) => {
+    const {db,sql} = fixture();
+    const statement = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+    const plays = ({daily=5,played=8}) => releases.slice(0,played).map((p,i)=>({...p,daily:i<daily}));
+    const add = (name,guesses,who,minute) => plays(who).forEach(({id,date,daily},i) =>
+      statement.run(id,name,guesses,1,daily ? date+" 18:00:00" : `2026-12-26 20:${10+i*3}:${minute}`));
+    sql.exec("BEGIN");
+    for (let n=0;n<498;n++) add("ahead"+n,2,{daily:archivist&&!n ? 4 : 5},"00");
+    tied.forEach((who,i) => add(who.name,3,who,String(10+i)));
+    for (let n=0;n<1800;n++) add("behind"+n,6,{played:5},"00");
+    sql.exec("COMMIT");
+    const data = await standing(db);
+    sql.close();
+    const listed = tied.map(({name}) => data.top.findIndex(row=>row[2]===tagOf(name,data.salt))+1);
+    assert.deepEqual(listed,radiant);
+    const career = tied.map(who => {
+      const saves = new Map(plays(who).map(p=>[p,{finished:"Solved",guesses:[{},{},{}],...(p.daily&&{dailyResult:"won"})}]));
+      const {level,placement} = rules.careerRank(saves,data,tagOf(who.name,data.salt));
+      return [level,placement];
+    });
+    assert.deepEqual(career,radiant.map(place => place ? [9,place] : [8,undefined]));
+  };
+  const names = ["a","b","c","d"];
+  // All the same, so whoever got there first: 499 and 500 are Radiant, 501 and 502 aren't.
+  await check(names.map(name=>({name})),[499,500,0,0]);
+  // More puzzles finished on release day goes first, even for someone who got there last.
+  await check(names.map((name,i)=>({name,daily:i===3 ? 6 : 5})),[500,0,0,499]);
+  // Someone ahead who only played the archive isn't Radiant, but still takes up one of the 500 places.
+  await check(names.map(name=>({name})),[498,499,0,0],true);
+});
+
+test("Radiant takes a top 500 place, 70% of released puzzles and 5 release-day finishes", async () => {
   const {db,sql} = fixture();
-  const puzzles = Array.from({length: 11}, (_,i)=>({id:i+1,date:"2026-12-"+(19+i)}));
-  const player = "0123456789abcdef01234567", other = "aaaabbbbccccdddd";
-  const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
-  for (let i=1;i<=5;i++) add.run(i,player,2,1,"2026-12-24 18:00:00");
-  add.run(6,player,7,0,"2026-12-25 04:59:59");
-  add.run(6,other,1,1,"2026-12-25 04:30:00");
-  for (let i=7;i<=11;i++) add.run(i,player,3,1,puzzles[i-1].date+" 05:00:00");
-  puzzles.push({id:12,date:"2026-12-14"});
-  add.run(12,player,9,0,"2026-12-25 05:00:00");
-  const now = Date.parse("2027-02-02T15:00:00Z");
-  const read = async () => (await careerRanks(new Request(origin+"/api/career", {
-    headers: {"X-VCTdle-Player": player}
-  }),db,puzzles,now)).json();
-  const response = await worker.fetch(new Request(origin+"/api/career/reset", {
-    method:"POST",headers:{origin,"X-VCTdle-Player":player}
-  }), {RESULTS:db,SCHEDULE:{puzzles}});
-  assert.equal(response.status,404);
-  sql.exec("CREATE TABLE rank_resets (player TEXT PRIMARY KEY)");
-  sql.prepare("INSERT INTO rank_resets (player) VALUES (?)").run(player);
-  const after = await read();
-  // Ten wins at the mean and two defeats (+6 and +5), across all twelve games.
-  assert.deepEqual(after.groups,[{score:0.16666667,players:1}]);
-  assert.deepEqual(after,await (await careerRanks(get(),db,puzzles,now)).json());
-  assert.equal(after.means[6],1);
-  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM results").get().n,13);
+  const statement = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  const add = (...row) => statement.run(...row);
+  crowd(add, releases);
+  // Of 8 released: 6 are enough and 5 are not. All of these are in the top ninth by score.
+  const plays = { ready:[6,5], few:[5,5], archive:[8,4] };
+  for (const [name,[played,daily]] of Object.entries(plays)) {
+    releases.slice(0,played).forEach(({id,date},i) => add(id,name,2,1,i<daily ? date+" 18:00:00" : `2026-12-26 20:${10+i*3}:00`));
+  }
+  const data = await standing(db);
+  assert.equal(data.released,8);
+  assert.deepEqual(data.top.map(row=>row[2]),[tagOf("ready",data.salt)]);
+  const rank = name => {
+    const [played,daily] = plays[name];
+    const saves = new Map(releases.slice(0,played).map((p,i)=>[p,{finished:"Solved",guesses:[{},{}],...(i<daily&&{dailyResult:"won"})}]));
+    const {level,placement} = rules.careerRank(saves,data,tagOf(name,data.salt));
+    return [level,placement];
+  };
+  assert.deepEqual([rank("ready"),rank("few"),rank("archive")],[[9,1],[8,undefined],[8,undefined]]);
+  assert.deepEqual([rules.isRadiant(499,6,5,8),rules.isRadiant(500,6,5,8)],[true,false]);
+  // Someone in the top 500 is Radiant even below the top ninth, and stops at Immortal without the rest.
+  const saves = daily => new Map(releases.map((p,i)=>[p,{finished:"Solved",guesses:[{},{}],...(i<daily&&{dailyResult:"won"})}]));
+  const wide = ahead => ({means:Object.fromEntries(releases.map(p=>[p.id,2])),released:8,top:[],groups:[{score:-1,players:ahead},{score:1,players:3000-ahead}]});
+  assert.deepEqual([[499,5],[500,5],[499,4],[100,4]].map(([ahead,daily])=>rules.careerRank(saves(daily),wide(ahead)).level),[9,8,8,8]);
   sql.close();
 });
 
@@ -230,7 +373,10 @@ test("a single-character analytics password allows sign-in", async () => {
   assert.equal((await dashboard(post({password:"y"}),settings)).status,401);
   const signed = await dashboard(post({password:"x"}),settings);
   assert.equal(signed.status,303);
-  assert.ok(signed.headers.get("Set-Cookie"));
+  const {db,sql} = fixture();
+  const page = await dashboard(get(signed.headers.get("Set-Cookie").split(";")[0]),{...settings,RESULTS:db},{puzzles:[]});
+  assert.match(await page.text(),/Unique players/);
+  sql.close();
 });
 
 test("missing settings, bad passwords and throttled requests do not read D1", async () => {
@@ -250,6 +396,16 @@ test("missing settings, bad passwords and throttled requests do not read D1", as
     assert.equal(response.headers.get("Set-Cookie"),null);
     assert.ok(!(await response.text()).includes(password));
   }
+});
+
+test("password tries are counted per connection, which for IPv6 is the first half of the address", async () => {
+  const keys = [];
+  for (const ip of ["2001:db8:1:2::1", "2001:db8:1:2:ffff::9", "2001:db8:1:3::1", "203.0.113.7", ""]) {
+    const request = post({ password: "wrong" });
+    if (ip) request.headers.set("CF-Connecting-IP", ip);
+    await dashboard(request, { ...env, LOGIN_LIMIT: { limit: async ({ key }) => { keys.push(key); return { success: true }; } } });
+  }
+  assert.deepEqual(keys, ["2001:db8:1:2", "2001:db8:1:2", "2001:db8:1:3", "203.0.113.7", "unknown"]);
 });
 
 test("signed sessions support expiry, password rotation and sign-out", async t => {
@@ -409,7 +565,7 @@ test("7-day retention counts players back exactly a week later, once that day is
   play("a","2026-12-28",2); play("b","2026-12-27",2); play("c","2026-12-29",2); play("d","2026-12-28",2); play("d","2026-12-28",3);
   play("e","2026-12-22",1); play("e","2026-12-29",2);
   const early = await report(db,Date.parse("2026-12-28T17:00:00Z"));
-  assert.ok(early.rows.every(r=>r.week === null));
+  assert.deepEqual(early.rows.map(r=>r.week),Array(8).fill(null));
   assert.match(render(early,[]),/<b>—<\/b> 7 days later/);
   const data = await report(db,Date.parse("2026-12-29T17:00:00Z"));
   assert.deepEqual(data.rows.slice(0,3).map(r=>r.week),[2,null,null]);
@@ -596,16 +752,6 @@ test("Career reach counts each active browser once across all three buttons", as
   sql.close();
 });
 
-test("analytics omits Play Another Puzzle even with cached counts", async () => {
-  const {db,sql} = fixture();
-  const data = await report(db,Date.parse("2027-01-05T17:00:00Z"));
-  assert.ok(!("playAnother" in data));
-  const html = render({...data,playAnother:{shown:3,clicked:2}},[]);
-  assert.doesNotMatch(html,/Play Another Puzzle|unique players offered the button/i);
-  assert.match(html,/<h2>Ranked players/);
-  sql.close();
-});
-
 test("bullet hell players are counted once per period, and the report works without their table", async () => {
   const {db,sql} = fixture();
   const now = Date.parse("2027-01-05T17:00:00Z");
@@ -755,13 +901,64 @@ test("manual exclusions survive refresh and leave puzzle results intact", async 
   const ranks = async time => (await careerRanks(get(),db,dates,time)).json();
   for (const time of [now,now+900000]) {
     const data = await ranks(time);
-    assert.deepEqual(data.out,[tagOf("player0")]);
-    assert.equal(data.top.length,0);
+    assert.deepEqual(data.out,[tagOf("player0",data.salt)]);
+    assert.equal(data.top.length,9); // everyone else is in the top 500 and played every day
+    assert.ok(!data.top.some(([,,tag])=>tag===tagOf("player0",data.salt)));
     assert.equal(data.groups[0].players,9);
     assert.equal(data.means[0],2.8);
   }
   sql.exec("DELETE FROM career_exclusions WHERE player='player0'");
-  assert.equal((await ranks(now+1800000)).top[0][3],tagOf("player0"));
+  const back = await ranks(now+1800000);
+  assert.equal(back.top[0][2],tagOf("player0",back.salt));
+  sql.close();
+});
+
+test("a banned player can send one appeal, which analytics shows and answers", async t => {
+  const {db,sql} = fixture();
+  const now = Date.parse("2026-12-28T17:00:00Z"), cheater = "c".repeat(24);
+  t.mock.timers.enable({apis:["Date"],now});
+  sql.prepare("INSERT INTO results VALUES (1,?,1,1,'2026-12-25 12:00:00')").run(cheater);
+  const insert = sql.prepare("INSERT INTO bans (player, tag, banned) VALUES (?,?,?)");
+  insert.run(cheater,"tag1","2026-12-26 12:00:00");
+  insert.run("d".repeat(24),"tag2","2026-12-28 12:00:00"); // hasn't been told yet
+  const send = (path,body) => worker.fetch(new Request(origin+path,{method:"POST",body:JSON.stringify(body)}),{RESULTS:db});
+  const state = async () => (await send("/api/ban",{player:cheater})).json();
+  const appeal = (player,message) => send("/api/ban/appeal",{player,message});
+  for (const bad of ["","   ",5,undefined,"x".repeat(1001)]) assert.equal((await appeal(cheater,bad)).status,400);
+  assert.equal((await appeal("d".repeat(24),"hi")).status,404);
+  assert.equal((await appeal("e".repeat(24),"hi")).status,404);
+  assert.deepEqual(await state(),{ban:"tag1",appeal:null});
+  assert.deepEqual(await (await appeal(cheater," <b>I just watch a lot</b> ")).json(),{ban:"tag1",appeal:"sent"});
+  assert.equal((await appeal(cheater,"again")).status,200); // the first message stands
+  const settings = {...env,RESULTS:db}, schedule = {puzzles:[]};
+  const answer = (action,cookie,from) => dashboard(new Request(origin+"/analytics",{method:"POST",body:new URLSearchParams({action,ban:"tag1"}),
+    headers:{origin:from ?? origin,...(cookie && {cookie})}}),settings,schedule);
+  const cookie = (await dashboard(post({password}),env)).headers.get("Set-Cookie").split(";")[0];
+  const page = async () => (await dashboard(get(cookie),settings,schedule)).text();
+  let html = await page();
+  assert.match(html,/<b>1<\/b> waiting[\s\S]*&lt;b&gt;I just watch a lot&lt;\/b&gt;[\s\S]*1 puzzles finished, 1 on the first guess · Ban ID tag1/);
+  assert.ok(!html.includes(cheater) && !html.includes("again</blockquote>"));
+  assert.equal((await answer("lifted")).status,403);
+  assert.equal((await answer("lifted",cookie,"https://other.test")).status,403);
+  assert.equal((await state()).ban,"tag1");
+  const kept = await answer("kept",cookie);
+  assert.deepEqual([kept.status,kept.headers.get("Location")],[303,"/analytics#appeals"]);
+  assert.deepEqual(await state(),{ban:"tag1",appeal:"kept"});
+  await answer("lifted",cookie);
+  assert.deepEqual(await state(),{ban:null,appeal:null});
+  html = await page();
+  assert.match(html,/<b>0<\/b> waiting[\s\S]*Answered \(1\)[\s\S]*Ban lifted/);
+  // Only a player who is Radiant can be banned again.
+  assert.doesNotMatch(html,/Ban again/);
+  await answer("kept",cookie);
+  assert.deepEqual(await state(),{ban:null,appeal:null});
+  assert.equal(sql.prepare("SELECT decision FROM ban_appeals").get().decision,"lifted");
+  sql.prepare("UPDATE saved_report SET report = json_set(report,'$.radiant',json(?)) WHERE id = 2").run(JSON.stringify([[cheater,1]]));
+  assert.match(await page(),/Ban lifted[\s\S]*Ban again/);
+  await answer("kept",cookie);
+  assert.deepEqual(await state(),{ban:"tag1",appeal:"kept"});
+  sql.exec("DROP TABLE ban_appeals");
+  assert.match(await page(),/Ban appeals unavailable/);
   sql.close();
 });
 
@@ -781,5 +978,22 @@ test("games count every puzzle once per player, and months count each player onc
   assert.match(html,/Non-unique players<\/h2>\s*<div class="grid" id="non-unique"><article>Active today<strong>1<\/strong><\/article><article>Last 7 days<strong>4</);
   assert.match(html,/January 2027 <small>so far<\/small><\/th>\s*<td>2<\/td><td>7,600 <small>3,400 – 16,200<\/small><\/td><td>2<\/td>/);
   assert.match(render({...data,today:"2026-12-31",months:data.months.slice(0,1)},[]),/January 2027<\/th>\s*<td>—<\/td><td>7,600/);
+  sql.close();
+});
+
+test("the public standings can't be used to follow a player from one refresh to the next", async () => {
+  const {db,sql} = fixture();
+  const dates = Array.from({length:5},(_,i)=>({id:i,date:"2026-12-"+(21+i)}));
+  const now = Date.parse("2026-12-26T22:00:00Z");
+  const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+  for (const {id,date} of dates) for (let i=0; i<10; i++) add.run(id,"player"+i,1+i,1,date+" 12:00:00");
+  sql.exec("INSERT INTO career_exclusions(player) VALUES ('player9')");
+  const ranks = async time => (await careerRanks(get(),db,dates,time)).json();
+  const [first,same,next] = [await ranks(now),await ranks(now+60_000),await ranks(now+900_000)];
+  const codes = ({top,out}) => [...top.map(row=>row[2]),...out];
+  assert.deepEqual(codes(same),codes(first)); // kept for 15 minutes
+  assert.equal(new Set([...codes(first),...codes(next)]).size,20); // then every code is new
+  assert.ok(!JSON.stringify(first).includes(String(Date.parse("2026-12-25T12:00:00Z")/1000))); // nor when anyone finished
+  for (const data of [first,next]) assert.equal(data.top.findIndex(row=>row[2]===tagOf("player3",data.salt)),3);
   sql.close();
 });

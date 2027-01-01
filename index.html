@@ -29,15 +29,19 @@
   <link rel="preload" href="fonts/Anton-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/DINish-Bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
-  <script src="theme.js?v=2"></script>
+  <script src="theme.js?v=3"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=182">
-  <link rel="stylesheet" href="player.css?v=10">
-  <!-- The Christmas look of the top bar. It shows as long as the spike does: 30 days before New Year's Day until 7 days after. -->
-  <script>(() => { const now = new Date(), year = now.getFullYear() + (now.getMonth() ? 1 : 0), left = (new Date(year, 0, 1) - now) / 864e5; if (left <= 30 && left >= -7) document.documentElement.classList.add("holiday"); })();</script>
-  <link rel="stylesheet" href="holiday.css?v=5">
+  <link rel="stylesheet" href="style.css?v=232">
+  <link rel="stylesheet" href="player.css?v=12">
 </head>
 <body>
+  <!-- account.js shows this when a sign-in has ended by itself. The start screen hides it. -->
+  <div id="signed-out" role="status" hidden>
+    <p><strong>You've been signed out.</strong> New games are only saved in this browser.</p>
+    <button type="button" class="pill filled" data-opens="stats">Sign in</button>
+    <button type="button" id="signed-out-close" aria-label="Dismiss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg></button>
+  </div>
+
   <!-- The start screen. game.js fills in the puzzle number and button, and hides it for archive links. -->
   <section id="home" class="home" aria-labelledby="home-title">
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -66,6 +70,22 @@
       </defs>
     </svg>
     <template id="balloon-template"><svg viewBox="0 0 100 260"><use href="#birthday-balloon"/></svg></template>
+    <div class="home-bar">
+      <div class="home-menu">
+        <button type="button" id="home-menu-open" aria-label="Menu" aria-expanded="false" aria-controls="home-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+        <nav id="home-menu" aria-label="Menu" hidden>
+          <button type="button" data-opens="archive"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="17" rx="1.5"/><path d="M7 1v4m10-4v4"/><path fill="currentColor" stroke="none" d="M3 5h18v4H3zM6.5 12h5v5h-5z"/></svg>Archive</button>
+          <button type="button" data-opens="help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14.5"/><circle cx="12" cy="17.5" r="1.15" fill="currentColor" stroke="none"/></svg>How to play</button>
+          <button type="button" data-opens="history" data-career-source="header"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#career-icon"/></svg>Career</button>
+          <button type="button" data-opens="patch-notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5h9l5 5v14H5zM8.5 11h7m-7 5h7"/></svg>Patch Notes</button>
+          <a href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener"><img src="icons/kofi.png" alt="">Ko-fi</a>
+        </nav>
+      </div>
+      <button type="button" class="pill me home-me" data-opens="stats" title="Career and account">
+        <span class="me-art"><img class="me-picture" alt="" hidden><img class="me-emblem" alt=""></span>
+        <span class="me-text"><strong id="home-me-name">Career</strong><small><span id="home-me-rank" class="tier">Unranked</span></small></span>
+      </button>
+    </div>
     <div class="home-inner">
       <div class="home-brand"><img src="icons/logo-night.png" alt=""><h1 id="home-title">VCTdle</h1></div>
       <div class="home-board" aria-hidden="true">
@@ -103,9 +123,12 @@
       <a class="site-name" href="index.html"><span>VCTdle</span></a>
     </div>
     <nav aria-label="Game">
-      <button type="button" class="pill" id="theme" role="switch" aria-checked="true" aria-label="Night mode" title="Light or night mode">
-        <span class="switch"><img src="icons/light.png" alt=""><img src="icons/night.png" alt=""></span>
-      </button>
+      <div class="mobile-tools">
+        <button type="button" class="pill mobile-account" data-opens="stats" data-career-source="header" title="Career and account">
+          <span class="me-art"><img class="me-picture" alt="" hidden><img class="me-emblem" alt=""></span>
+          <span class="me-text"><strong id="mobile-me-name">Career</strong><small class="tier" id="mobile-me-rank">Unranked</small></span>
+        </button>
+      </div>
       <button type="button" class="pill" data-opens="archive" aria-label="Archive" title="Archive">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <g>
@@ -122,7 +145,7 @@
           <circle cx="12" cy="17.5" r="1.15" fill="currentColor" stroke="none"/>
         </svg>
       </button>
-      <button type="button" class="pill" data-opens="stats" data-career-source="header" aria-label="Career" title="Career">
+      <button type="button" class="pill" data-opens="history" data-career-source="header" aria-label="Career" title="Career">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path id="career-icon" fill="currentColor" stroke="none" fill-rule="evenodd"
                 d="M2 0h9v10H9L2 5.5zM13 0h9v5.5L15 10h-2z
@@ -130,7 +153,7 @@
                    M12 14.5l3.25 3.25L12 21l-3.25-3.25z"/>
         </svg>
       </button>
-      <a class="pill donate" href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener" aria-label="Donate" title="Donate on Ko-fi">
+      <a class="pill donate" href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener" aria-label="Donate on Ko-fi" title="Donate on Ko-fi">
         <img src="icons/kofi.png" alt="">
       </a>
     </nav>
@@ -146,67 +169,72 @@
       <div id="clues" role="group" aria-label="Clues"></div>
     </section>
 
-    <section class="side" aria-labelledby="question">
-      <div class="about">
-        <div class="question">
-          <h1 id="question">Who made this play?</h1>
-          <button type="button" class="spike" id="spike" aria-label="Happy Holidays! Time until the new year" aria-describedby="spike-time" hidden>
-            <img src="icons/spike.png" alt="">
-          </button>
-          <div class="spike-time">
-            <div class="spike-note" id="spike-time" role="tooltip">
-              <img src="icons/holidays.png?v=2" alt="Happy Holidays! From mylifeisamovie and isotopichero. Time until 1/1/27:">
-              <span id="spike-days"></span>
-              <span class="clock" id="spike-clock" role="timer"></span>
-            </div>
-            <button type="button" class="spike-art" data-opens="artwork">Submit your artwork!</button>
-          </div>
-        </div>
-        <p id="hint" hidden></p>
+    <div class="beside">
+      <!-- Career and the account share one button and one screen. game.js fills in the rank, account.js the name. -->
+      <div class="me-row">
+        <button type="button" class="pill me" data-opens="stats" data-career-source="header" title="Career and account">
+          <img class="banner-art" alt="" hidden>
+          <span class="me-art"><img class="me-picture" alt="" hidden><img class="me-emblem" alt=""></span>
+          <span class="me-text"><strong id="me-name">Career</strong><small><span id="me-rank" class="tier">Unranked</span> <span id="me-top"></span></small></span>
+        </button>
+        <button type="button" class="pill theme" role="switch" aria-checked="true" aria-label="Night mode" title="Light or night mode">
+          <span class="switch"><img src="icons/light.png" alt=""><img src="icons/night.png" alt=""></span>
+        </button>
       </div>
+      <section class="side" aria-labelledby="question">
+        <div class="about">
+          <div class="question">
+            <h1 id="question">Who made this play?</h1>
+            <button type="button" class="spike" id="spike" aria-label="Spin the spike">
+              <img src="icons/spike.png" alt="">
+            </button>
+          </div>
+          <p id="hint" hidden></p>
+        </div>
 
-      <div class="panel">
-        <div id="surrender" role="group" aria-labelledby="surrender-title" hidden>
-          <div class="surrender-vote">
-            <div class="surrender-text">
-              <p id="surrender-title">Surrender?</p>
-              <small>1 yes vote needed</small>
+        <div class="panel">
+          <div id="surrender" role="group" aria-labelledby="surrender-title" hidden>
+            <div class="surrender-vote">
+              <div class="surrender-text">
+                <p id="surrender-title">Surrender?</p>
+                <small>1 yes vote needed</small>
+              </div>
+              <span class="surrender-team" aria-hidden="true"><svg viewBox="0 0 20 24"><circle cx="10" cy="6" r="5"/><path d="M1 24v-4c0-5 4-8 9-8s9 3 9 8v4z"/></svg><svg viewBox="0 0 20 24"><circle cx="10" cy="6" r="5"/><path d="M1 24v-4c0-5 4-8 9-8s9 3 9 8v4z"/></svg><svg viewBox="0 0 20 24"><circle cx="10" cy="6" r="5"/><path d="M1 24v-4c0-5 4-8 9-8s9 3 9 8v4z"/></svg><svg viewBox="0 0 20 24"><circle cx="10" cy="6" r="5"/><path d="M1 24v-4c0-5 4-8 9-8s9 3 9 8v4z"/></svg><svg class="you" viewBox="0 0 20 24"><circle cx="10" cy="6" r="5"/><path d="M1 24v-4c0-5 4-8 9-8s9 3 9 8v4z"/></svg></span>
+              <button type="button" id="surrender-yes" aria-label="Yes, give up and show the answer"><span class="vote-label">Yes</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 12 12 22 2 12z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m7.5 12 3 3 6-6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button>
+              <button type="button" id="surrender-no">No</button>
             </div>
-            <span class="surrender-team" aria-hidden="true"><svg viewBox="0 0 20 24"><circle cx="10" cy="6" r="5"/><path d="M1 24v-4c0-5 4-8 9-8s9 3 9 8v4z"/></svg><svg viewBox="0 0 20 24"><circle cx="10" cy="6" r="5"/><path d="M1 24v-4c0-5 4-8 9-8s9 3 9 8v4z"/></svg><svg viewBox="0 0 20 24"><circle cx="10" cy="6" r="5"/><path d="M1 24v-4c0-5 4-8 9-8s9 3 9 8v4z"/></svg><svg viewBox="0 0 20 24"><circle cx="10" cy="6" r="5"/><path d="M1 24v-4c0-5 4-8 9-8s9 3 9 8v4z"/></svg><svg class="you" viewBox="0 0 20 24"><circle cx="10" cy="6" r="5"/><path d="M1 24v-4c0-5 4-8 9-8s9 3 9 8v4z"/></svg></span>
-            <button type="button" id="surrender-yes" aria-label="Yes, give up and show the answer"><span class="vote-label">Yes</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 12 12 22 2 12z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m7.5 12 3 3 6-6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button>
-            <button type="button" id="surrender-no">No</button>
+            <div class="surrender-timer" aria-hidden="true"><span></span></div>
           </div>
-          <div class="surrender-timer" aria-hidden="true"><span></span></div>
-        </div>
-        <form id="form" autocomplete="off">
-          <p id="left">Guess 1</p>
-          <label for="player" class="sr">Your guess</label>
-          <div class="field">
-            <input id="player" type="text" role="combobox" aria-expanded="false" aria-controls="options" aria-autocomplete="list" placeholder="Type a player or team" spellcheck="false" autocapitalize="off">
-            <ul id="options" role="listbox" aria-label="Players" hidden></ul>
-          </div>
-          <button type="submit" class="pill filled enter" aria-label="Guess" title="Guess">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v9H6m5-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>
-          </button>
-          <button type="button" class="pill" id="skip">Skip</button>
-        </form>
+          <form id="form" autocomplete="off">
+            <p id="left"><span id="guess-count">Guess 1</span><span id="sound-in"></span><span id="sound-bar" aria-hidden="true"></span></p>
+            <label for="player" class="sr">Your guess</label>
+            <div class="field">
+              <input id="player" type="text" role="combobox" aria-expanded="false" aria-controls="options" aria-autocomplete="list" placeholder="Type a player or team" spellcheck="false" autocapitalize="off">
+              <ul id="options" role="listbox" aria-label="Players" hidden></ul>
+            </div>
+            <button type="submit" class="pill filled enter" aria-label="Guess" title="Guess">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v9H6m5-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>
+            </button>
+            <button type="button" class="pill" id="skip">Skip</button>
+          </form>
 
-        <div id="result" hidden>
-          <p id="verdict"></p>
-          <h2 id="answer" tabindex="-1"></h2>
-          <p id="summary"></p>
-          <p id="credit"></p>
-          <div class="actions">
-            <button type="button" class="pill filled" id="card" data-opens="reward">Player card</button>
-            <button type="button" class="pill" id="share">Share result</button>
-            <button type="button" class="pill" id="names" hidden>Show names</button>
-            <button type="button" class="pill" data-opens="stats" data-career-source="result">View Career</button>
+          <div id="result" hidden>
+            <p id="verdict"></p>
+            <h2 id="answer" tabindex="-1"></h2>
+            <p id="summary"></p>
+            <p id="credit"></p>
+            <div class="actions">
+              <button type="button" class="pill filled" id="card" data-opens="reward">Player card</button>
+              <button type="button" class="pill" id="share">Share result</button>
+              <button type="button" class="pill" id="names" hidden>Show names</button>
+              <button type="button" class="pill" data-opens="history" data-career-source="result">View Career</button>
+            </div>
           </div>
-        </div>
 
-        <p id="note" role="status"></p>
-      </div>
-    </section>
+          <p id="note" role="status"></p>
+        </div>
+      </section>
+    </div>
 
     <section class="board" aria-labelledby="board-title">
       <h2 id="board-title" class="sr">Guesses</h2>
@@ -230,19 +258,47 @@
     </section>
 
     <footer>
-      <p><button type="button" class="text-link" data-opens="artwork">Want to submit your artwork?</button></p>
-      <p>Player details from <a href="https://www.vlr.gg" target="_blank" rel="noopener">VLR.gg</a><span id="as-of"></span>.</p>
+      <p>Player details from <a href="https://www.vlr.gg" target="_blank" rel="noopener">VLR.gg</a>.</p>
       <nav class="links" aria-label="About VCTdle">
         <button type="button" data-opens="privacy">Privacy Policy</button>
         <button type="button" data-opens="faq">FAQ</button>
+        <button type="button" data-opens="patch-notes">Patch Notes</button>
         <button type="button" data-opens="contact">Contact us</button>
         <a class="donate" href="https://ko-fi.com/mylifeisamovie" target="_blank" rel="noopener">Donate!</a>
       </nav>
     </footer>
   </main>
 
+  <!-- For cheaters, two days after a ban. First of the dialogs, so that account.js waits for it to close. -->
+  <dialog id="ban" aria-labelledby="ban-title" aria-describedby="ban-text">
+    <form method="dialog">
+      <button class="ban-back"><svg viewBox="0 0 26 44" aria-hidden="true"><path d="M23 2 3 22l20 20" stroke-width="4"/><path d="M24 11 13 22l11 11" stroke-width="2"/></svg>Back</button>
+      <svg class="ban-logo" viewBox="0 0 204 273" aria-hidden="true"><path d="M44 0h115q5 0 7 4l4 16-68 154L33 20l7-16q1-4 4-4ZM14 100l88 128 88-128 14 62q0 5-3 8L107 270q-5 5-10 0L3 170q-3-3-3-8Z"/></svg>
+      <h2 id="ban-title">Cheater detected</h2>
+      <div id="ban-text">
+        <h3>Match terminated</h3>
+        <p>Your account has lost Radiant eligibility for suspected cheating.</p>
+      </div>
+      <div class="ban-actions">
+        <button class="ban-button" autofocus>Continue</button>
+        <button type="button" class="ban-button" id="ban-appeal">Appeal ban</button>
+      </div>
+      <p class="ban-contact">Ban ID <span id="ban-id"></span></p>
+    </form>
+  </dialog>
+  <dialog id="appeal" aria-labelledby="appeal-title">
+    <h2 id="appeal-title">Appeal ban</h2>
+    <form id="appeal-form">
+      <label for="appeal-message">Why should we lift this ban? You can send one message.</label>
+      <textarea id="appeal-message" rows="6" maxlength="1000" required autofocus></textarea>
+      <p id="appeal-note" role="alert"></p>
+      <button type="button" class="pill" id="appeal-cancel">Cancel</button>
+      <button class="pill filled" id="appeal-send">Send</button>
+    </form>
+  </dialog>
+
   <dialog id="help" aria-labelledby="help-title">
-    <h2 id="help-title">How to play</h2>
+    <h2 id="help-title" tabindex="-1" autofocus>How to play</h2>
     <ol>
       <li>Guess the player that made the VCT play!</li>
       <li>The puzzle begins with the agent, map, and event. A wrong guess unlocks the first frame of the clip, and another one unlocks the clip.</li>
@@ -256,19 +312,19 @@
   </dialog>
 
   <dialog id="region-help" aria-labelledby="region-help-title">
-    <h2 id="region-help-title">How it works</h2>
+    <h2 id="region-help-title" tabindex="-1" autofocus>How it works</h2>
     <p><span class="color-key">Yellow <b class="mark partial" aria-hidden="true"></b></span> means the correct player has played in at least one of these regions.</p>
     <form method="dialog"><button class="pill filled">Got it</button></form>
   </dialog>
 
   <dialog id="faq" class="page" aria-labelledby="faq-title">
-    <h2 id="faq-title">FAQ</h2>
+    <h2 id="faq-title" tabindex="-1" autofocus>FAQ</h2>
     <h3>What is VCTdle?</h3>
     <p>A daily guessing game. You watch a play from a VCT match and guess which pro made it.</p>
     <h3>When is there a new puzzle?</h3>
     <p>Every day at midnight Eastern Time (New York).</p>
     <h3>How many guesses do I get?</h3>
-    <p>As many as you need. Skips count toward your total, and each wrong guess or skip shows you more of the clip.</p>
+    <p>As many as you need. Skips count toward your total. The first wrong guess or skip shows the first frame of the clip, the second unlocks the clip, and after six you can turn on the sound.</p>
     <h3>Why are the names hidden?</h3>
     <p>Player names, team names and the kill feed are blurred so the answer isn't on screen.</p>
     <h3>Which players can I guess?</h3>
@@ -276,7 +332,7 @@
     <h3>Can I play past days?</h3>
     <p>Yes, open the Archive. Archive games count toward your rank. Only today's puzzle counts toward your streak.</p>
     <h3>Where are my stats saved?</h3>
-    <p>Only in this browser. Clearing your browser data or switching devices starts you fresh.</p>
+    <p>In this browser. If you sign in, they're saved to your account too, so you can clear your browser data or switch devices.</p>
     <h3>Is VCTdle made by Riot Games?</h3>
     <p>No. It's a fan project, not endorsed or sponsored by Riot Games.</p>
     <h3>How can I support it?</h3>
@@ -284,11 +340,96 @@
     <form method="dialog"><button class="pill filled">Close</button></form>
   </dialog>
 
+  <!-- Introduces the newest patch once, to people who have played before. account.js opens it. For the next patch,
+       change data-patch and the words. The pictures show one row of the leaderboard trying on three looks. -->
+  <dialog id="whats-new" class="sheet" data-patch="1.4" aria-labelledby="whats-new-title">
+    <form method="dialog">
+      <button aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg></button>
+    </form>
+    <p class="patch-when"><strong>1.4</strong> What's new</p>
+    <h2 id="whats-new-title" tabindex="-1" autofocus>Accounts are here</h2>
+    <div class="news-rows" aria-hidden="true">
+      <div class="news-row"><img class="news-banner" src="https://media.valorant-api.com/maps/2bee0dc9-4ffe-519b-1cbd-7fbe763a6047/listviewicon.png" alt="" loading="lazy"><span class="news-face"><i class="sheet-face" style="background-position: 60% 75%"></i><img src="https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/26/largeicon.png" alt="" loading="lazy"></span><span><strong>Eco round</strong><small class="tier" data-level="8">Immortal</small></span></div>
+      <div class="news-row news-you"><img class="news-banner" src="https://media.valorant-api.com/maps/e2ad5c54-4114-a870-9641-8ea21279579a/listviewicon.png" alt="" loading="lazy"><img class="news-banner" src="https://media.valorant-api.com/maps/2fe4ed3a-450a-948b-6d6b-e89a78e680a9/listviewicon.png" alt="" loading="lazy"><img class="news-banner" src="https://media.valorant-api.com/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319/listviewicon.png" alt="" loading="lazy"><span class="news-face"><i class="sheet-face" style="background-position: 100% 50%"></i><i class="sheet-face" style="background-position: 80% 50%"></i><i class="sheet-face" style="background-position: 0% 50%"></i><img class="me-emblem" alt=""></span><span><strong>You</strong><small id="news-rank" class="tier">Unranked</small></span></div>
+      <div class="news-row"><img class="news-banner" src="https://media.valorant-api.com/maps/2c9d57ec-4431-9c5e-2939-8f9ef6dd5cba/listviewicon.png" alt="" loading="lazy"><span class="news-face"><i class="sheet-face" style="background-position: 40% 50%"></i><img src="https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/20/largeicon.png" alt="" loading="lazy"></span><span><strong>Spike rush</strong><small class="tier" data-level="6">Diamond</small></span></div>
+    </div>
+    <ul>
+      <li><strong>Keep your games</strong> Sign in with Discord or Google to have your games, streak and rank on every device.</li>
+      <li><strong>Climb the leaderboard</strong> Reach Radiant to get a place. Sign in to show your name.</li>
+      <li><strong>Pick your look</strong> Choose an agent and a map for your profile.</li>
+      <li><strong>Radiant requirements</strong> Be top 500 with 70% of all puzzles finished, plus 5 daily puzzles finished on the day they came out.</li>
+    </ul>
+    <div class="actions">
+      <button type="button" class="pill filled" data-opens="stats">Set up your profile</button>
+      <button type="button" class="pill" data-opens="patch-notes">All patch notes</button>
+    </div>
+  </dialog>
+
+  <!-- Newest first. "Latest" stands in for the date until the update is out. -->
+  <dialog id="patch-notes" class="sheet" aria-labelledby="patch-notes-title">
+    <form method="dialog">
+      <button aria-label="Close patch notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg></button>
+    </form>
+    <h2 id="patch-notes-title" tabindex="-1" autofocus>Patch notes</h2>
+    <section class="patch">
+      <p class="patch-when"><strong>1.4</strong> Latest</p>
+      <h3>Your profile</h3>
+      <ul>
+        <li data-accounts hidden><strong>Accounts</strong> Sign in with Discord or Google to keep your games, streak and rank on every device.</li>
+        <li data-accounts hidden><strong>Leaderboard</strong> See every Radiant player. Sign in to show your name, or stay Anonymous.</li>
+        <li data-accounts hidden><strong>Pictures and banners</strong> Pick an agent and a map for your profile.</li>
+        <li><strong>Career</strong> Your stats now open from the profile button, with every past puzzle under Full career.</li>
+        <li><strong>Radiant requirements</strong> Be top 500 with 70% of all puzzles finished, plus 5 daily puzzles finished on the day they came out.</li>
+        <li><strong>Anti-cheat</strong> Radiant players caught cheating lose Radiant, and can appeal.</li>
+        <li><strong>Start screen</strong> A new menu opens Archive, How to play, Career and Patch Notes, with your profile and rank beside it.</li>
+      </ul>
+    </section>
+    <section class="patch">
+      <p class="patch-when"><strong>1.3</strong> December 25 to 27</p>
+      <h3>Climbing the ranks</h3>
+      <ul>
+        <li><strong>Career rank</strong> Archive games now count toward your rank, and finishing puzzles earns a bonus.</li>
+        <li><strong>Radiant</strong> Every Radiant player has their own place number.</li>
+        <li><strong>Clips</strong> You can watch in fullscreen.</li>
+        <li><strong>Players</strong> 31 more VCT China players to guess.</li>
+      </ul>
+    </section>
+    <section class="patch">
+      <p class="patch-when"><strong>1.2</strong> December 23 and 24</p>
+      <h3>Career and Wingman</h3>
+      <ul>
+        <li><strong>Career</strong> Get a rank after five games and look back at every puzzle you have played.</li>
+        <li><strong>Wingman</strong> Click Wingman on a computer to play his bullet hell.</li>
+        <li><strong>Guess counts</strong> See how often each pro was guessed, and the other top picks on the player card.</li>
+        <li><strong>Rosters</strong> 2027 partner teams are in, and you can search by team tag.</li>
+      </ul>
+    </section>
+    <section class="patch">
+      <p class="patch-when"><strong>1.1</strong> December 21 and 22</p>
+      <h3>The reveal</h3>
+      <ul>
+        <li><strong>Agent reveals</strong> Finish a puzzle to see the clip without the blur.</li>
+        <li><strong>Live difficulty</strong> Puzzles are ranked from Iron to Radiant by how players do.</li>
+        <li><strong>Holidays</strong> Snow on the top bar, and a spike that counts down to the new year.</li>
+        <li><strong>Sound</strong> Clips have a volume slider.</li>
+        <li><strong>New address</strong> VCTdle moved to vctdle.org.</li>
+      </ul>
+    </section>
+    <section class="patch">
+      <p class="patch-when"><strong>1.0</strong> December 20</p>
+      <h3>VCTdle is live</h3>
+      <ul>
+        <li><strong>Daily puzzle</strong> A new VCT play to guess every day at midnight Eastern Time.</li>
+        <li><strong>Archive</strong> Go back and play the days you missed.</li>
+        <li><strong>Surrender vote</strong> Stuck? After six misses, Skip turns into /ff? so you can give up and see the answer.</li>
+      </ul>
+    </section>
+  </dialog>
   <dialog id="contact" class="page" aria-labelledby="contact-title">
-    <h2 id="contact-title">Contact us</h2>
-    <p>I have alot of time to run our email so for any inquiries or bugs please feel free to email us!</p>
+    <h2 id="contact-title" tabindex="-1" autofocus>Contact us</h2>
+    <p>Found a bug or have a question? Feel free to email us about anything.</p>
     <h3>Bugs and feedback</h3>
-    <p>We plan on perma working on this website, so please report any and all bugs please please please at <a href="mailto:VCTdle2007@gmail.com?subject=VCTdle%20bug%20report">VCTdle2007@gmail.com</a></p>
+    <p>We're always working on the site, so please report any bug you find to <a href="mailto:VCTdle2007@gmail.com?subject=VCTdle%20bug%20report">VCTdle2007@gmail.com</a></p>
     <h3>Business inquiries</h3>
     <p>For partnerships, sponsorships, press or anything else business related, email <a href="mailto:VCTdle2007@gmail.com?subject=VCTdle%20business%20inquiry">VCTdle2007@gmail.com</a> with "Business inquiry" in the subject.</p>
     <h3>Clip creators</h3>
@@ -296,25 +437,20 @@
     <form method="dialog"><button class="pill filled">Close</button></form>
   </dialog>
 
-  <dialog id="artwork" class="page" aria-labelledby="artwork-title">
-    <h2 id="artwork-title">Submit your artwork</h2>
-    <p>Email it to <a href="mailto:VCTdle2007@gmail.com?subject=VCTdle%20artwork">VCTdle2007@gmail.com</a> with "Artwork" in the subject.</p>
-    <h3>Size</h3>
-    <p><strong>920 × 1354 px</strong>, portrait (about 2:3), to fit the player card.</p>
-    <p>Link any socials and what you want to be credited as!</p>
-    <form method="dialog"><span id="click-spike" hidden>(click the spike)</span><button class="pill filled">Close</button></form>
-  </dialog>
-
   <dialog id="privacy" class="page" aria-labelledby="privacy-title">
     <h2 id="privacy-title" tabindex="-1" autofocus>Privacy Policy</h2>
-    <p class="updated">Last updated December 25, 2026</p>
-    <p>VCTdle has no accounts and no ads, and we don't track who you are. Here is everything that touches your data.</p>
+    <p class="updated">Last updated December 31, 2026</p>
+    <p>You can play without an account. Here is everything that touches your data.</p>
     <h3>What the game saves</h3>
-    <p>Your guesses, streak, stats, clip volume and whether you picked light or night mode are saved in your browser's local storage, on your device. Only which puzzles you start, the result of each finished game, whether you share it, whether you came from a shared link, which buttons you use to open Career, whether you are shown or press Play Another Puzzle, whether you play Wingman's bullet hell and basic visit counts are sent, as described below. Clear your browser's site data to delete them.</p>
+    <p>Your guesses, streak, stats, clip volume and whether you picked light or night mode are saved in your browser's local storage, on your device. Only which puzzles you start, the result of each finished game, whether you share it, whether you came from a shared link, which buttons you use to open Career, whether you are shown or press Play Another Puzzle, whether you play Wingman's bullet hell and basic visit counts are sent, as described below. If you sign in, your games are also saved to your account after each turn. Your browser also remembers small things such as your best bullet hell score and which notices you've seen, and which account its games belong to. On a shared browser, games from a guest or another account can be kept aside. Clearing your browser's site data deletes all of this from your device, but not what was already sent or saved to an account.</p>
     <h3>Results we keep</h3>
-    <p>When you make your first guess or skip, the game tells us which puzzle you started. When you finish a puzzle, it sends us which puzzle it was, how many guesses it took, whether you solved it and which pros you guessed. When you press Share Result, it tells us which puzzle you shared, but not where you share it. The link in a shared result is marked, so when you first open one, the game tells us that and which puzzle it was for, but not who shared it. The first time you open Career with each button, the game tells us which button you used. The game reports the first time the player card offers Play Another Puzzle and the first time you press it. When you play Wingman's bullet hell, it tells us once a day that you played, but not your score. All of these come with a random code your browser makes up so each game counts once. We use them to show how hard each puzzle is and how many people guessed each pro, and to see how many people finish, share, keep a streak, open Career, come back on later days, find us through a shared link or play the bullet hell. They include no name, account or IP address, and nothing links them to you. To stop spam, we limit how many of these can come from one IP address each minute, but we don't save the address.</p>
+    <p>When you make your first guess or skip, the game tells us which puzzle you started. When you finish a puzzle, it sends us which puzzle it was, how many guesses it took, whether you solved it and which pros you guessed. When you press Share Result, it tells us which puzzle you shared, but not where you share it. The link in a shared result is marked, so when you first open one, the game tells us that and which puzzle it was for, but not who shared it. The first time you open Career with each button, the game tells us which button you used. The game reports the first time the player card offers Play Another Puzzle and the first time you press it. When you play Wingman's bullet hell, it tells us once a day that you played, but not your score. All of these come with a random code your browser makes up so each game counts once, and we save when most of them happened. We use them to show how hard each puzzle is and how many people guessed each pro, and to see how many people finish, share, keep a streak, open Career, come back on later days, find us through a shared link or play the bullet hell. We also check results for cheating, including how quickly puzzles were finished, and suspicious ones may not count in the rankings. If the check picks out a top player, we save the random code and the date so that we can review it. If we ban a player from Radiant, we save the random code, the date, a ban ID, the message if you appeal, when you sent it and our answer, and the game asks us whether its code is banned. None of these include a name or an IP address. If you play without an account, nothing links them to you. If you sign in, your account keeps the same random code, so your results, and any review, ban or appeal, are linked to your account, and we can see your public name beside them. To stop spam, we limit how many of these can come from one IP address each minute, but we don't save the address.</p>
+    <h3>Accounts</h3>
+    <p>Signing in is optional. When you sign in with Discord or Google, they tell us an ID for you, and that ID is all we keep from them. We don't ask for your email, and we don't keep your name or picture. With your account we save your games (your guesses and results), the random code described above, when you joined and, if you choose them, a public name and the agent and map on your profile. We also keep a record of each sign-in, without your device or IP address, until you sign out or it runs out.</p>
+    <p>If you are Radiant, the public leaderboard lists your rank and number of puzzles played. The standings that the game downloads also have each Radiant player's score and number of release-day puzzles, under a code that changes with every update. Without an account you are listed as Anonymous, and the game sends your random code to find your own place. With an account, saving a public name shows your name, picture and banner by default. Turn on Anonymous to hide them. Deleting your account takes these off the leaderboard, but your results can still be listed as Anonymous.</p>
+    <p>You can delete your account from the Account window. That deletes your saved games, your public name, your profile choices and the ID from Discord or Google. Results you already sent, when you sent them, any review, ban or removal from the leaderboard and any message you wrote to appeal one stay under the random code, and we no longer have anything that connects that code to you. Please don't put personal details in an appeal. Discord's and Google's own privacy policies cover what they do when you sign in.</p>
     <h3>Cookies and analytics</h3>
-    <p>We don't use cookies or advertising trackers. We use Cloudflare Web Analytics to count visits. It tells us totals such as how many visits we get, which site they came from, the country, the type of device, the browser and how fast the page loads. It doesn't use cookies, and we can't see who you are from it. An ad blocker may turn it off, and the game still works.</p>
+    <p>We don't use advertising trackers. If you sign in, we set one cookie that keeps you signed in for up to 180 days, and one that lasts up to 10 minutes while you sign in. Without an account we don't set any. We use Cloudflare Web Analytics to count visits. It tells us totals such as how many visits we get, which site they came from, the country, the type of device, the browser and how fast the page loads. It doesn't use cookies, and we can't see who you are from it. An ad blocker may turn it off, and the game still works.</p>
     <h3>Hosting</h3>
     <p>The site and its clips are served by Cloudflare. Like any web host, Cloudflare handles your IP address and basic request details to deliver the page and protect it from abuse. See <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare's privacy policy</a>.</p>
     <h3>Images from other sites</h3>
@@ -322,7 +458,7 @@
     <h3>Donations</h3>
     <p>Donations go through Ko-fi. We never see your payment details. Ko-fi's <a href="https://more.ko-fi.com/privacy" target="_blank" rel="noopener">privacy policy</a> covers anything you share with them.</p>
     <h3>Children</h3>
-    <p>VCTdle doesn't collect personal information from anyone, including children.</p>
+    <p>Accounts are for people 13 and older. If you think a younger child has made one, email us and we'll delete it.</p>
     <h3>Riot Games</h3>
     <p>VCTdle was created under Riot Games' "Legal Jibber Jabber" policy using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.</p>
     <h3>Changes and contact</h3>
@@ -337,38 +473,185 @@
     <form method="dialog"><button class="pill filled">Close</button></form>
   </dialog>
 
-  <dialog id="stats" aria-labelledby="stats-title">
-    <h2 id="stats-title">Career</h2>
+  <!-- account.js shows the account parts. They stay hidden while signing in isn't set up. -->
+  <dialog id="stats" class="sheet" aria-labelledby="stats-title">
     <form method="dialog">
-      <button aria-label="Close career" autofocus>&times;</button>
+      <button type="button" class="pill" id="look-open" data-opens="look" aria-label="Edit picture and banner" title="Edit picture and banner" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l1-5L16.5 3.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L8 20zM14 6l4 4"/></svg>Edit
+      </button>
+      <button aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg></button>
     </form>
-    <section class="career-rating" aria-label="Career rank">
+    <h2 id="stats-title" tabindex="-1" autofocus>Career</h2>
+    <div id="account-choose" hidden>
+      <h3 id="account-choose-text"></h3>
+      <p id="account-choose-why"></p>
+      <button type="button" class="choice" id="account-add"><strong>Add to my account</strong><span>Everything counts toward one career. If you finished a puzzle in both, your account's result usually stays.</span></button>
+      <button type="button" class="choice" id="account-separate"><strong id="account-separate-label"></strong><span id="account-separate-why"></span></button>
+    </div>
+    <section class="profile" aria-label="Your profile">
       <img id="career-emblem" alt="">
-      <div class="career-heading">
-        <strong id="career-tier" aria-live="polite"></strong>
-        <button type="button" id="rank-help" aria-label="How career ranks work" aria-describedby="rank-tip">?</button>
-        <span id="rank-tip" role="tooltip" hidden>Finish 5 daily or archive puzzles to rank. +/− is your guesses minus the puzzle average. Lower is better. Giving up scores at least +5. For rank only, we subtract 0.75 × (puzzles finished ÷ puzzles released). Radiant ties go to whoever finished more puzzles on release day, then whoever got there first.</span>
+      <div>
+        <button type="button" class="theme" role="switch" aria-checked="true" aria-label="Night mode" title="Light or night mode">
+          <span class="switch"><img src="icons/light.png" alt=""><img src="icons/night.png" alt=""></span>
+        </button>
+        <strong id="profile-name" hidden></strong>
+        <div class="career-heading">
+          <strong id="career-tier" class="tier" aria-live="polite"></strong>
+          <span id="career-top"></span>
+          <button type="button" class="rank-help" aria-label="How career ranks work" aria-describedby="career-tip">?</button>
+          <div id="career-tip" class="rank-tip" role="tooltip" hidden>
+            <ul>
+              <li>Finish 5 daily or archive puzzles to rank.</li>
+              <li>+/− is your guesses minus the puzzle average. Lower is better.</li>
+              <li>Giving up scores at least +5.</li>
+              <li>For rank only, we subtract 0.75 × (puzzles finished ÷ puzzles released).</li>
+              <li>Radiant is the top 500 with 70% of puzzles finished and 5 finished on release day.</li>
+              <li>Radiant ties go to whoever finished more puzzles on release day, then whoever got there first.</li>
+            </ul>
+          </div>
+        </div>
+        <p id="career-progress" hidden></p>
       </div>
-      <p id="career-progress" hidden></p>
-      <p id="career-comparison" hidden>Better than <strong id="career-percentile"></strong> of players</p>
+      <ul id="numbers" class="numbers" aria-label="Career stats"></ul>
     </section>
-    <ul id="numbers" class="numbers" aria-label="Career stats"></ul>
-    <div class="career-tools">
-      <h3>Puzzle history</h3>
-      <select id="career-filter" aria-label="Filter puzzle history">
-        <option value="All">All puzzles</option>
-        <option>Victory</option>
-        <option>Defeat</option>
-        <option>In Progress</option>
-        <option>Unplayed</option>
-      </select>
+    <p id="account-note" role="status"></p>
+    <button type="button" class="pill filled" id="history-open" data-opens="history">Full career</button>
+    <button type="button" class="pill" id="board-open" data-opens="leaderboard" data-accounts hidden>Leaderboard</button>
+    <div id="account-out" hidden>
+      <h3 id="account-pitch">Keep your career</h3>
+      <p id="account-why">Sign in to have your games, streak and rank on every device, and show your name on the leaderboard when you reach Radiant.</p>
+      <div id="account-providers"></div>
+      <p class="fine">Accounts are optional, and for people 13 and older. We only keep an ID from Discord or Google, not your email or name. Your chosen name, picture and banner are public on the leaderboard unless you turn on Anonymous. <button type="button" class="link" data-opens="privacy">Privacy Policy</button></p>
+    </div>
+    <div id="account-in" hidden>
+      <p id="account-state" role="status"></p>
+      <h3>Leaderboard</h3>
+      <form id="account-form" autocomplete="off">
+        <label class="toggle">
+          <span>Anonymous<small id="account-board-hint">Anyone can see your name, picture and banner. When this is on you're listed as Anonymous.</small></span>
+          <span class="anonymous-switch">
+            <input id="account-board" type="checkbox" role="switch" aria-label="Anonymous" aria-describedby="account-board-hint">
+            <svg viewBox="0 0 53 21" aria-hidden="true">
+              <path fill="currentColor" d="M0 10.5 10.5 0H42.5L53 10.5 42.5 21H10.5Z"/>
+              <path fill="#0f1920" d="M1.5 10.5 11.2 .8H41.8L51.5 10.5 41.8 20.2H11.2Z"/>
+              <path class="diamond" d="M4 10.5 11.5 3 19 10.5 11.5 18Z"/>
+            </svg>
+          </span>
+        </label>
+        <label for="account-name">Public name</label>
+        <input id="account-name" type="text" minlength="3" maxlength="20" spellcheck="false" placeholder="3 to 20 characters">
+        <button class="pill filled">Save</button>
+      </form>
+      <h3>Sign-in methods</h3>
+      <ul id="account-linked"></ul>
+      <div class="leave">
+        <button type="button" class="pill" data-confirms="confirm-sign-out">Sign out</button>
+        <button type="button" class="pill" data-confirms="confirm-sign-out-all">Sign out everywhere</button>
+        <button type="button" class="link" id="account-delete" data-confirms="confirm-delete">Delete account</button>
+      </div>
+      <div class="leave-confirm" id="confirm-sign-out" hidden>
+        <p><strong>Sign out?</strong> Your account's games leave this browser. They come back when you sign in again.</p>
+        <div class="actions">
+          <button type="button" class="pill filled" data-stays>Stay signed in</button>
+          <button type="button" class="pill danger" id="account-sign-out">Sign out</button>
+        </div>
+      </div>
+      <div class="leave-confirm" id="confirm-sign-out-all" hidden>
+        <p><strong>Sign out everywhere?</strong> You'll be signed out on every device, including this one. Your games stay saved in your account, but other devices may keep a copy of your puzzle history.</p>
+        <div class="actions">
+          <button type="button" class="pill filled" data-stays>Stay signed in</button>
+          <button type="button" class="pill danger" id="account-sign-out-all">Sign out everywhere</button>
+        </div>
+      </div>
+      <div class="leave-confirm" id="confirm-delete" hidden>
+        <p><strong>Delete your account?</strong> Your saved games, name and sign-in are deleted for good. The games in this browser stay here.</p>
+        <div class="actions">
+          <button type="button" class="pill filled" data-stays>Keep it</button>
+          <button type="button" class="pill danger" id="account-delete-yes">Delete account</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="look" class="sheet" aria-labelledby="look-title">
+    <form method="dialog"><button aria-label="Close without saving"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2l7 7M22 2l-7 7M2 22l7-7M22 22l-7-7"/><path fill="currentColor" stroke="none" d="M12 9.6l2.4 2.4-2.4 2.4L9.6 12z"/></svg></button></form>
+    <h2 id="look-title" tabindex="-1" autofocus>Edit profile</h2>
+    <div class="profile" id="look-preview" aria-hidden="true"><img alt=""><div><strong class="look-name"></strong></div></div>
+    <div class="look-tabs">
+      <button type="button" aria-pressed="true" data-shows="look-pictures">Picture</button>
+      <button type="button" aria-pressed="false" data-shows="look-banners">Banner</button>
+    </div>
+    <h3 class="look-heading"><span id="look-heading">Select agent</span> <small id="look-picked" role="status"></small></h3>
+    <div class="look-choices">
+      <div id="look-pictures" role="group" aria-label="Pictures"></div>
+      <div id="look-banners" role="group" aria-label="Banners" hidden></div>
+    </div>
+    <p id="look-note" role="status"></p>
+    <div class="actions">
+      <button type="button" class="pill filled" id="look-save">Save</button>
+      <button type="button" class="pill look-cancel" data-opens="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H4v16h10M9 12h11m-5-5 5 5-5 5"/></svg>Cancel</button>
+    </div>
+  </dialog>
+
+  <dialog id="history" class="sheet" aria-labelledby="history-title">
+    <form method="dialog">
+      <button type="button" class="pill" data-opens="stats"><span aria-hidden="true">‹&nbsp;</span>Back</button>
+      <button type="button" class="pill" id="career-board" data-opens="leaderboard" data-accounts hidden aria-label="View leaderboard">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 15V7h3v8zm5.5 0V2h3v13zm5.5 0v-4h3v4z"/></svg>
+        <span>Leaderboard</span>
+      </button>
+      <button aria-label="Close career"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg></button>
+    </form>
+    <h2 id="history-title" tabindex="-1" autofocus>Career</h2>
+    <div class="career-top">
+      <img class="banner-art" alt="" hidden>
+      <section class="career-rating" aria-label="Career rank">
+        <img id="history-emblem" alt="">
+        <div class="career-heading">
+          <strong id="history-tier" class="tier" aria-live="polite"></strong>
+          <button type="button" class="rank-help" aria-label="How career ranks work" aria-describedby="history-tip">?</button>
+          <div id="history-tip" class="rank-tip" role="tooltip" hidden></div>
+        </div>
+        <p id="history-top"></p>
+        <p id="history-progress" hidden></p>
+      </section>
+      <ul id="history-numbers" class="numbers" aria-label="Career stats"></ul>
+      <div class="career-tools">
+        <h3>Puzzle history</h3>
+        <select id="career-filter" aria-label="Filter puzzle history">
+          <option value="All">All puzzles</option>
+          <option>Victory</option>
+          <option>Defeat</option>
+          <option>In Progress</option>
+          <option>Unplayed</option>
+        </select>
+      </div>
     </div>
     <ol id="career-list"></ol>
     <p id="career-empty" role="status" hidden>No puzzles match this filter.</p>
   </dialog>
 
+  <dialog id="leaderboard" class="sheet" aria-labelledby="leaderboard-title">
+    <form method="dialog">
+      <button type="button" class="pill" id="board-back" data-opens="stats"><span aria-hidden="true">‹&nbsp;</span>Back</button>
+      <button aria-label="Close leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg></button>
+    </form>
+    <h2 id="leaderboard-title" tabindex="-1" autofocus>Leaderboard</h2>
+    <div class="board-head" aria-hidden="true"><span>Rank</span><span>Player</span><span>Played</span></div>
+    <p id="board-note" role="status"></p>
+    <ol id="board-list"></ol>
+    <div class="board-you">
+      <button type="button" class="pill" id="board-ban" hidden>Ban appeal</button>
+      <p id="board-you"></p>
+      <button type="button" class="pill" id="board-account" data-opens="stats">Account</button>
+    </div>
+  </dialog>
+
   <dialog id="reward" aria-labelledby="reward-verdict reward-name">
-    <h2 id="reward-verdict" tabindex="-1" autofocus><span id="reward-title"></span></h2>
+    <div class="reward-top">
+      <h2 id="reward-verdict" tabindex="-1" autofocus><span id="reward-title"></span></h2>
+      <form method="dialog"><button aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg></button></form>
+    </div>
     <div class="pro">
       <div class="face" id="reward-face"></div>
       <div>
@@ -424,11 +707,8 @@
     <p id="reward-note" role="status"></p>
     <form method="dialog" class="actions">
       <button type="button" class="pill filled" id="reward-share">Share result</button>
-      <button type="button" class="pill" data-opens="stats" data-career-source="card" aria-label="View Career" title="View Career">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#career-icon"/></svg>
-      </button>
-      <button class="pill" aria-label="Close" title="Close">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg>
+      <button type="button" class="pill" data-opens="history" data-career-source="card" aria-label="View Career" title="View Career">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M2 0h9v10H9L2 5.5zM13 0h9v5.5L15 10h-2z M12 11.5a6.25 6.25 0 1 0 0 12.5 6.25 6.25 0 1 0 0-12.5z M12 14.5l3.25 3.25L12 21l-3.25-3.25z"/></svg>
       </button>
     </form>
   </dialog>
@@ -467,11 +747,12 @@
   <script src="players.js?v=14"></script>
   <script src="puzzles.js"></script>
   <script src="intel.js?v=10"></script>
-  <script src="rules.js?v=25"></script>
+  <script src="rules.js?v=31"></script>
   <script src="difficulty.js?v=3"></script>
-  <script src="player.js?v=12"></script>
+  <script src="player.js?v=14"></script>
   <script src="wheel.js?v=6"></script>
-  <script src="game.js?v=111"></script>
+  <script src="game.js?v=138"></script>
+  <script src="account.js?v=22"></script>
   <script src="bullethell.js?v=96"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>

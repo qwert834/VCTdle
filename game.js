@@ -107,7 +107,7 @@
     if (location.hash) {
       home.hidden = true;
       if (over()) openReward();
-      else startIntel();
+      else startIntel(returningFromAccount);
       return;
     }
     if (today.endsWith("-01-20")) birthdayCredit(home);
@@ -129,7 +129,25 @@
       if (over()) openReward();
       else if (matchMedia("(pointer: fine)").matches) $("player").focus({ preventScroll: true }); // no keyboard pop-up on phones
     }, { once: true });
-    $("home-play").focus();
+    $("home-play").focus({ preventScroll: true });
+
+    const menu = $("home-menu"), menuButton = $("home-menu-open");
+    const setMenu = open => {
+      menu.hidden = !open;
+      menuButton.setAttribute("aria-expanded", open);
+    };
+    menuButton.addEventListener("click", () => setMenu(menu.hidden));
+    // Runs before the choice opens its screen, so that closing the screen returns focus to the menu button.
+    menu.addEventListener("click", () => { setMenu(false); menuButton.focus(); }, true);
+    menu.parentElement.addEventListener("focusout", e => {
+      if (e.relatedTarget && !menu.parentElement.contains(e.relatedTarget)) setMenu(false);
+    });
+    home.addEventListener("click", e => { if (!menu.parentElement.contains(e.target)) setMenu(false); });
+    home.addEventListener("keydown", e => {
+      if (e.key !== "Escape" || menu.hidden) return;
+      setMenu(false);
+      menuButton.focus();
+    });
 
     // Remember the first tap before the browser focuses the link. A second tap opens Ko-fi.
     const info = home.querySelector(".home-info"), tip = $("home-tip");
@@ -171,9 +189,10 @@
       || players.find(p => rules.names(p).includes(rules.normalize(g.name))) || g;
     return rules.resume({ ...saved, guesses: saved.guesses.map(g => g && current(g)) }, solution);
   }
-  const saveGame = () => save(gameKey(puzzle), {
-    ...game, guesses: game.guesses.map(g => g && { key: g.key, name: g.name }),
-  });
+  const saveGame = () => {
+    save(gameKey(puzzle), { ...game, guesses: game.guesses.map(g => g && { key: g.key, name: g.name }) });
+    document.dispatchEvent(new CustomEvent("vct-saved", { detail: { puzzle: puzzle.id } })); // for account.js
+  };
   let game = openGame();
   const solved = () => game.finished === "Solved";
   const gaveUp = () => game.finished === "Gave up";
@@ -362,7 +381,14 @@
     renderSide();
   }
 
-  const renderCount = () => { $("left").textContent = `Guess ${game.guesses.length + 1}`; };
+  // The guess count, and how far off the sound is
+  $("sound-bar").append(...Array.from({ length: rules.SOUND_AFTER }, () => el("span")));
+  function renderCount() {
+    $("guess-count").textContent = `Guess ${game.guesses.length + 1}`;
+    $("sound-in").textContent = `Sound unlocks in ${rules.SOUND_AFTER - misses()}`;
+    $("sound-in").hidden = $("sound-bar").hidden = canUnmute();
+    [...$("sound-bar").children].forEach((part, i) => part.classList.toggle("done", i < misses()));
+  }
 
   // Everything off the board: the guess count, the clues, the sound, the answer once solved.
   function renderSide() {
@@ -480,10 +506,10 @@
     }
     return id;
   };
-  // How the standings name this browser, without giving away its id. Matches tagOf() in analytics.mjs.
-  async function playerTag() {
+  // How these standings name this browser, without giving away its id. Matches tagOf() in analytics.mjs.
+  async function playerTag(salt = "") {
     try {
-      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(playerId())));
+      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + playerId())));
       return [...hash.subarray(0, 8)].map(b => b.toString(16).padStart(2, "0")).join("");
     } catch { return ""; } // Only secure pages can hash.
   }
@@ -635,7 +661,7 @@
     return row;
   }
   // level counts from 1 (Iron); null shows no rank.
-  function showRank(level) {
+  function showCardRank(level) {
     for (const icon of rankRow().children) {
       const on = icon.title === window.VCTDifficulty.MODEL.levels[level - 1]?.label;
       icon.classList.toggle("on", on);
@@ -643,7 +669,6 @@
     }
     $("reward-ranks").hidden = !level;
   }
-
 
   // A rank picked by hand in the schedule, like prediction: "Gold". null if none, or not a rank's name.
   function pickedRank(label) {
@@ -682,14 +707,14 @@
     const showCount = n >= SHOW_PLAYER_COUNT_FROM;
     stats.hidden = !results || (!live && !showCount);
     if (live) {
-      showRank(live.level);
+      showCardRank(live.level);
       level.textContent = showCount ? `${live.label} · ${n.toLocaleString()} players` : live.label;
       stats.textContent = `${live.average.toLocaleString()} guesses on average · ${Math.round(100 * live.solvedShare)}% solved it`;
       const off = predicted ? Math.abs(predicted.level - live.level) : null;
       verdict.textContent = off === 0 ? "BANG!!!" : off >= 2 ? "lol" : "";
       return;
     }
-    showRank(predicted?.level ?? null);
+    showCardRank(predicted?.level ?? null);
     level.textContent = !predicted ? "Not rated yet" : results ? "Our predicted difficulty until enough players finish" : "Our predicted difficulty";
     stats.textContent = `${n.toLocaleString()} ${n === 1 ? "player has" : "players have"} finished so far`;
     verdict.textContent = results ? "We'll compare once enough players have finished." : "";
@@ -767,7 +792,7 @@
       $("reward-diamonds").replaceChildren(...Array.from({ length: rules.PLACEMENTS },
         (_, i) => el("span", { className: i < played ? "complete" : "" })));
       say(`Complete ${remaining} more ${remaining === 1 ? "puzzle" : "puzzles"} to reveal your rank`, "reward-remaining");
-    }
+    } else if (!load(RANK_KEY, {}).level) renderStats(); // the header gets the rank this game revealed
     const next = rules.nextArchive(saves, today);
     $("reward-another").hidden = !next;
     if (next) {
@@ -835,7 +860,7 @@
 
   function careerRow(p, saved, byKey) {
     const { status, archive, completed, count } = rules.careerResult(saved);
-    const link = puzzleLink(p, $("stats"));
+    const link = puzzleLink(p, $("history"));
     link.className = "career-row";
     const face = el("span", { className: "face" });
     const agent = p.agent?.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -885,31 +910,73 @@
   }
   $("career-filter").addEventListener("change", filterHistory);
 
-  const rankHelp = $("rank-help"), rankTip = $("rank-tip");
-  rankHelp.addEventListener("pointerenter", e => {
-    if (e.pointerType === "mouse") rankTip.hidden = false;
-  });
-  rankHelp.parentElement.addEventListener("pointerleave", () => {
-    if (document.activeElement !== rankHelp) rankTip.hidden = true;
-  });
-  rankHelp.addEventListener("focus", () => { rankTip.hidden = false; });
-  rankHelp.addEventListener("click", () => { rankHelp.focus(); rankTip.hidden = false; });
-  rankHelp.addEventListener("blur", () => { rankTip.hidden = true; });
-  $("stats").addEventListener("keydown", e => {
-    if (e.key === "Escape" && !rankTip.hidden) {
-      e.preventDefault();
-      rankTip.hidden = true;
+  // The account screen and the career window both show the rank and its explanation.
+  const RANKED = ["career", "history"];
+  const sayRank = (text, part) => { for (const place of RANKED) say(text, `${place}-${part}`); };
+  function showRank(text, level = 0, top = "") {
+    sayRank(text, "tier");
+    sayRank(top, "top");
+    for (const place of RANKED) {
+      $(`${place}-tier`).dataset.level = level;
+      $(`${place}-emblem`).src = level ? rankIcon(level - 1) : placementIcon;
     }
-  });
-  $("stats").addEventListener("close", () => {
-    historyRanks.disconnect();
-    rankTip.hidden = true;
-  });
+  }
+
+  // A dot by the title marks someone left out of the standings. A ban from Radiant doesn't show it.
+  const markOut = out => { for (const id of ["stats-title", "history-title"]) $(id).classList.toggle("out", out); };
+
+  $("history-tip").append($("career-tip").firstElementChild.cloneNode(true));
+  for (const rankTip of document.querySelectorAll(".rank-tip")) {
+    const rankHelp = rankTip.previousElementSibling, dialog = rankTip.closest("dialog");
+    rankHelp.addEventListener("pointerenter", e => {
+      if (e.pointerType === "mouse") rankTip.hidden = false;
+    });
+    rankHelp.parentElement.addEventListener("pointerleave", () => {
+      if (document.activeElement !== rankHelp) rankTip.hidden = true;
+    });
+    rankHelp.addEventListener("focus", () => { rankTip.hidden = false; });
+    rankHelp.addEventListener("click", () => { rankHelp.focus(); rankTip.hidden = false; });
+    rankHelp.addEventListener("blur", () => { rankTip.hidden = true; });
+    dialog.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !rankTip.hidden) {
+        e.preventDefault();
+        rankTip.hidden = true;
+      }
+    });
+    dialog.addEventListener("close", () => { rankTip.hidden = true; });
+  }
+  $("history").addEventListener("close", () => historyRanks.disconnect());
+
+  // The header shows the last rank Career worked out, so that a page load rarely has to ask for it.
+  const RANK_KEY = "guess-the-pro:rank", RANK_AGE = 15 * 60_000; // the server works ranks out again this often
+  function showMe({ text = "Unranked", level = 0, top = "" } = {}) {
+    say(top, "me-top");
+    for (const rank of ["me-rank", "home-me-rank", "mobile-me-rank", "news-rank"]) {
+      say(text, rank);
+      $(rank).dataset.level = level;
+    }
+    for (const emblem of document.querySelectorAll(".me-emblem")) emblem.src = level ? rankIcon(level - 1) : placementIcon;
+  }
+  function keepRank(text, level, top = "") {
+    showMe({ text, level, top });
+    // Unranked can end with the next game, so it never counts as fresh.
+    save(RANK_KEY, { text, level, top, at: level ? Date.now() : 0 });
+  }
+
+  // Gives up after a while, so that nothing keeps loading for ever on a bad connection. signal can stop it sooner.
+  const PATIENCE = 15_000;
+  function fetchSoon(path, { signal, ...options } = {}) {
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(), PATIENCE);
+    if (signal?.aborted) stop.abort();
+    signal?.addEventListener("abort", () => stop.abort(), { once: true });
+    return fetch(path, { ...options, signal: stop.signal });
+  }
 
   async function careerStandings(saves, signal) {
     let standings;
     try {
-      const response = await fetch("/api/career", { signal });
+      const response = await fetchSoon("/api/career", { signal });
       if (response.ok) standings = await response.json();
     } catch { /* The preview or an offline game may have no standings. */ }
     if (signal.aborted) return;
@@ -925,7 +992,7 @@
         means[p.id] = cached[p.id];
         if (p.id === puzzle.id) {
           try {
-            const response = await fetch(`/api/difficulty/${p.id}`, { signal });
+            const response = await fetchSoon(`/api/difficulty/${p.id}`, { signal });
             if (response.ok) {
               const { guesses, solved } = await response.json();
               if (solved > 0) means[p.id] = guesses / solved;
@@ -939,63 +1006,82 @@
     return { means, standings, provisional };
   }
 
+  // This browser's ban from Radiant, once the server tells it: its ID, and "sent" or "kept" after an appeal. Asked once per page.
+  let banAnswer;
+  const askBan = () => banAnswer ??= fetchSoon("/api/ban", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ player: playerId() }),
+  }).then(async response => {
+    const answer = response.ok ? await response.json() : {};
+    return answer.ban ? answer : null;
+  }).catch(() => null); // offline, or the local preview
+
   let careerRequest;
   function showPlacements(played) {
     const remaining = rules.PLACEMENTS - played;
-    $("career-progress").hidden = remaining <= 0;
+    for (const place of RANKED) $(`${place}-progress`).hidden = remaining <= 0;
     if (remaining > 0) {
-      say("Unranked", "career-tier");
-      say(`Play ${remaining} more ${remaining === 1 ? "game" : "games"} to reveal your rank`, "career-progress");
-    } else say("Ranking…", "career-tier");
+      showRank("Unranked");
+      keepRank("Unranked", 0);
+      sayRank(`Play ${remaining} more ${remaining === 1 ? "game" : "games"} to reveal your rank`, "progress");
+    } else showRank("Ranking…");
   }
 
-  async function showCareerRank(allSaves, scoreTile) {
+  async function showCareerRank(allSaves, scores) {
     careerRequest?.abort();
-    const icon = $("career-emblem");
-    icon.src = placementIcon;
-    $("career-comparison").hidden = true;
-    $("stats-title").classList.remove("out");
+    markOut(false);
     const saves = rules.rankedSaves(allSaves);
     showPlacements(saves.size);
     if (!saves.size) return;
     const request = new AbortController();
     careerRequest = request;
     try {
-      await sending;
+      await Promise.race([sending, new Promise(done => setTimeout(done, PATIENCE))]);
       if (request.signal.aborted) return;
-      const [data, tag] = await Promise.all([careerStandings(saves, request.signal), playerTag()]);
+      const [data, banned] = await Promise.all([careerStandings(saves, request.signal), askBan()]);
       if (request.signal.aborted) return;
       const { means, standings, provisional } = data;
-      $("stats-title").classList.toggle("out", !!standings?.out?.includes(tag));
-      const rank = standings && rules.careerRank(saves, standings, tag);
+      const tag = await playerTag(standings?.salt);
+      if (request.signal.aborted) return;
+      markOut(!!standings?.out?.includes(tag));
+      const rank = standings && rules.careerRank(saves, { ...standings, banned: !!banned }, tag);
       const summary = provisional ? rules.careerRank(saves, { means, groups: [] }) : rank;
       if (summary) {
-        scoreTile.textContent = summary.score.toLocaleString(undefined, {
+        const score = summary.score.toLocaleString(undefined, {
           signDisplay: "exceptZero", minimumFractionDigits: 2, maximumFractionDigits: 2,
         });
+        for (const tile of scores) tile.textContent = score;
       }
       if (saves.size < rules.PLACEMENTS) return;
       if (!rank?.level) {
-        say(standings ? "Rank pending" : "Rank unavailable", "career-tier");
+        showRank(standings ? "Rank pending" : "Rank unavailable");
         return;
       }
-      icon.src = rankIcon(rank.level - 1);
       const tier = window.VCTDifficulty.MODEL.levels[rank.level - 1].label;
-      say(rank.placement ? `${tier} #${rank.placement}` : tier, "career-tier");
-      say(rank.percent.toLocaleString(undefined, { maximumFractionDigits: 1 }) + "%", "career-percentile");
-      $("career-comparison").hidden = false;
+      const place = rank.placement ? `${tier} #${rank.placement}` : tier;
+      // Beating 39.2% of players is the top 61%. It rounds up, and only shows a decimal inside the top 1%.
+      const above = 100 - rank.percent;
+      const top = `Top ${above > 1 ? Math.ceil(above) : Math.max(0.1, Math.ceil(above * 10) / 10)}%`;
+      showRank(place, rank.level, top);
+      keepRank(place, rank.level, top);
     } catch {
-      if (saves.size >= rules.PLACEMENTS && !request.signal.aborted) say("Rank unavailable", "career-tier");
+      if (saves.size >= rules.PLACEMENTS && !request.signal.aborted) showRank("Rank unavailable");
     }
   }
 
   function renderStats() {
     const saves = careerSaves();
     const s = rules.stats(released, today, p => saves.get(p));
-    showNumbers("numbers", [["Played", s.played], ["+/- vs. Average", "—"], ["Daily streak", s.streak], ["Best streak", s.best]]);
-    const scoreTile = $("numbers").children[1];
-    scoreTile.title = "Your guesses minus the puzzle average. Giving up scores at least +5. Lower is better.";
-    showCareerRank(saves, scoreTile.querySelector("strong"));
+    const scores = ["numbers", "history-numbers"].map(id => {
+      showNumbers(id, [["Played", s.played], ["+/- vs. Average", "—"], ["Daily streak", s.streak], ["Daily puzzles", s.daily]]);
+      const tile = $(id).children[1];
+      tile.title = "Your guesses minus the puzzle average. Giving up scores at least +5. Lower is better.";
+      return tile.querySelector("strong");
+    });
+    showCareerRank(saves, scores);
+  }
+
+  function renderHistory() {
+    const saves = careerSaves();
     const byKey = new Map(players.map(p => [p.key, p]));
     $("career-list").replaceChildren(...released.map(p => careerRow(p, saves.get(p), byKey)));
     $("career-filter").value = "All";
@@ -1169,11 +1255,25 @@
   let video; // made once the clip is unlocked, so that it can't load before then
   let namesShown = false;
 
+  // Sign-in returns through the provider callback and can reload again after syncing games.
+  const returningFromAccount = new URLSearchParams(location.search).has("account") || history.state?.accountSync === puzzle.id;
+  if (history.state?.accountSync != null) {
+    if (returningFromAccount) $("player").value = history.state.typed ?? "";
+    history.replaceState(null, "");
+  }
   let stopIntel = () => {};
-  function startIntel() {
+  function startIntel(resuming = false) {
     stopIntel();
     if (clue !== "intel" || game.guesses.length || over() || !window.INTEL?.agents?.[puzzle.agent]) return;
-    stopIntel = window.spinIntel($("intel"), Object.keys(window.INTEL.agents), puzzle.agent);
+    const seenKey = gameKey(puzzle) + ":reveal";
+    try {
+      if (resuming && sessionStorage.getItem(seenKey)) return;
+    } catch { /* Storage may be unavailable. */ }
+    const stage = $("intel");
+    stopIntel = window.spinIntel(stage, Object.keys(window.INTEL.agents), puzzle.agent);
+    if (stage.classList.contains("spinning")) {
+      try { sessionStorage.setItem(seenKey, "1"); } catch { /* Storage may be unavailable. */ }
+    }
   }
 
   function drawIntel() {
@@ -1208,7 +1308,7 @@
     for (const id of Object.keys(CLUES)) $(id).hidden = id !== name;
     if (name === "video" && !video) {
       video = window.createPlayer($("video"), {
-        clip: puzzle.clip, blurs: puzzle.blurs, tags: puzzle.tags, hide: puzzle.hide, ...videoAccess(),
+        clip: puzzle.clip, ...videoAccess(),
         transition: REVEAL,
       });
     }
@@ -1246,7 +1346,7 @@
       ? next === "video" ? "A wrong guess or a skip unlocks the clip." : ""
       : canUnmute()
         ? over() ? "You can now watch with sound." : "You can unmute the clip. Commentary may give away the answer."
-        : `Sound unlocks after ${rules.SOUND_AFTER} wrong guesses or skips.`;
+        : ""; // the bar over the guess box counts down to the sound
     $("hint").hidden = !$("hint").textContent;
   }
 
@@ -1302,18 +1402,33 @@
 
   for (const button of document.querySelectorAll("[data-opens]")) {
     button.addEventListener("click", () => {
-      button.closest("dialog")?.close(); // one dialog at a time
+      const from = button.closest("dialog");
+      from?.close(); // one dialog at a time
       if (button.dataset.opens === "reward") return openReward();
       if (button.dataset.opens === "stats") renderStats();
-      if (button.dataset.opens === "archive") renderArchive();
-      // A hint for those who came from the bottom of the page, while the spike is there to click
-      if (button.dataset.opens === "artwork") {
-        $("click-spike").hidden = button.matches(".spike-art") || $("spike").hidden || $("spike").matches(".gone");
+      // Returning from the leaderboard keeps the existing Career filter and navigation.
+      if (button.dataset.opens === "history" && from !== $("leaderboard")) {
+        if (from !== $("stats")) renderStats();
+        renderHistory();
+        $("history").querySelector('form [data-opens="stats"]').hidden = from !== $("stats");
       }
+      if (button.dataset.opens === "leaderboard") {
+        $("board-back").hidden = from !== $("stats") && from !== $("history");
+        $("board-back").dataset.opens = from === $("history") ? "history" : "stats";
+      }
+      if (button.dataset.opens === "archive") renderArchive();
       $(button.dataset.opens).showModal();
+      if (button.dataset.opens === "leaderboard") showBanButton();
       if (button.dataset.careerSource) sendOnce("career-visit", button.dataset.careerSource);
     });
   }
+  document.addEventListener("vct-account", () => { // from account.js, when it has something to say
+    renderStats();
+    $("stats").showModal();
+  });
+  const keptRank = load(RANK_KEY, {});
+  showMe(keptRank);
+  if (rules.rankedSaves(careerSaves()).size >= rules.PLACEMENTS && !(Date.now() - keptRank.at < RANK_AGE)) renderStats();
   for (const dialog of document.querySelectorAll("dialog")) {
     // A click on the dialog's own padding also targets the dialog, so check it landed outside.
     dialog.addEventListener("click", (e) => {
@@ -1323,6 +1438,52 @@
     });
   }
   window.addEventListener("hashchange", () => location.reload());
+
+  // Someone banned from Radiant is told once. After that, a button on the leaderboard opens the same screen.
+  const BAN_SEEN = "guess-the-pro:ban-seen"; // the ID of the ban this browser was told about
+  // Only ranked browsers need to ask.
+  const myBan = async () => rules.rankedSaves(careerSaves()).size < rules.PLACEMENTS ? null : askBan();
+  async function showBanButton() {
+    const banned = !!await myBan();
+    $("board-ban").hidden = !banned;
+    $("board-you").hidden = banned; // it says how to get on the leaderboard
+  }
+  $("board-ban").addEventListener("click", () => showBan(true));
+  async function showBan(again) {
+    const answer = await myBan();
+    if (!answer || $("ban").open || !again && load(BAN_SEEN, "") === answer.ban) return;
+    say(answer.ban, "ban-id");
+    showAppeal(answer.appeal);
+    $("ban").showModal();
+  }
+  function showAppeal(appeal) {
+    say(appeal === "kept" ? "Appeal denied" : appeal ? "Appeal sent" : "Appeal ban", "ban-appeal");
+    $("ban-appeal").disabled = !!appeal;
+  }
+  $("ban-appeal").addEventListener("click", () => { say("", "appeal-note"); $("appeal").showModal(); });
+  $("appeal-cancel").addEventListener("click", () => $("appeal").close());
+  $("appeal-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    $("appeal-send").disabled = true;
+    say("", "appeal-note");
+    try {
+      const response = await fetchSoon("/api/ban/appeal", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ player: playerId(), message: $("appeal-message").value }),
+      });
+      const answer = await response.json();
+      if (!response.ok) say(answer.error, "appeal-note");
+      else {
+        banAnswer = Promise.resolve(answer);
+        showAppeal(answer.appeal);
+        $("appeal").close();
+      }
+    } catch { say("Your message couldn't be sent. Try again later.", "appeal-note"); }
+    $("appeal-send").disabled = false;
+  });
+  // The close event can come after a quick reload, so the buttons count too.
+  for (const event of ["submit", "close"]) $("ban").addEventListener(event, () => save(BAN_SEEN, $("ban-id").textContent));
+  showBan();
 
   // The daily puzzle and the player card share the same Eastern midnight.
   const midnight = rules.nextMidnight(today);
@@ -1373,7 +1534,11 @@
   function updateClock() {
     clearTimeout(clockTimer);
     const remaining = midnight - Date.now();
-    if (remaining <= 0) return location.reload();
+    if (remaining <= 0) {
+      // Today's puzzle can have its number in the address, which would hide the new one.
+      if (isDaily) history.replaceState(null, "", location.pathname);
+      return location.reload();
+    }
     const counting = $("reward").open && !document.hidden;
     // Roll only from one second to the next; on opening, the wheels just show the time.
     if (counting) showClock(rules.countdown(remaining).slice(-8), clockShown);
@@ -1385,66 +1550,16 @@
   document.addEventListener("visibilitychange", updateClock);
   updateClock();
 
-  /* ---------- The spike by the question: a countdown to the New Year ---------- */
+  /* ---------- The spike by the question ---------- */
 
-  // It beeps with a white pulse every two seconds until midnight on New Year's Eve (the player's own time).
-  // Pointing at it or tapping it shows the time left on the player card's clock. It goes away after the
-  // first week of January.
   (() => {
     const spike = $("spike");
-    const now = new Date();
-    const year = now.getMonth() === 0 && now.getDate() <= 7 ? now.getFullYear() : now.getFullYear() + 1;
-    const newYear = new Date(year, 0, 1);
-    const left = () => newYear - Date.now();
-    if (left() < -7 * 86400000 || left() > 30 * 86400000) return;
-    spike.hidden = false;
-    const showSpikeClock = makeClock($("spike-clock"));
-    // The numbers are handwritten: each wheel sits on its spot in the note and has its own handwriting.
-    $("spike-clock").querySelectorAll(".wheel").forEach((wheel, i) => {
-      wheel.style.setProperty("--x", [566, 597, 636, 667, 708, 739][i]);
-      wheel.style.setProperty("--set", i);
-      for (const digit of wheel.firstChild.children) digit.style.setProperty("--d", digit.textContent);
-    });
-    function showDays(days) {
-      const said = el("span", { className: "sr", textContent: `${days} days` });
-      const digits = [...String(days)];
-      $("spike-days").replaceChildren(said, ...digits.map((d, i) => {
-        const day = el("span", { className: "day" });
-        day.style.setProperty("--x", 446 - 25 * (digits.length - 1 - i));
-        day.style.setProperty("--set", i + 2);
-        day.style.setProperty("--d", d);
-        return day;
-      }));
-    }
-    let rolled = false, shownDays;
-    function tick() {
-      const ms = Math.max(0, left());
-      const days = Math.floor(Math.ceil(ms / 1000) / 86400);
-      if (days !== shownDays) showDays(shownDays = days);
-      showSpikeClock(rules.countdown(ms % 86400000 || (ms ? 86400000 : 0)).slice(-8), rolled);
-      rolled = true;
-      if (ms) setTimeout(tick, ms % 1000 || 1000);
-    }
-    function beep() {
-      const ms = left();
-      if (ms <= 0) return;
-      spike.classList.remove("beep");
-      void spike.offsetWidth;
-      spike.classList.add("beep");
-      setTimeout(beep, 2000);
-    }
-    tick();
-    beep();
-    // Each click spins it. Phones have nothing to point with, so there a tap also shows the countdown,
-    // and a tap anywhere else hides it.
     const picture = spike.querySelector("img");
     const FAST = 5; // clicks a second
     let spins = 0;
     let clicks = [];
     spike.addEventListener("click", event => {
-      event.stopPropagation();
       if (spike.classList.contains("gone")) return;
-      if (!matchMedia("(hover: hover)").matches) spike.classList.toggle("open");
       spike.style.setProperty("--spins", ++spins);
       if (!event.detail) return; // holding Enter down isn't clicking
       clicks = [...clicks, event.timeStamp].slice(-FAST);
@@ -1486,12 +1601,10 @@
           spike.style.visibility = "hidden";
         };
     }
-    document.addEventListener("click", () => spike.classList.remove("open"));
   })();
 
   /* ---------- Start ---------- */
 
-  $("as-of").textContent = window.PLAYERS_AS_OF ? ` · ${window.PLAYERS_AS_OF}` : "";
   render();
   revealClip(false);
   showHome();

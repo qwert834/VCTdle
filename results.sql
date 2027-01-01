@@ -92,6 +92,30 @@ CREATE TABLE IF NOT EXISTS career_exclusions (
   added TEXT NOT NULL DEFAULT (datetime('now'))
 ) WITHOUT ROWID;
 
+-- Radiant players the automated check caught, until we decide about them in Analytics. tag is the ban ID if they are banned.
+CREATE TABLE IF NOT EXISTS ban_reviews (
+  player TEXT PRIMARY KEY,
+  tag TEXT NOT NULL,
+  found TEXT NOT NULL
+) WITHOUT ROWID;
+
+-- Players we banned from Radiant. They stop counting in the standings, and the game tells them two days after
+-- banned that they lost Radiant. tag is the ban ID. lifted is 1 for players we cleared, whom the check leaves alone.
+CREATE TABLE IF NOT EXISTS bans (
+  player TEXT PRIMARY KEY,
+  tag TEXT NOT NULL,
+  banned TEXT NOT NULL,
+  lifted INTEGER NOT NULL DEFAULT 0 CHECK (lifted IN (0,1))
+) WITHOUT ROWID;
+
+-- One message per ban, answered in Analytics. decision is empty until then.
+CREATE TABLE IF NOT EXISTS ban_appeals (
+  tag TEXT PRIMARY KEY,
+  message TEXT NOT NULL,
+  sent TEXT NOT NULL DEFAULT (datetime('now')),
+  decision TEXT CHECK (decision IN ('lifted','kept'))
+) WITHOUT ROWID;
+
 -- ID 1 caches private analytics for a minute. ID 2 caches career score counts for 15 minutes.
 CREATE TABLE IF NOT EXISTS saved_report (
   id INTEGER PRIMARY KEY,

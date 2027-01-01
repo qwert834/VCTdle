@@ -6,20 +6,29 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 // Exercise the real player controls without fetching media.
-function playerFor(clip, { fixedVolume = false, storage = new Map(), userAgent = "", blurs = [[5, 5, 10, 10]] } = {}) {
-  let video, masked;
+function playerFor(clip, { fixedVolume = false, storage = new Map(), userAgent = "", touch = false, timers = { setTimeout, clearTimeout } } = {}) {
+  let video;
   const context = {
     clearRect() {},
-    drawImage() { masked = false; },
-    fillRect() { masked = true; },
+    drawImage() {},
   };
   function element(tag) {
+    const classes = new Set();
+    const classList = {
+      add: name => classes.add(name),
+      contains: name => classes.has(name),
+      toggle(name, on = !classes.has(name)) { classes[on ? "add" : "delete"](name); return on; },
+    };
     const node = {
-      tag, children: [], isConnected: true, classList: { add() {} }, dispatchEvent() {}, attributes: {}, style: { setProperty(name, value) { this[name] = value; } },
+      tag, children: [], isConnected: true, classList, dispatchEvent() {}, attributes: {}, style: { setProperty(name, value) { this[name] = value; } },
       setAttribute(name, value) { this.attributes[name] = value; },
       contains(other) { return this === other || this.children.includes(other); },
       append(...nodes) { this.children.push(...nodes); },
       replaceChildren(...nodes) { this.children = nodes; },
+      querySelector() { return null; },
+      insertBefore(child, before) { this.children.splice(this.children.indexOf(before), 0, child); },
+      addEventListener(name, fn) { this["on" + name] = fn; },
+      removeEventListener(name) { delete this["on" + name]; },
       getContext() { return context; },
       pause() {}, load() {}, removeAttribute() {},
     };
@@ -32,36 +41,83 @@ function playerFor(clip, { fixedVolume = false, storage = new Map(), userAgent =
     return node;
   }
   const host = element("div");
-  const document = { createElement: element, activeElement: null };
+  const document = { createElement: element, activeElement: null, addEventListener() {}, removeEventListener() {} };
   const window = {};
   vm.runInNewContext(fs.readFileSync(require.resolve("../player.js"), "utf8"),
     {
-      window, document, Event, setTimeout, navigator: { userAgent }, matchMedia: () => ({ matches: true }),
+      window, document, Event, ...timers, navigator: { userAgent }, matchMedia: query => ({ matches: query === "(hover: none)" ? touch : true }),
       localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)) },
     });
-  const player = window.createPlayer(host, { clip, blurs });
-  return { player, host, video, document, masked: () => masked };
+  const player = window.createPlayer(host, { clip });
+  return { player, host, video, document };
 }
 
-test("Firefox on Android shows the video itself, unless names have to be covered", () => {
+test("Firefox on Android shows the video itself", () => {
   const firefox = "Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0";
   const chrome = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
   const desktop = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0";
-  const shows = (userAgent, blurs) => {
-    const shown = playerFor({ file: "test.mp4", censored: true }, { userAgent, blurs }).host.children[0];
+  const shows = (userAgent) => {
+    const shown = playerFor({ file: "test.mp4", censored: true }, { userAgent }).host.children[0];
     assert.equal(shown.className, "clip-frame");
     assert.equal(typeof shown.onclick, "function");
     return shown.tag;
   };
-  assert.equal(shows(firefox, []), "video");
-  assert.equal(shows(firefox), "canvas");
-  assert.equal(shows(chrome, []), "canvas");
-  assert.equal(shows(desktop, []), "canvas");
+  assert.equal(shows(firefox), "video");
+  assert.equal(shows(chrome), "canvas");
+  assert.equal(shows(desktop), "canvas");
 });
 
-test("fullscreen keeps the masked player and follows browser exits", async () => {
+test("a tap shows or hides the controls, and a mouse click plays or pauses", () => {
+  const open = touch => {
+    const { host, video } = playerFor({ file: "test.mp4" }, { touch });
+    const [frame, , controls] = host.children;
+    let paused = 0;
+    controls.children[0].disabled = false; // the clip has loaded
+    video.paused = false;
+    video.pause = () => { paused++; };
+    frame.onclick();
+    const bare = host.classList.contains("clip-bare");
+    frame.onclick();
+    return [bare, host.classList.contains("clip-bare"), paused];
+  };
+  assert.deepEqual(open(true), [true, false, 0]);
+  assert.deepEqual(open(false), [false, false, 2]);
+});
+
+test("on a touch screen the controls hide after 3 seconds of playing", () => {
+  let waiting;
+  const timers = {
+    setTimeout(run, ms, ...args) { if (ms === 3000) waiting = () => run(...args); return ms; },
+    clearTimeout() { waiting = undefined; },
+  };
+  const open = touch => {
+    waiting = undefined;
+    const { host, video } = playerFor({ file: "test.mp4" }, { touch, timers });
+    video.requestVideoFrameCallback = () => 0;
+    video.cancelVideoFrameCallback = () => {};
+    const set = paused => { video.paused = paused; video[paused ? "onpause" : "onplay"](); };
+    return { set, controls: host.children[2], bare: () => host.classList.contains("clip-bare") };
+  };
+  const { set, controls, bare } = open(true);
+  set(false);
+  waiting();
+  assert.equal(bare(), true);
+  set(true);
+  assert.deepEqual([bare(), waiting], [false, undefined]); // a paused clip keeps them
+  set(false);
+  controls.onpointerdown();
+  assert.equal(waiting, undefined); // and so does a finger on them
+  controls.onpointerup();
+  waiting();
+  assert.equal(bare(), true);
+
+  open(false).set(false);
+  assert.equal(waiting, undefined); // a mouse shows them by pointing
+});
+
+test("fullscreen keeps the player controls and follows browser exits", async () => {
   const { host, video, document } = playerFor({ file: "test.mp4" });
-  const [frame, , controls] = host.children;
+  const controls = host.children[2];
   const fullscreen = controls.children.at(-1);
   host.requestFullscreen = async () => {
     document.fullscreenElement = host;
@@ -75,7 +131,6 @@ test("fullscreen keeps the masked player and follows browser exits", async () =>
   assert.equal(fullscreen.attributes["aria-label"], "Enter fullscreen");
   await fullscreen.onclick();
   assert.equal(document.fullscreenElement, host);
-  assert.equal(frame.tag, "canvas");
   assert.equal(fullscreen.attributes["aria-label"], "Exit fullscreen");
   await fullscreen.onclick();
   assert.equal(document.fullscreenElement, null);
@@ -131,8 +186,8 @@ test("playback icons and accessible labels follow playback and seeking", () => {
   assert.equal(seek.style["--at"], 0.2);
 });
 
-test("optional audio does not remove local masks or reveal names", () => {
-  const { player, host, video, masked } = playerFor({ file: "test.mp4", start: 1, end: 10 });
+test("optional audio keeps the pre-blurred file until the solve", () => {
+  const { player, host, video } = playerFor({ file: "test.mp4", reveal: "clear.mp4", start: 1, end: 10 });
   Object.assign(video, { videoWidth: 160, videoHeight: 90, duration: 11, readyState: 2 });
   video.onloadedmetadata();
   video.onloadeddata();
@@ -148,14 +203,14 @@ test("optional audio does not remove local masks or reveal names", () => {
   assert.equal(video.muted, false);
   player.showNames(true);
   assert.equal(player.canReveal, false);
-  assert.equal(masked(), true);
+  assert.equal(video.src, "test.mp4");
   player.setAccess({ solved: true, canUnmute: true });
   assert.equal(player.canReveal, true);
-  assert.equal(masked(), true);
+  assert.equal(video.src, "test.mp4");
   player.showNames(true);
-  assert.equal(masked(), false);
+  assert.equal(video.src, "clear.mp4");
   player.showNames(false);
-  assert.equal(masked(), true);
+  assert.equal(video.src, "test.mp4");
 });
 
 test("the automatic replay turns sound on only when the unblurred file loads", async () => {
@@ -278,4 +333,67 @@ test("missing clips and invalid time ranges use the same error", () => {
   view.video.duration = 5;
   view.video.onloadedmetadata();
   checkError(view);
+});
+
+test("iPhone keeps locked playback muted, then allows native fullscreen without revealing names", async () => {
+  const { player, host, video } = playerFor({ file: "test.mp4", reveal: "clear.mp4", start: 1, end: 10 }, { userAgent: "iPhone", touch: true });
+  const [frame, , controls] = host.children;
+  const fullscreen = controls.children.at(-1);
+  let entries = 0;
+  Object.assign(video, {
+    readyState: 2, duration: 12, paused: true,
+    webkitEnterFullscreen() { entries++; },
+    webkitExitFullscreen() { this.onwebkitendfullscreen(); },
+  });
+  video.onloadedmetadata();
+  await fullscreen.onclick();
+  assert.equal(entries, 0);
+  assert.ok(host.classList.contains("clip-expanded"));
+  video.muted = false;
+  video.onvolumechange();
+  assert.equal(video.muted, true);
+  frame.onpointerdown({ isPrimary: true, pointerId: 1, clientX: 100, clientY: 20 });
+  frame.onpointerup({ pointerId: 1, clientX: 110, clientY: 140 });
+  assert.ok(!host.classList.contains("clip-expanded"));
+
+  player.setAccess({ canUnmute: true });
+  await fullscreen.onclick();
+  assert.equal(entries, 1);
+  assert.equal(video.src, "test.mp4");
+  assert.equal(video.muted, true);
+  assert.equal(fullscreen.title, "Exit fullscreen");
+  video.currentTime = 0;
+  video.onseeking();
+  assert.equal(video.currentTime, 1);
+  video.currentTime = 11;
+  video.ontimeupdate();
+  assert.equal(video.currentTime, 10);
+  video.onwebkitendfullscreen();
+  assert.equal(fullscreen.title, "Enter fullscreen");
+  await fullscreen.onclick();
+  assert.equal(entries, 2);
+  video.muted = false;
+  player.setAccess({ canUnmute: false });
+  assert.equal(video.muted, true);
+  assert.equal(fullscreen.title, "Enter fullscreen");
+});
+
+test("iPhone fullscreen respects manual mute after a reveal and handles native refusal", async () => {
+  const { player, host, video } = playerFor({ file: "test.mp4", reveal: "clear.mp4" }, { userAgent: "iPhone" });
+  const controls = host.children.at(-1);
+  const fullscreen = controls.children.at(-1);
+  let file;
+  Object.assign(video, { readyState: 2, duration: 12, paused: true, webkitEnterFullscreen() { file = this.src; } });
+  player.setAccess({ solved: true });
+  player.showNames(true);
+  video.onloadedmetadata();
+  assert.equal(video.muted, false);
+  controls.children[3].children[0].onclick();
+  await fullscreen.onclick();
+  assert.equal(file, "clear.mp4");
+  assert.equal(video.muted, true);
+  video.onwebkitendfullscreen();
+  video.webkitEnterFullscreen = () => { throw new Error("Unavailable"); };
+  await fullscreen.onclick();
+  assert.ok(host.classList.contains("clip-expanded"));
 });
