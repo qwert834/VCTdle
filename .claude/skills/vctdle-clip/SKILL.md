@@ -121,7 +121,6 @@ It searches every frame of the finished clip for the names in `tags` and the tex
 - If the user asks for subagents, give each one a range of frames. Have them report frame numbers and what is readable, then check those frames yourself.
 - Compare with the source at the same frames. Look for partial letters, coloured edges and a mask that arrives late or leaves early.
 - Check that both videos have the same frame count and length.
-- If sound from one video is laid over a picture that dissolves, crossfade the sound over the same frames as the dissolve. Keep the sound running through an instant cut.
 - After a cut, look at every frame of each fade in the final masked clip. No name should show through, and no kill should be missing.
 - After any fix, render again, run `check` again and look at the fixed frames again, with a few frames on each side.
 - In the feed, also check that no mask covers a portrait or weapon.
