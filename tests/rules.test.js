@@ -124,7 +124,7 @@ test("five archive finishes count toward Played and rank without building streak
   const stats = rules.stats([...saves.keys()], "2026-12-24", p=>saves.get(p));
   assert.equal(stats.played, 5);
   assert.equal(stats.streak, 0);
-  assert.equal(stats.best, 0);
+  assert.equal(stats.daily, 0);
 });
 
 test("Played counts each finish once and archive wins cannot bridge a daily streak gap", () => {
@@ -138,7 +138,20 @@ test("Played counts each finish once and archive wins cannot bridge a daily stre
   const stats = rules.stats(games, "2026-12-24", game => game);
   assert.equal(stats.played, 3);
   assert.equal(stats.streak, 1);
-  assert.equal(stats.best, 1);
+  assert.equal(stats.daily, 2);
+});
+
+test("Daily puzzles counts release-day wins and defeats, not archive or unfinished games", () => {
+  const games = [
+    {date:"2026-12-24", guesses:[{}]},
+    {date:"2026-12-23", dailyResult:"lost", finished:"Gave up", guesses:[{}]},
+    {date:"2026-12-22", dailyResult:"won", finished:"Solved", guesses:[{}]},
+    {date:"2026-12-21", finished:"Gave up", guesses:[{}]},
+    {date:"2026-12-20", dailyResult:"won", finished:"Solved", guesses:[{}]}
+  ];
+  const stats = rules.stats(games, "2026-12-24", game => game);
+  assert.equal(stats.daily, 3);
+  assert.equal(stats.played, 4);
 });
 
 test("all completed daily and archive games count regardless of date", () => {
@@ -315,7 +328,7 @@ test("wrong guesses and skips never end the game, and a long solve counts once",
   assert.equal(rules.takeTurn(game, null, solution, true), game);
   const date = "2026-12-16";
   assert.deepEqual(rules.stats([{ date }], date, () => game),
-    { played: 1, wins: 1, best: 1, streak: 1, spread: { 28: 1 } });
+    { played: 1, wins: 1, streak: 1, daily: 1, spread: { 28: 1 } });
 });
 
 test("old misses resume without erasing the original daily result in the archive", () => {

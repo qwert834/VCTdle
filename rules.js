@@ -286,13 +286,14 @@ globalThis.VCTRules = (() => {
 
   // Played counts every finish. Only release-day wins build streaks.
   function stats(released, today, readGame) {
-    const totals = { played: 0, wins: 0, streak: 0, best: 0, spread: {} };
+    const totals = { played: 0, wins: 0, streak: 0, daily: 0, spread: {} };
     let lastWin;
     const dayNumber = date => Date.parse(date) / 86400000;
     for (const p of [...released].reverse()) {
       const game = readGame(p);
       if (careerOutcome(game)) totals.played++;
       if (!game.dailyResult) continue;
+      totals.daily++; // won or lost, as Radiant counts them
       if (game.dailyResult === "lost") {
         totals.streak = 0;
         continue;
@@ -302,7 +303,6 @@ globalThis.VCTRules = (() => {
       totals.spread[n] = (totals.spread[n] || 0) + 1;
       const day = dayNumber(p.date);
       totals.streak = lastWin === day - 1 ? totals.streak + 1 : 1;
-      totals.best = Math.max(totals.best, totals.streak);
       lastWin = day;
     }
     if (lastWin < dayNumber(today) - 1) totals.streak = 0;
