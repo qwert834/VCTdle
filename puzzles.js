@@ -25,6 +25,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 174,
+    matchId: "670464", round: 15,
+    date: "2027-02-24",
+    title: "Four kills on Ascent",
+    event: "VCT 2026 Masters London",
+    player: { id: "37927", name: "happywei", team: "Xi Lai Gaming", region: "China", country: "Taiwan", role: "Sentinel" },
+    agent: "Cypher", map: "Ascent", still: "stills/174.jpg",
+    clip: { file: "clips/batch 2/clip-174.mp4", reveal: "clips/batch 2/clip-174-unblurred.mp4", start: 0, end: 8.7, censored: true },
+    summary: "happywei got four kills and won a 1v2 in round 15 for Xi Lai Gaming against G2 Esports on Ascent, VCT 2026 Masters London.",
+    stats: [["ACS", "218"], ["K:D", "1.07"], ["ADR", "146.8"], ["Most kills", "35"]],
+    prediction: "Ascendant",
+  },
+  {
     id: 173,
     matchId: "428005", round: 19,
     date: "2027-02-23",
