@@ -310,14 +310,6 @@ export async function report(db, now = Date.now(), puzzles = []) {
     catch { return null; } // results.sql hasn't been run since the table was added
   };
   const shares = await optional("SELECT puzzle, COUNT(*) AS shared FROM shares GROUP BY puzzle");
-  // One row per active browser, including those that never opened Career.
-  const career = (await optional(`WITH tracking AS (SELECT since FROM analytics_since WHERE metric = 'career'),
-    players AS (SELECT player FROM starts WHERE started >= (SELECT since FROM tracking)
-      UNION SELECT player FROM results WHERE finished >= (SELECT since FROM tracking))
-    SELECT (SELECT since FROM tracking) AS since, COUNT(DISTINCT players.player) AS active,
-      COUNT(DISTINCT career_visits.player) AS visited, COUNT(*) FILTER (WHERE source = 'header') AS header,
-      COUNT(*) FILTER (WHERE source = 'card') AS card, COUNT(*) FILTER (WHERE source = 'result') AS result
-    FROM players LEFT JOIN career_visits USING(player)`))?.[0] ?? null;
   // Who opened a shared link, how many of them had never played before, and how many of those then played
   const arrivals = (await optional(`SELECT COUNT(*) AS opened, COUNT(*) FILTER (WHERE first IS NULL OR first >= arrived) AS fresh,
       COUNT(*) FILTER (WHERE first >= arrived) AS played
@@ -350,7 +342,7 @@ export async function report(db, now = Date.now(), puzzles = []) {
   }));
   for (const { day, fresh } of visits.results) if (weeks[weekOf(day)]) weeks[weekOf(day)].fresh += fresh;
   const hourly = Object.fromEntries(visits.results.map(r => [r.day, JSON.parse(r.buckets)]));
-  return { today, firstDay, hourly, asOf: now, totals, plays, months, rows, weeks, dailyGames, games: games.results, shares, streaks, arrivals, bulletHell, career, accounts };
+  return { today, firstDay, hourly, asOf: now, totals, plays, months, rows, weeks, dailyGames, games: games.results, shares, streaks, arrivals, bulletHell, accounts };
 }
 
 export function hourlyActivity({ today, firstDay, hourly, asOf }, selected) {

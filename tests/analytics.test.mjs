@@ -735,23 +735,6 @@ test("the dashboard works when visit sources can't be read", async t => {
   sql.close();
 });
 
-test("Career reach counts each active browser once across all three buttons", async () => {
-  const {db,sql} = fixture();
-  const now = Date.parse("2026-12-28T17:00:00Z");
-  sql.exec("UPDATE analytics_since SET since='2026-12-27 05:00:00' WHERE metric='career'");
-  assert.match(render(await report(db,now),[]), /<strong>—<\/strong> 0 of 0 unique players/);
-  sql.exec(`INSERT INTO starts VALUES (1,'a','2026-12-27 05:00:00'),(2,'a','2026-12-28 06:00:00'),
-    (1,'c','2026-12-28 05:00:00'),(1,'old','2026-12-27 04:59:59');
-    INSERT INTO results VALUES (1,'b',1,1,'2026-12-27 12:00:00');
-    INSERT INTO career_visits VALUES ('a','header'),('a','card'),('a','result'),('b','result'),('old','header'),('other','card')`);
-  const data = await report(db,now);
-  assert.deepEqual({...data.career},{since:"2026-12-27 05:00:00",active:3,visited:2,header:1,card:1,result:2});
-  assert.match(render(data,[]), /66.7%<\/strong> 2 of 3 unique players opened Career/);
-  sql.exec("DROP TABLE career_visits");
-  assert.match(render(await report(db,now),[]), /Career tracking unavailable/);
-  sql.close();
-});
-
 test("accounts made are counted by Eastern day, and the report works without their table", async () => {
   const {db,sql} = fixture(), now = Date.parse("2026-12-30T22:00:00Z");
   const boxes = data => [...render(data,[]).match(/Accounts made<\/h2>([\s\S]*?)<\/section>/)[1].matchAll(/<small>(.*?)<\/small><b>(.*?)<\/b>/g)].map(m=>m.slice(1).join(" "));

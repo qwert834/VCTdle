@@ -210,7 +210,7 @@ function monthlySection(months, today) {
     <p>Projections show the expected number, then the low and high cases. They are rough estimates made on Dec 29, 2026 from nine days of data and don't update. The low case has one small spike, the expected case adds an even chance of a big one like Dec 26, and the high case has two of each.</p></section>`;
 }
 
-export function render({ appeals, reviews, editor, today, firstDay, activity, totals, plays, months, rows, weeks = [], dailyGames, games, shares, streaks, arrivals, sources, bulletHell, career, accounts, rankedPlayers }, puzzles, upcoming = [], photos = {}) {
+export function render({ appeals, reviews, editor, today, firstDay, activity, totals, plays, months, rows, weeks = [], dailyGames, games, shares, streaks, arrivals, sources, bulletHell, accounts, rankedPlayers }, puzzles, upcoming = [], photos = {}) {
   const current = rows.at(-1) ?? { active: 0, fresh: 0 };
   const complete = rows.slice(0,-2);
   const sum = key => complete.reduce((n,r) => n + r[key],0);
@@ -352,11 +352,6 @@ ${boxes([["Opened a shared link",arrivals ? number(arrivals.opened) : "—"],["H
 <strong>${rankedPlayers == null ? "—" : number(rankedPlayers)}</strong>
 ${rankedPlayers != null && totals.total ? `<p><b>${rate(rankedPlayers,totals.total)}</b> of ${number(totals.total)} unique players are ranked.</p>` : ""}
 <p>Players in the current Career standings with at least five completed puzzles, including archive games. Standings refresh every 15 minutes.</p></section>
-<section><h2>Career visits</h2>
-${career?.since ? `<p><strong>${rate(career.visited,career.active)}</strong> ${number(career.visited)} of ${number(career.active)} unique players opened Career.</p>
-${boxes([["Header medal",number(career.header)],["Player card medal",number(career.card)],["View Career",number(career.result)]])}
-<p>Includes browsers that started or finished a puzzle since ${new Date(career.since.replace(" ","T")+"Z").toLocaleString("en-US",{timeZone:"America/New_York",dateStyle:"medium",timeStyle:"short"})} ET. Each counts once overall and once per button used.</p>`
-: "<p>Career tracking unavailable.</p>"}</section>
 <section id="accounts"><h2>Accounts made</h2>
 ${boxes([["Today",accounts ? number(accounts.today) : "—"],["Last 7 days",accounts ? number(accounts.weekly) : "—"],["Total",accounts ? number(accounts.total) : "—"]])}
 <p>People who signed in with Discord or Google for the first time. Deleted accounts aren't counted.</p></section>
