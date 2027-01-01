@@ -752,6 +752,21 @@ test("Career reach counts each active browser once across all three buttons", as
   sql.close();
 });
 
+test("accounts made are counted by Eastern day, and the report works without their table", async () => {
+  const {db,sql} = fixture(), now = Date.parse("2026-12-30T22:00:00Z");
+  const boxes = data => [...render(data,[]).match(/Accounts made<\/h2>([\s\S]*?)<\/section>/)[1].matchAll(/<small>(.*?)<\/small><b>(.*?)<\/b>/g)].map(m=>m.slice(1).join(" "));
+  assert.deepEqual(boxes(await report(db,now)),["Today 0","Last 7 days 0","Total 0"]);
+  // Eastern days start at 05:00 UTC in winter, and the last 7 days start on December 24.
+  ["2026-12-30 05:00:00","2026-12-30 21:00:00","2026-12-30 04:59:59","2026-12-24 05:00:00","2026-12-24 04:59:59"].forEach((made,i) =>
+    sql.prepare("INSERT INTO accounts (id,player,created) VALUES (?,?,?)").run("account"+i,"player"+i,made));
+  assert.deepEqual(boxes(await report(db,now)),["Today 2","Last 7 days 4","Total 5"]);
+  sql.exec("DELETE FROM accounts WHERE id = 'account0'");
+  assert.deepEqual(boxes(await report(db,now)),["Today 1","Last 7 days 3","Total 4"]);
+  sql.exec("DROP TABLE accounts");
+  assert.deepEqual(boxes(await report(db,now)),["Today —","Last 7 days —","Total —"]);
+  sql.close();
+});
+
 test("bullet hell players are counted once per period, and the report works without their table", async () => {
   const {db,sql} = fixture();
   const now = Date.parse("2027-01-05T17:00:00Z");

@@ -210,7 +210,7 @@ function monthlySection(months, today) {
     <p>Projections show the expected number, then the low and high cases. They are rough estimates made on Dec 29, 2026 from nine days of data and don't update. The low case has one small spike, the expected case adds an even chance of a big one like Dec 26, and the high case has two of each.</p></section>`;
 }
 
-export function render({ appeals, reviews, editor, today, firstDay, activity, totals, plays, months, rows, weeks = [], dailyGames, games, shares, streaks, arrivals, sources, bulletHell, career, rankedPlayers }, puzzles, upcoming = [], photos = {}) {
+export function render({ appeals, reviews, editor, today, firstDay, activity, totals, plays, months, rows, weeks = [], dailyGames, games, shares, streaks, arrivals, sources, bulletHell, career, accounts, rankedPlayers }, puzzles, upcoming = [], photos = {}) {
   const current = rows.at(-1) ?? { active: 0, fresh: 0 };
   const complete = rows.slice(0,-2);
   const sum = key => complete.reduce((n,r) => n + r[key],0);
@@ -357,6 +357,9 @@ ${career?.since ? `<p><strong>${rate(career.visited,career.active)}</strong> ${n
 ${boxes([["Header medal",number(career.header)],["Player card medal",number(career.card)],["View Career",number(career.result)]])}
 <p>Includes browsers that started or finished a puzzle since ${new Date(career.since.replace(" ","T")+"Z").toLocaleString("en-US",{timeZone:"America/New_York",dateStyle:"medium",timeStyle:"short"})} ET. Each counts once overall and once per button used.</p>`
 : "<p>Career tracking unavailable.</p>"}</section>
+<section id="accounts"><h2>Accounts made</h2>
+${boxes([["Today",accounts ? number(accounts.today) : "—"],["Last 7 days",accounts ? number(accounts.weekly) : "—"],["Total",accounts ? number(accounts.total) : "—"]])}
+<p>People who signed in with Discord or Google for the first time. Deleted accounts aren't counted.</p></section>
 <section><h2>Bullet hell players</h2>
 ${boxes([["Today",bulletHell ? number(bulletHell.today) : "—"],["Last 7 days",bulletHell ? number(bulletHell.weekly) : "—"],["All time",bulletHell ? number(bulletHell.total) : "—"]])}
 <p>Browsers that pressed Play in Wingman's bullet hell${bulletHell?.since ? `, counted since ${date(bulletHell.since)}` : ". No one has been counted yet"}. Each counts once per box, however many games it plays.</p></section>
