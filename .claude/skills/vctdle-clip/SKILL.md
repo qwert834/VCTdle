@@ -66,10 +66,23 @@ Get the boxes right that way, then render once. Keep `masks-cache` next to `mask
 
 - `boxes` are for text that stays put. Start them a few frames early and end them a few late.
 - `tags` are for names that move. Use a readable example of each name, taken from the same video you render. `ignore` the minimap, feed and scoreboard. Add `boxes` for the frames it misses. Set `area` to the part of the picture where tags appear, to make the search faster.
+- Give a `boxes` entry over the game picture `"soft": true`, such as a name placed by hand on the frames `tags` misses. Without it the box has hard edges. Plain boxes are for text on a flat panel.
 - Cover a camera or sponsor with one box over the whole thing, frame included. Boxes more than 80 pixels high and wide fade into the picture around them. Leave out of `sides` any edge with a feed row or other HUD within 12 pixels.
+- Use every free edge of a camera in `sides`, the bottom one too. An edge left out ends in a hard line.
 - `border` is for a coloured frame. Set `from` to after it has slid in, and add `boxes` for the slide itself.
 
 To redo only the camera and sponsor covers of a finished clip, render the masked clip itself with a `masks.json` that has just those boxes, and add `--no-reveal`. That can't bring back anything that was hidden. Keep the unblurred file as it is.
+
+### Keep the blur hard to notice
+
+Hiding every name isn't enough. A clip was sent back because its covers were ugly, although no name could be read.
+
+- **Cover only what you have seen is a name.** Don't make boxes from something that looks like a name or a health bar. That smeared crates, a gun and a shop sign. List each name with the frames where it is on screen, follow it only there, and look at the boxes drawn on the source before rendering.
+- Keep each box about 5 pixels larger than the name. Don't use one wide box for every name, and don't widen a box to be safe. Fix its position instead.
+- Cover a location ping only when a name's cover cuts through it, and keep it covered for that whole stretch so it doesn't flicker.
+- Keep HUD boxes inside their panel. A box that touches the panel's outline or the picture behind it leaves a light patch. Fit the sponsor and event covers to the text, not to the corner they are in.
+- Don't clip letters that should stay, such as PLANTING or DEFUSING after a name.
+- Feed rows slide up a few pixels while they fade out. Move their boxes with them, or the tops of the letters show.
 
 ### Crossfade over long waits, only when asked
 
@@ -108,9 +121,11 @@ It searches every frame of the finished clip for the names in `tags` and the tex
 - If the user asks for subagents, give each one a range of frames. Have them report frame numbers and what is readable, then check those frames yourself.
 - Compare with the source at the same frames. Look for partial letters, coloured edges and a mask that arrives late or leaves early.
 - Check that both videos have the same frame count and length.
+- If sound from one video is laid over a picture that dissolves, crossfade the sound over the same frames as the dissolve. Keep the sound running through an instant cut.
 - After a cut, look at every frame of each fade in the final masked clip. No name should show through, and no kill should be missing.
 - After any fix, render again, run `check` again and look at the fixed frames again, with a few frames on each side.
 - In the feed, also check that no mask covers a portrait or weapon.
+- **Check how it looks as well as what it hides.** Open full-size frames from the start, middle and end next to the source and next to a recent published clip. Look for smeared scenery, straight edges, light patches and boxes larger than their text. Small contact sheets hide all of these. Fix them before showing the clip.
 - Show the user the masked clip before publishing. Say which parts you looked at frame by frame and which you sampled.
 
 ## 5. Schedule

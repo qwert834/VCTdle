@@ -28,6 +28,8 @@ boxes   Text that stays put: HUD, kill feed, scoreboard, banners, sponsors. "to"
         "sides" are the edges with clean picture next to them (t, b, l, r). The fill blends
         inward from those, so leave out an edge that touches other text. Boxes more than
         80 pixels high and wide, such as cameras and sponsors, also fade out just past their edge.
+        "soft": true fades a small box out on every side, as tags do, and ignores "sides". Use it for
+        anything over the game picture, such as a name placed by hand.
 tags    Names that move. Each template is a tight box around one readable name. The video is
         searched for all of them, and every hit is covered, padded left, top, right, bottom.
         "area" limits the search to where tags can appear, which makes it faster.
@@ -616,15 +618,20 @@ class Masks:
             self.border_file = str(file)
         pad = (self.tags or {}).get("pad", [9, 7, 14, 7])
         self.shown = [[] for _ in range(self.count)]
+        soft = [[] for _ in range(self.count)]
         for item in self.boxes:
             for i in range(max(0, item["from"]), min(self.count, item["to"] + 1)):
-                self.shown[i].append(item)
+                if item.get("soft"):
+                    soft[i].append(tuple(item["box"]))
+                else:
+                    self.shown[i].append(item)
         self.names = []
         for i in range(self.count):
             # The neighbouring frames too, for tags that smear while the camera turns
             near = {tuple(t) for tags in self.held[max(0, i - 2):i + 3] for t in tags}
             self.names.append(sorted((int(x) - pad[0], int(y) - pad[1], w + pad[0] + pad[2] + 1, h + pad[1] + pad[3] + 1)
                                      for x, y, w, h in near))
+            self.names[i] += soft[i]
 
     def remember(self, key, work):
         file = self.cache / f"{key}.json"
