@@ -390,6 +390,16 @@ test("missing settings, bad passwords and throttled requests do not read D1", as
   }
 });
 
+test("password tries are counted per connection, which for IPv6 is the first half of the address", async () => {
+  const keys = [];
+  for (const ip of ["2001:db8:1:2::1", "2001:db8:1:2:ffff::9", "2001:db8:1:3::1", "203.0.113.7", ""]) {
+    const request = post({ password: "wrong" });
+    if (ip) request.headers.set("CF-Connecting-IP", ip);
+    await dashboard(request, { ...env, LOGIN_LIMIT: { limit: async ({ key }) => { keys.push(key); return { success: true }; } } });
+  }
+  assert.deepEqual(keys, ["2001:db8:1:2", "2001:db8:1:2", "2001:db8:1:3", "203.0.113.7", "unknown"]);
+});
+
 test("signed sessions support expiry, password rotation and sign-out", async t => {
   t.mock.timers.enable({apis:["Date"],now:Date.parse("2027-03-16T12:00:00Z")});
   const signed = await dashboard(post({password}),env);
