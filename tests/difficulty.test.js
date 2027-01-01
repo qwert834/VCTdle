@@ -3,22 +3,27 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../difficulty.js");
-const { MODEL } = globalThis.VCTDifficulty;
+const { fromResults } = globalThis.VCTDifficulty;
 
-test("live difficulty uses the nine ranks in game icon order", () => {
-  assert.deepEqual(MODEL.levels.map(level => level.label),
-    ["Iron", "Bronze", "Silver", "Gold", "Platinum", "Diamond", "Ascendant", "Immortal", "Radiant"]);
-  assert.equal(VCTDifficulty.fromResults({ players: 20, solved: 20, guesses: 20 }).label, "Iron");
+test("players' results set the difficulty once 20 have finished", () => {
+  assert.equal(fromResults(null), null);
+  assert.equal(fromResults({ players: 19, solved: 19, guesses: 19 }), null);
+  assert.equal(fromResults({ players: 20, solved: 20, guesses: 20 }).label, "Iron");
 });
 
-test("players' results set the difficulty once enough have finished", () => {
-  const { enough } = MODEL.results;
-  assert.equal(VCTDifficulty.fromResults({ players: enough - 1, solved: enough - 1, guesses: enough - 1 }), null);
-  assert.equal(VCTDifficulty.fromResults(null), null);
-  const quick = VCTDifficulty.fromResults({ players: 100, solved: 100, guesses: 120 });
-  const slow = VCTDifficulty.fromResults({ players: 100, solved: 80, guesses: 320 });
-  const nobody = VCTDifficulty.fromResults({ players: 100, solved: 0, guesses: 0 });
-  assert.equal(quick.level, 1);
-  assert.ok(slow.level > quick.level && slow.level < nobody.level);
-  assert.equal(nobody.level, MODEL.levels.length);
+test("more guesses and more people giving up make a puzzle harder, from Iron to Radiant", () => {
+  const rank = (solved, average) => {
+    const { level, label } = fromResults({ players: 100, solved, guesses: solved * average });
+    return [level, label];
+  };
+  assert.deepEqual(rank(100, 1.2), [1, "Iron"]);
+  assert.deepEqual(rank(100, 4.25), [4, "Gold"]);
+  assert.deepEqual(rank(80, 4.25), [5, "Platinum"]); // the same guesses, but a fifth gave up
+  assert.deepEqual(rank(60, 7), [9, "Radiant"]);
+  assert.deepEqual(rank(0, 0), [9, "Radiant"]);
+});
+
+test("the average only counts the guesses of those who solved it", () => {
+  const { average, solvedShare } = fromResults({ players: 40, solved: 30, guesses: 100 });
+  assert.deepEqual([average, solvedShare], [3.3, 0.75]);
 });

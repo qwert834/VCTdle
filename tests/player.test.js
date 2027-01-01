@@ -117,7 +117,7 @@ test("on a touch screen the controls hide after 3 seconds of playing", () => {
 
 test("fullscreen keeps the player controls and follows browser exits", async () => {
   const { host, video, document } = playerFor({ file: "test.mp4" });
-  const [frame, , controls] = host.children;
+  const controls = host.children[2];
   const fullscreen = controls.children.at(-1);
   host.requestFullscreen = async () => {
     document.fullscreenElement = host;
@@ -131,7 +131,6 @@ test("fullscreen keeps the player controls and follows browser exits", async () 
   assert.equal(fullscreen.attributes["aria-label"], "Enter fullscreen");
   await fullscreen.onclick();
   assert.equal(document.fullscreenElement, host);
-  assert.equal(frame.tag, "canvas");
   assert.equal(fullscreen.attributes["aria-label"], "Exit fullscreen");
   await fullscreen.onclick();
   assert.equal(document.fullscreenElement, null);

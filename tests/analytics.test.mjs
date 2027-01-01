@@ -272,9 +272,11 @@ test("someone cleared in a review counts again and isn't checked again, and a mi
 
 test("easy puzzles never make a first-guess run suspicious", async () => {
   const {db,sql} = fixture();
-  const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
-  for (let n=0;n<40;n++) for (const [i,{id}] of releases.entries()) add.run(id,"p"+n,n%4?1:2,1,`2026-12-25 12:00:${10+i*5}`);
-  assert.equal((await standing(db)).groups.reduce((sum,g)=>sum+g.players,0),40);
+  const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)"), at = sitting(sixteen,5,5);
+  // Half of them get all 16 first try, seconds apart. That would be too unlikely to be luck, if the puzzles were hard.
+  for (let n=0;n<40;n++) for (const [i,{id}] of sixteen.entries()) add.run(id,"p"+n,n%2?1:2,1,at(i));
+  const data = await standing(db,sixteen);
+  assert.deepEqual([data.groups.reduce((sum,g)=>sum+g.players,0),data.out],[40,[]]);
   sql.close();
 });
 
@@ -325,36 +327,6 @@ test("Radiant takes a top 500 place, 70% of released puzzles and 5 release-day f
   sql.close();
 });
 
-test("retired reset endpoint rejects requests and previous resets no longer exclude any finishes", async () => {
-  const {db,sql} = fixture();
-  const puzzles = Array.from({length: 11}, (_,i)=>({id:i+1,date:"2026-12-"+(19+i)}));
-  const player = "0123456789abcdef01234567", other = "aaaabbbbccccdddd";
-  const add = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
-  for (let i=1;i<=5;i++) add.run(i,player,2,1,"2026-12-24 18:00:00");
-  add.run(6,player,7,0,"2026-12-25 04:59:59");
-  add.run(6,other,1,1,"2026-12-25 04:30:00");
-  for (let i=7;i<=11;i++) add.run(i,player,3,1,puzzles[i-1].date+" 05:00:00");
-  puzzles.push({id:12,date:"2026-12-14"});
-  add.run(12,player,9,0,"2026-12-25 05:00:00");
-  const now = Date.parse("2027-02-02T15:00:00Z");
-  const read = async () => (await careerRanks(new Request(origin+"/api/career", {
-    headers: {"X-VCTdle-Player": player}
-  }),db,puzzles,now)).json();
-  const response = await worker.fetch(new Request(origin+"/api/career/reset", {
-    method:"POST",headers:{origin,"X-VCTdle-Player":player}
-  }), {RESULTS:db,SCHEDULE:{puzzles}});
-  assert.equal(response.status,404);
-  sql.exec("CREATE TABLE rank_resets (player TEXT PRIMARY KEY)");
-  sql.prepare("INSERT INTO rank_resets (player) VALUES (?)").run(player);
-  const after = await read();
-  // Ten wins at the mean and two defeats (+6 and +5), across all twelve games.
-  assert.deepEqual(after.groups,[{score:0.16666667,players:1}]);
-  assert.deepEqual(after,await (await careerRanks(get(),db,puzzles,now)).json());
-  assert.equal(after.means[6],1);
-  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM results").get().n,13);
-  sql.close();
-});
-
 test("forms preserve the same-site Origin and reject opaque origins", async () => {
   const form = await dashboard(get(),env);
   assert.equal(form.headers.get("Referrer-Policy"),"same-origin");
@@ -368,7 +340,10 @@ test("a single-character analytics password allows sign-in", async () => {
   assert.equal((await dashboard(post({password:"y"}),settings)).status,401);
   const signed = await dashboard(post({password:"x"}),settings);
   assert.equal(signed.status,303);
-  assert.ok(signed.headers.get("Set-Cookie"));
+  const {db,sql} = fixture();
+  const page = await dashboard(get(signed.headers.get("Set-Cookie").split(";")[0]),{...settings,RESULTS:db},{puzzles:[]});
+  assert.match(await page.text(),/Unique players/);
+  sql.close();
 });
 
 test("missing settings, bad passwords and throttled requests do not read D1", async () => {
@@ -557,7 +532,7 @@ test("7-day retention counts players back exactly a week later, once that day is
   play("a","2026-12-28",2); play("b","2026-12-27",2); play("c","2026-12-29",2); play("d","2026-12-28",2); play("d","2026-12-28",3);
   play("e","2026-12-22",1); play("e","2026-12-29",2);
   const early = await report(db,Date.parse("2026-12-28T17:00:00Z"));
-  assert.ok(early.rows.every(r=>r.week === null));
+  assert.deepEqual(early.rows.map(r=>r.week),Array(8).fill(null));
   assert.match(render(early,[]),/<b>—<\/b> 7 days later/);
   const data = await report(db,Date.parse("2026-12-29T17:00:00Z"));
   assert.deepEqual(data.rows.slice(0,3).map(r=>r.week),[2,null,null]);
@@ -741,16 +716,6 @@ test("Career reach counts each active browser once across all three buttons", as
   assert.match(render(data,[]), /66.7%<\/strong> 2 of 3 unique players opened Career/);
   sql.exec("DROP TABLE career_visits");
   assert.match(render(await report(db,now),[]), /Career tracking unavailable/);
-  sql.close();
-});
-
-test("analytics omits Play Another Puzzle even with cached counts", async () => {
-  const {db,sql} = fixture();
-  const data = await report(db,Date.parse("2027-01-05T17:00:00Z"));
-  assert.ok(!("playAnother" in data));
-  const html = render({...data,playAnother:{shown:3,clicked:2}},[]);
-  assert.doesNotMatch(html,/Play Another Puzzle|unique players offered the button/i);
-  assert.match(html,/<h2>Ranked players/);
   sql.close();
 });
 

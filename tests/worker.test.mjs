@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 
 // Load the source as a module, because the repository has no package.json.
@@ -100,10 +104,26 @@ test("the game only gets the puzzles that are out", async t => {
   for (const path of ["/puzzles%2Ejs", "//puzzles.js", "/PUZZLES.js", "/schedule.mjs"]) assert.equal((await get(path)).status, 404);
 });
 
-test("the build keeps the schedule out of the published files", async () => {
-  const build = await readFile(new URL("../build.mjs", import.meta.url), "utf8");
-  const [, assets] = build.match(/const assets = \[([^\]]+)\]/);
-  assert.doesNotMatch(assets, /puzzles|schedule/);
+test("the build publishes the game but not the schedule, which only the Worker gets", async t => {
+  // Builds a copy, so that it doesn't replace the files of a running preview.
+  const copy = await mkdtemp(join(tmpdir(), "vctdle-build-")), root = fileURLToPath(new URL("..", import.meta.url));
+  t.after(() => rm(copy, { recursive: true, force: true }));
+  const source = (await readFile(join(root, "build.mjs"), "utf8")).match(/"[\w./-]+"/g).map(name => name.slice(1, -1));
+  const there = new Set(await readdir(root));
+  for (const name of new Set(["build.mjs", "puzzles.js", ...source])) if (there.has(name) && name !== "dist") await cp(join(root, name), join(copy, name), { recursive: true });
+  execFileSync(process.execPath, [join(copy, "build.mjs")]);
+
+  const { default: schedule } = await import("data:text/javascript," + encodeURIComponent(await readFile(join(copy, "schedule.mjs"), "utf8")));
+  const window = {};
+  new Function("window", await readFile(join(root, "puzzles.js"), "utf8"))(window);
+  assert.deepEqual(schedule.puzzles.map(p => p.id), window.PUZZLES.map(p => p.id));
+  const files = (await readdir(join(copy, "dist"), { recursive: true })).map(name => name.replaceAll("\\", "/"));
+  for (const name of ["index.html", "game.js", "account.js", "privacy.html"]) assert.ok(files.includes(name), name);
+  // A puzzle's summary gives its answer away, so it can't be in anything visitors can download.
+  for (const name of files.filter(name => /\.(js|mjs|html|css|json|sql|md)$/.test(name))) {
+    const text = await readFile(join(copy, "dist", name), "utf8");
+    for (const { id, summary } of window.PUZZLES) assert.ok(!text.includes(summary), `${name} has puzzle ${id}`);
+  }
 });
 
 test("one connection can only send so many results", async () => {
@@ -131,55 +151,48 @@ test("one connection can only send so many results", async () => {
   assert.equal(counts["2001:db8:0:0"], 1);
 });
 
-test("a started game is saved once it's valid", async () => {
-  const saved = [], keys = [];
+// Sends starts, shares and arrivals to a real database. Allows max of each per connection.
+async function eventSite(t, max) {
+  const sql = new DatabaseSync(":memory:"), counts = {};
+  t.after(() => sql.close());
+  sql.exec(await readFile(new URL("../results.sql", import.meta.url), "utf8"));
   const site = {
-    SCHEDULE: { firstDay: "2020-01-02", puzzles: [{ id: 12, date: "2020-01-02" }, { id: 13, date: "2999-01-01" }] },
-    RESULT_LIMIT: { limit: async ({ key }) => ({ success: keys.push(key) <= 2 }) },
-    RESULTS: { prepare: sql => ({ bind: (...values) => ({ run: async () => saved.push([sql, ...values]) }) }) },
+    SCHEDULE: { firstDay: "2020-01-02", puzzles: [{ id: 12, date: "2020-01-02" }, { id: 13, date: "2999-01-01" }, { id: 14, date: "2020-01-03" }] },
+    RESULT_LIMIT: { limit: async ({ key }) => ({ success: (counts[key] = (counts[key] ?? 0) + 1) <= max }) },
+    RESULTS: { prepare: query => ({ bind: (...values) => ({ run: async () => sql.prepare(query).run(...values) }) }) },
   };
-  const send = async (body, method = "POST") => (await worker.fetch(new Request("https://example.test/api/start", {
-    method, headers: { "CF-Connecting-IP": "192.0.2.1" }, ...(method === "POST" && { body: JSON.stringify(body) }),
-  }), site)).status;
-  const player = "0123456789abcdef01234567";
-  assert.equal(await send({ puzzle: 12, player }), 200);
-  assert.equal(await send({ puzzle: 12, player: "x" }), 400);
-  assert.equal(await send({ puzzle: "12", player }), 400);
-  assert.equal(await send(null), 400);
-  assert.equal(await send({ puzzle: 13, player }), 404); // not out yet
-  assert.equal(await send(undefined, "GET"), 405);
-  assert.equal(await send({ puzzle: 12, player }), 200);
-  assert.equal(await send({ puzzle: 12, player }), 429);
-  assert.equal(saved.length, 2);
-  assert.match(saved[0][0], /INSERT OR IGNORE INTO starts/);
-  assert.deepEqual(saved[0].slice(1, 3), [12, player]);
-  assert.equal(keys[0], "start 192.0.2.1"); // doesn't use up the limit for results
+  return {
+    send: async (path, body, method = "POST") => (await worker.fetch(new Request("https://example.test/api/" + path, {
+      method, headers: { "CF-Connecting-IP": "192.0.2.1" }, ...(method === "POST" && { body: JSON.stringify(body) }),
+    }), site)).status,
+    saved: table => sql.prepare(`SELECT puzzle, player FROM ${table} ORDER BY puzzle, player`).all().map(row => [row.puzzle, row.player]),
+  };
+}
+const [someone, other] = ["a".repeat(24), "b".repeat(24)];
+
+test("a started game is saved once per browser and puzzle, and bad ones aren't", async t => {
+  const { send, saved } = await eventSite(t, 5);
+  for (const [body, status] of [[{ puzzle: 12, player: "x" }, 400], [{ puzzle: "12", player: someone }, 400], [null, 400],
+    [{ puzzle: 13, player: someone }, 404]]) assert.equal(await send("start", body), status); // 13 isn't out yet
+  assert.equal(await send("start", undefined, "GET"), 405);
+  assert.deepEqual(saved("starts"), []);
+  for (const [puzzle, player] of [[12, someone], [12, someone], [12, other], [14, someone]]) assert.equal(await send("start", { puzzle, player }), 200);
+  assert.deepEqual(saved("starts"), [[12, someone], [12, other], [14, someone]]);
 });
 
-test("a shared result is saved like a start, with its own limit", async () => {
-  const saved = [], keys = [];
-  const site = {
-    SCHEDULE: { firstDay: "2020-01-02", puzzles: [{ id: 12, date: "2020-01-02" }, { id: 13, date: "2999-01-01" }] },
-    RESULT_LIMIT: { limit: async ({ key }) => ({ success: keys.push(key) <= 1 }) },
-    RESULTS: { prepare: sql => ({ bind: (...values) => ({ run: async () => saved.push([sql, ...values]) }) }) },
-  };
-  const send = async (body, path = "/api/share") => (await worker.fetch(new Request("https://example.test" + path, {
-    method: "POST", headers: { "CF-Connecting-IP": "192.0.2.1" }, body: JSON.stringify(body),
-  }), site)).status;
-  const player = "0123456789abcdef01234567";
-  assert.equal(await send({ puzzle: 12, player: "x" }), 400);
-  assert.equal(await send({ puzzle: 13, player }), 404); // not out yet
-  assert.equal(await send({ puzzle: 12, player }, "/api/constructor"), 404);
-  assert.equal(await send({ puzzle: 12, player }), 200);
-  assert.equal(await send({ puzzle: 12, player }), 429);
-  assert.equal(saved.length, 1);
-  assert.match(saved[0][0], /INSERT OR IGNORE INTO shares/);
-  assert.deepEqual(saved[0].slice(1, 3), [12, player]);
-  assert.equal(keys[0], "share 192.0.2.1");
-  keys.length = 0;
-  assert.equal(await send({ puzzle: 12, player }, "/api/arrival"), 200);
-  assert.match(saved[1][0], /INSERT OR IGNORE INTO arrivals/);
-  assert.equal(keys[0], "arrival 192.0.2.1");
+test("shares count once per puzzle and arrivals once per browser, each kind with its own limit", async t => {
+  const { send, saved } = await eventSite(t, 3);
+  assert.equal(await send("share", { puzzle: 12, player: "x" }), 400);
+  assert.equal(await send("share", { puzzle: 13, player: someone }), 404); // not out yet
+  assert.equal(await send("constructor", { puzzle: 12, player: someone }), 404);
+  for (const path of ["share", "arrival"]) {
+    for (const puzzle of [12, 12, 14]) assert.equal(await send(path, { puzzle, player: someone }), 200);
+    assert.equal(await send(path, { puzzle: 12, player: other }), 429);
+  }
+  assert.deepEqual(saved("shares"), [[12, someone], [14, someone]]);
+  assert.deepEqual(saved("arrivals"), [[12, someone]]); // only the first link they opened
+  assert.equal(await send("start", { puzzle: 12, player: someone }), 200);
+  assert.deepEqual(saved("starts"), [[12, someone]]);
 });
 
 test("finished games are saved once and added up per puzzle", async () => {
