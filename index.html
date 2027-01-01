@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=3"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=234">
+  <link rel="stylesheet" href="style.css?v=235">
   <link rel="stylesheet" href="player.css?v=12">
 </head>
 <body>
@@ -636,11 +636,7 @@
       <button type="button" class="pill" id="board-back" data-opens="stats"><span aria-hidden="true">‹&nbsp;</span>Back</button>
       <button aria-label="Close leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg></button>
     </form>
-    <div class="board-title">
-      <h2 id="leaderboard-title" tabindex="-1" autofocus>Leaderboard</h2>
-      <button type="button" class="rank-help" aria-label="Who is on the leaderboard" aria-describedby="board-tip">?</button>
-      <div id="board-tip" class="rank-tip" role="tooltip" hidden>All Radiants are shown on the leaderboard.</div>
-    </div>
+    <h2 id="leaderboard-title" tabindex="-1" autofocus>Leaderboard</h2>
     <p id="board-total"></p>
     <div class="board-head" aria-hidden="true"><span>Rank</span><span>Player</span><span>Played</span></div>
     <p id="board-note" role="status"></p>

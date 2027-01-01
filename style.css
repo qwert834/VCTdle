@@ -1660,7 +1660,7 @@ dialog#history {
 /* Follow the same viewport scale as the game menus, including the profile controls. */
 @media (min-width: 1200px) and (min-height: 760px) {
   dialog#stats { width: min(max(31rem, 31em), 100% - 24px); max-height: calc(100svh - 32px); padding: 0 1.33em 1.33em; }
-  :is(#stats, #history) > h2, .board-title h2 { font-size: 1.6em; }
+  :is(#stats, #history, #leaderboard) > h2 { font-size: 1.6em; }
   :is(#stats, #history, #leaderboard) > form { top: 0.3em; align-items: center; }
   #stats > form { top: 1.7em; }
   :is(#stats, #history, #leaderboard) > form button { font-size: inherit; width: 2.8em; height: 2.8em; }
@@ -1748,8 +1748,6 @@ dialog#leaderboard { width: min(40em, 100% - 24px); max-height: min(96svh, 60em)
   #history-numbers li { padding-block: 4px; }
   #history .career-tools { margin-block: 4px; padding-bottom: 4px; }
 }
-.board-title { position: relative; z-index: 4; display: flex; align-items: center; gap: 0.5em; width: fit-content; }
-.board-title .rank-tip { top: 100%; right: auto; width: max-content; max-width: calc(100vw - 64px); margin-top: -4px; }
 #board-total { min-height: 1.4em; margin: -0.3em 0 0; color: var(--muted); line-height: 1.4; font-variant-numeric: tabular-nums; } /* keeps its place while loading */
 .board-head, #board-list li { display: grid; grid-template-columns: 3.6em 2.65em minmax(0, 1fr) 4em; align-items: center; gap: 10px; padding-inline: 10px 14px; }
 .board-head { margin-top: 0.9em; padding-bottom: 0.55em; border-left: 4px solid transparent; color: var(--label); text-transform: uppercase; }
