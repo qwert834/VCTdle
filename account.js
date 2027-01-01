@@ -684,7 +684,7 @@
     $("board-account").classList.toggle("filled", !visible);
     try {
       const { players, total, everyone, you } = await ask("/api/leaderboard", undefined, /^[a-z0-9]{16,40}$/.test(player) ? { headers: { "X-VCTdle-Player": player } } : {});
-      $("board-total").textContent = everyone ? "Total Players: " + everyone.toLocaleString() : "";
+      $("board-total").textContent = everyone ? everyone.toLocaleString() + " total players" : "";
       list.replaceChildren(...players.map(({ name, level, played, picture, banner }, i) => {
         const tier = window.VCTDifficulty.MODEL.levels[level - 1].label;
         const row = el("li", {},
