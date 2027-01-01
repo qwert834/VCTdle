@@ -57,6 +57,13 @@ window.INTEL = {
     "VCT 2023 Americas Last Chance Qualifier": {
       logo: "https://owcdn.net/img/640f5ab71dfbb.png",
     },
+    "VCT 2023 EMEA Last Chance Qualifier": {
+      logo: "https://owcdn.net/img/65ab59620a233.png", darkLogo: true,
+    },
+    "VCT 2023 Americas League": {
+      logo: "https://owcdn.net/img/640f5ab71dfbb.png",
+      place: "Los Angeles, United States", coordinates: "34°03'N, 118°15'W",
+    },
     "VCT 2023 Pacific League": {
       logo: "https://owcdn.net/img/640f5ae002674.png",
       place: "Seoul, South Korea", coordinates: "37°34'N, 126°59'E",
