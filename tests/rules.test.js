@@ -98,6 +98,23 @@ test("Radiant placement counts only strictly better scores after five finishes",
   assert.deepEqual(rules.careerRank(saves,{means,groups}), {score:-1,level:9,percent:93,placement:64});
 });
 
+test("a score that is newer than the standings can't add a 501st Radiant player", () => {
+  const saves = daily => new Map([1, 2, 3, 4, 5, 6].map(id => [{ id }, { finished: "Solved", guesses: [{}], ...(id <= daily && { dailyResult: "won" }) }]));
+  // ahead players have a better score, one has the same one with 5 release-day finishes, and mine is -1.
+  const rank = (ahead, daily, old) => {
+    const top = [...Array(ahead).fill(0).map((_, i) => [-2, 5, "p" + i]), [-1, 5, "tied"]];
+    if (old) top[0] = [-2, 5, "me"];
+    const groups = [{ score: -2, players: ahead }, { score: -1, players: 1 }, { score: 0, players: 9000 }];
+    const { level, placement } = rules.careerRank(saves(daily), { means: { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2 }, groups, top, released: 6 }, "me");
+    return [level, placement];
+  };
+  assert.deepEqual(rank(498, 5), [9, 500]);
+  assert.deepEqual(rank(499, 5), [8, undefined]); // waits behind the tie
+  assert.deepEqual(rank(499, 6), [9, 500]); // goes before it, with more release-day finishes
+  assert.deepEqual(rank(500, 6), [8, undefined]);
+  assert.deepEqual(rank(499, 5, true), [9, 500]); // their own older score isn't someone ahead of them
+});
+
 test("five archive finishes count toward Played and rank without building streaks", () => {
   const saves = new Map(Array.from({length:5}, (_,i) => [
     {id:i+1}, {finished:i===4 ? "Gave up" : "Solved", guesses:[{}]}

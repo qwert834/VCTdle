@@ -299,6 +299,39 @@ test("Radiant ties go to release-day finishes, then to whoever got there first, 
   sql.close();
 });
 
+test("only 500 players are Radiant when several tie at the cutoff, in Career as on the leaderboard", async () => {
+  // 498 players are ahead, the next four have the same score, and 1,800 are behind, so that missing Radiant means Immortal.
+  const check = async (tied, radiant, archivist) => {
+    const {db,sql} = fixture();
+    const statement = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");
+    const plays = ({daily=5,played=8}) => releases.slice(0,played).map((p,i)=>({...p,daily:i<daily}));
+    const add = (name,guesses,who,minute) => plays(who).forEach(({id,date,daily},i) =>
+      statement.run(id,name,guesses,1,daily ? date+" 18:00:00" : `2026-12-26 20:${10+i*3}:${minute}`));
+    sql.exec("BEGIN");
+    for (let n=0;n<498;n++) add("ahead"+n,2,{daily:archivist&&!n ? 4 : 5},"00");
+    tied.forEach((who,i) => add(who.name,3,who,String(10+i)));
+    for (let n=0;n<1800;n++) add("behind"+n,6,{played:5},"00");
+    sql.exec("COMMIT");
+    const data = await standing(db);
+    sql.close();
+    const listed = tied.map(({name}) => data.top.findIndex(row=>row[2]===tagOf(name,data.salt))+1);
+    assert.deepEqual(listed,radiant);
+    const career = tied.map(who => {
+      const saves = new Map(plays(who).map(p=>[p,{finished:"Solved",guesses:[{},{},{}],...(p.daily&&{dailyResult:"won"})}]));
+      const {level,placement} = rules.careerRank(saves,data,tagOf(who.name,data.salt));
+      return [level,placement];
+    });
+    assert.deepEqual(career,radiant.map(place => place ? [9,place] : [8,undefined]));
+  };
+  const names = ["a","b","c","d"];
+  // All the same, so whoever got there first: 499 and 500 are Radiant, 501 and 502 aren't.
+  await check(names.map(name=>({name})),[499,500,0,0]);
+  // More puzzles finished on release day goes first, even for someone who got there last.
+  await check(names.map((name,i)=>({name,daily:i===3 ? 6 : 5})),[500,0,0,499]);
+  // Someone ahead who only played the archive isn't Radiant, but still takes up one of the 500 places.
+  await check(names.map(name=>({name})),[498,499,0,0],true);
+});
+
 test("Radiant takes a top 500 place, 70% of released puzzles and 5 release-day finishes", async () => {
   const {db,sql} = fixture();
   const statement = sql.prepare("INSERT INTO results VALUES (?,?,?,?,?)");

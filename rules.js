@@ -92,22 +92,29 @@ globalThis.VCTRules = (() => {
     if (games < PLACEMENTS || !groups.length) return { score };
     // Keep the displayed +/- raw. Apply the standings snapshot's bonus only for comparisons.
     const rankScore = Number((sum / games - bonusPerGame * games).toFixed(8));
-    let beaten = 0, ahead = 0, total = 0;
+    let beaten = 0, ahead = 0, tied = 0, total = 0;
     for (const group of groups) {
       total += group.players;
+      if (group.score === rankScore) tied = group.players;
       if (group.score > rankScore) beaten += group.players;
       if (group.score < rankScore) ahead += group.players;
     }
     if (!total) return { score };
     let level = Math.min(9, 1 + Math.floor(9 * beaten / total));
+    // Ties go to more puzzles finished on release day, then to whoever got there first, which only the server knows: top
+    // has the Radiant players in that order. Anyone else waits behind their ties, such as with a score that is newer than
+    // the standings, so that no more than 500 players are Radiant.
+    const own = top ? top.findIndex(([s, , t]) => t === tag && s === rankScore) : -1;
+    const others = top ? top.filter(([, , t]) => t !== tag) : [];
+    if (own >= 0) ahead = own;
+    else if (top) {
+      ahead += tied - others.filter(([s, d]) => s === rankScore && d < daily).length;
+      if (top.some(([s, , t]) => t === tag && s < rankScore)) ahead--; // their own older score
+    }
     // Standings saved before this rule don't say how many puzzles were out.
     if (released) level = !banned && isRadiant(ahead, games, daily, released) ? 9 : Math.min(8, level);
-    if (level === 9 && top) {
-      // Ties go to more puzzles finished on release day, then to whoever got there first. A score that is
-      // newer than the standings waits behind its ties until the next refresh.
-      const own = top.findIndex(([s, , t]) => t === tag && s === rankScore);
-      ahead = own >= 0 ? own : top.filter(([s, d, t]) => t !== tag && (s < rankScore || s === rankScore && d >= daily)).length;
-    }
+    // The number is the place among Radiant players.
+    if (level === 9 && top && own < 0) ahead = others.filter(([s, d]) => s < rankScore || s === rankScore && d >= daily).length;
     return { score, level, percent: 100 * beaten / total, ...(level === 9 && { placement: ahead + 1 }) };
   }
 
