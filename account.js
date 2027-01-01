@@ -165,8 +165,8 @@
 
   // Another tab may change whose games these are. This one still has the old ones on screen, and playing on would
   // save them to the wrong account, so it starts over. A tab that was asleep finds out when it's looked at again.
-  const switchedBefore = read(SWITCHED);
-  const switched = () => write(SWITCHED, Date.now());
+  let switchedBefore = read(SWITCHED);
+  const switched = () => { write(SWITCHED, Date.now()); switchedBefore = read(SWITCHED); };
   function checkSwitched() {
     if (read(SWITCHED) !== switchedBefore) reloadAfterSync();
   }
@@ -265,6 +265,8 @@
       if (!adding) restoreGuest();
       throw new Refused(0, "This browser doesn't let sites save anything, so your games can't be loaded here.");
     }
+    // Other tabs still show the guest's games, and playing on there would now save them to the account.
+    if (!adding) switched();
     try {
       await inTurn(() => syncAll());
       localStorage.removeItem(ALSO);
@@ -274,12 +276,17 @@
         // Leave things as they were, so that the next visit asks again.
         localStorage.removeItem(OWNER);
         localStorage.removeItem(JOINING);
-        if (!adding) restoreGuest();
+        if (!adding) {
+          // Another tab may have played on as the account by now. Those games wait here for it.
+          try { if (localGames().length) setAside(KEPT + me.id); } catch { /* out of space */ }
+          restoreGuest();
+          switched();
+        }
         throw error;
       }
     }
     try { putBack(KEPT + me.id); } catch { /* out of space: they stay aside */ }
-    switched(); // only now, so that other tabs can't sync before this browser's id has joined the account
+    switched(); // when adding, only now, so that other tabs can't sync before this browser's id has joined the account
     reloadAfterSync(); // which also saves the games that were put back
   }
 

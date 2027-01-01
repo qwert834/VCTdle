@@ -28,6 +28,7 @@ const offered = env => Object.keys(PROVIDERS).filter(provider => keysOf(env, pro
 
 const SESSION = "__Host-vctdle-session", FLOW = "__Host-vctdle-signin";
 const SESSION_AGE = 180 * 24 * 60 * 60, FLOW_AGE = 10 * 60;
+const MAX_FLOWS = 3; // sign-ins one browser can have going at once, in different tabs
 const MAX_BODY = 1024 * 1024;
 const MAX_GUESSES = 1000;
 // Each result takes three queries, and a request can only make so many. The rest follow on later visits.
@@ -51,10 +52,13 @@ async function allowed(env, key) {
 async function readBody(request) {
   const bytes = new Uint8Array(MAX_BODY);
   let length = 0;
-  if (request.body) for await (const chunk of request.body) {
-    if (length + chunk.length > MAX_BODY) return null;
-    bytes.set(chunk, length);
-    length += chunk.length;
+  const reader = request.body?.getReader();
+  for (let part; reader && !(part = await reader.read()).done; length += part.value.length) {
+    if (length + part.value.length > MAX_BODY) {
+      reader.cancel().catch(() => {}); // not awaited: for a cloned request that never ends
+      return null;
+    }
+    bytes.set(part.value, length);
   }
   try {
     const body = JSON.parse(new TextDecoder().decode(bytes.subarray(0, length)));
@@ -70,6 +74,10 @@ async function signedIn(request, db) {
 }
 
 /* ---------- Signing in ---------- */
+
+// The sign-ins this browser has started, newest first. Each tab has its own, so that they don't end each other's.
+const flowsOf = request => (readCookie(request, FLOW) ?? "").split("~").filter(Boolean);
+const flowCookie = flows => cookie(FLOW, flows.join("~"), flows.length ? FLOW_AGE : 0);
 
 const back = (outcome, puzzle, cookies = []) => {
   const headers = new Headers({ Location: `/?account=${outcome}${puzzle ? "#" + puzzle : ""}`, "Cache-Control": "no-store" });
@@ -92,7 +100,7 @@ async function start(request, env, provider) {
   return new Response(null, { status: 302, headers: {
     Location: to.href, "Cache-Control": "no-store",
     // Ties the answer to this browser, so nobody can sign someone else in to their own account.
-    "Set-Cookie": cookie(FLOW, [provider, mode, state, verifier, puzzle].join("."), FLOW_AGE),
+    "Set-Cookie": flowCookie([[provider, mode, state, verifier, puzzle].join("."), ...flowsOf(request)].slice(0, MAX_FLOWS)),
   } });
 }
 
@@ -119,9 +127,13 @@ async function subjectOf(provider, { id, secret }, code, verifier, redirect) {
 
 async function finish(request, env, provider) {
   const url = new URL(request.url), db = env.RESULTS;
-  const [from, mode, state, verifier, puzzle] = (readCookie(request, FLOW) ?? "").split(".");
-  const done = (outcome, cookies = []) => back(outcome, /^\d{1,6}$/.test(puzzle) ? puzzle : "", [cookie(FLOW, "", 0), ...cookies]);
-  if (from !== provider || !state || url.searchParams.get("state") !== state) return done("failed");
+  const flows = flowsOf(request), asked = url.searchParams.get("state");
+  const flow = flows.find(flow => asked && flow.split(".")[2] === asked);
+  if (!flow) return back("failed"); // another tab's sign-in can still finish
+  const [from, mode, , verifier, puzzle] = flow.split(".");
+  const done = (outcome, cookies = []) => back(outcome, /^\d{1,6}$/.test(puzzle) ? puzzle : "",
+    [flowCookie(flows.filter(other => other !== flow)), ...cookies]);
+  if (from !== provider) return done("failed");
   if (url.searchParams.get("error") === "access_denied") return done("cancelled");
   const code = url.searchParams.get("code");
   if (!code) return done("failed");
@@ -140,9 +152,11 @@ async function finish(request, env, provider) {
     const mine = await signedIn(request, db);
     if (!mine) return done("failed");
     if (account && account !== mine.id) return done("taken");
-    await db.prepare("INSERT OR IGNORE INTO identities (provider, subject, account) VALUES (?, ?, ?)")
+    // The account may have been deleted meanwhile. Connected to nothing, this provider could never sign in again.
+    await db.prepare("INSERT OR IGNORE INTO identities (provider, subject, account) SELECT ?, ?, id FROM accounts WHERE id = ?")
       .bind(provider, subject, mine.id).run();
-    return done(await accountOf() === mine.id ? "linked" : "taken");
+    account = await accountOf();
+    return done(account === mine.id ? "linked" : account ? "taken" : "failed");
   }
 
   if (!account) {
@@ -155,9 +169,10 @@ async function finish(request, env, provider) {
     ]);
     account = await accountOf();
   }
-  const token = random();
+  const token = random(), old = readCookie(request, SESSION);
   await db.batch([
-    db.prepare("DELETE FROM sessions WHERE expires <= ?").bind(seconds()),
+    // The new cookie replaces this browser's old one, whichever account that was for, so its session ends too.
+    db.prepare("DELETE FROM sessions WHERE expires <= ? OR id = ?").bind(seconds(), old ? await sha256(old) : ""),
     db.prepare("INSERT INTO sessions (id, account, expires) VALUES (?, ?, ?)").bind(await sha256(token), account, seconds() + SESSION_AGE),
   ]);
   return done("in", [cookie(SESSION, token, SESSION_AGE)]);
@@ -270,7 +285,9 @@ export function checkGame(game, puzzle) {
 // that it's yours: the standings only show a hash. If both finished a puzzle, the account's own result stands, unless only
 // the browser's was on release day. mergeGames() picks the same one, so Career shows the result that counts.
 async function claim(account, player, db, puzzles) {
-  if (player === account.player || await db.prepare("SELECT 1 AS taken FROM accounts WHERE player = ?").bind(player).first()) return account.player;
+  if (player === account.player) return player;
+  const owner = await db.prepare("SELECT id FROM accounts WHERE player = ?").bind(player).first();
+  if (owner) return owner.id === account.id ? player : account.player; // another tab may have joined it just now
   const ids = JSON.stringify(puzzles.map(p => p.id));
   // Someone we removed from the leaderboard stays off it when they come back with a new account.
   const stayRemoved = db.prepare(`UPDATE accounts SET board = -1, name = NULL WHERE id = ?
@@ -291,6 +308,7 @@ async function claim(account, player, db, puzzles) {
       return taken.player;
     }
     account = await db.prepare("SELECT * FROM accounts WHERE id = ?").bind(account.id).first();
+    if (account.player === player) return player;
   }
   const mine = "player = ?2 AND puzzle IN (SELECT value FROM json_each(?3))";
   const both = (await db.prepare(`SELECT puzzle, ours.finished AS ours, theirs.finished AS theirs
@@ -390,7 +408,8 @@ async function sync(account, body, env, from) {
 export async function refuseResult(request, env) {
   if (request.method !== "POST" || !offered(env).length) return;
   const body = await readBody(request.clone());
-  if (typeof body?.player !== "string" || !PLAYER.test(body.player)) return; // worker.js answers these
+  if (!body) return json({ error: "Bad result" }, 400); // also when it's too big to check
+  if (typeof body.player !== "string" || !PLAYER.test(body.player)) return; // worker.js answers these
   const owner = await env.RESULTS.prepare("SELECT id FROM accounts WHERE player = ?").bind(body.player).first();
   if (!owner) return;
   if ((await signedIn(request, env.RESULTS))?.id !== owner.id) return json({ error: "Sign in again" }, 403);

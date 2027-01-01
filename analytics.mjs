@@ -1,5 +1,5 @@
 import { editorData, saveOrder } from "./ordering.mjs";
-import { releaseDay } from "./worker.js";
+import { connection, releaseDay } from "./worker.js";
 import { render, login } from "./analytics-view.mjs";
 import "./rules.js";
 
@@ -51,8 +51,7 @@ async function submit(request, env, key, now, headers) {
     await review(env.RESULTS, form.get("player") ?? "", form.get("action"));
     return new Response(null, { status: 303, headers: { ...headers, Location: "/analytics#reviews" } });
   }
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  if (!(await env.LOGIN_LIMIT.limit({ key: ip })).success)
+  if (!(await env.LOGIN_LIMIT.limit({ key: connection(request) || "unknown" })).success)
     return new Response(login("Too many attempts. Try again in a minute."), {
       status: 429, headers: { ...headers, "Retry-After": "60" }
     });
@@ -504,8 +503,7 @@ export async function dashboard(request, env, schedule) {
     if (!(await validSession(request, key, now))) return saving ? denied() : new Response(login(), { headers });
     if (saving && request.headers.get("Origin") !== new URL(request.url).origin) return denied();
     if (saving) {
-      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-      if (!(await env.LOGIN_LIMIT.limit({ key:"order:" + ip })).success)
+      if (!(await env.LOGIN_LIMIT.limit({ key:"order:" + (connection(request) || "unknown") })).success)
         return new Response("Try again in a minute", { status:429, headers });
       return await saveOrder(request, env.RESULTS, schedule, "analytics", releaseDay(), boundary);
     }

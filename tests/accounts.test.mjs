@@ -139,6 +139,62 @@ test("a second provider can be connected, but never taken from another account",
   assert.equal(await visitor(env).signIn("google", "g9", "?link"), "/?account=failed"); // signed out
 });
 
+test("sign-ins started in several tabs can each finish", async t => {
+  const { env, sql } = fixture(t);
+  const a = visitor(env), flow = "__Host-vctdle-signin";
+  const start = async (provider, query = "") => new URL((await a.send(`/api/auth/${provider}${query}`)).headers.get("Location")).searchParams.get("state");
+  const finish = async (provider, user, state) => (await a.send(`/api/auth/${provider}/callback?code=${user}&state=${state}`)).headers.get("Location");
+  const first = await start("discord", "?puzzle=2"), second = await start("google");
+  assert.equal(await finish("discord", "1", "forged"), "/?account=failed"); // and doesn't end the others
+  assert.equal(await finish("discord", "1", first), "/?account=in#2");
+  assert.equal(await finish("discord", "1", first), "/?account=failed"); // each works once
+  assert.equal(await finish("google", "g1", second), "/?account=in");
+  assert.equal(a.jar.has(flow), false);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM sessions").get().n, 1);
+  const oldest = await start("discord");
+  for (let i = 0; i < 3; i++) await start("discord");
+  assert.equal(a.jar.get(flow).split("~").length, 3); // the cookie can't keep growing
+  assert.equal(await finish("discord", "1", oldest), "/?account=failed");
+});
+
+test("signing in to another account ends this browser's old session and no other", async t => {
+  const { env } = fixture(t);
+  const a = visitor(env), phone = visitor(env), copy = visitor(env);
+  await a.signIn("discord", "1");
+  await phone.signIn("discord", "1");
+  copy.jar.set("__Host-vctdle-session", a.jar.get("__Host-vctdle-session"));
+  await a.signIn("discord", "2");
+  assert.equal((await copy.me()).signedIn, false);
+  assert.equal((await phone.me()).signedIn, true);
+  assert.equal((await a.me()).signedIn, true);
+});
+
+test("a provider connected while the account is being deleted can still sign in", async t => {
+  const { env, sql } = fixture(t);
+  const a = visitor(env);
+  await a.signIn("discord", "1");
+  const prepare = env.RESULTS.prepare;
+  env.RESULTS.prepare = query => {
+    if (/INSERT OR IGNORE INTO identities/.test(query)) sql.exec("DELETE FROM identities; DELETE FROM sessions; DELETE FROM accounts");
+    return prepare(query);
+  };
+  assert.equal(await a.signIn("google", "g1", "?link"), "/?account=failed");
+  env.RESULTS.prepare = prepare;
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM identities").get().n, 0);
+  await a.signIn("google", "g1");
+  assert.equal((await a.me()).signedIn, true);
+});
+
+test("two tabs that add the same browser to an account at once keep its rank and results", async t => {
+  const { env, sql } = fixture(t);
+  const a = visitor(env);
+  await a.signIn("discord", "1");
+  const answers = await Promise.all([1, 2, 3].map(() => a.sync({ player: browser("a"), games: [{ puzzle: 1, game: win(1) }] })));
+  assert.deepEqual(answers.map(answer => answer.player), Array(3).fill(browser("a")));
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM results").get().n, 1);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM left_out").get().n, 0);
+});
+
 test("changes need a session and our own origin, sessions expire, and signing out ends them", async t => {
   const { env, sql } = fixture(t);
   const a = visitor(env);
@@ -315,7 +371,8 @@ test("nobody can send results for someone's account, and guests are not affected
   assert.equal(await refused({ ...mine, picks: ["vlr:1"] }, { Cookie }), 400);
   assert.equal(await refused({ ...mine, solved: false }, { Cookie }), 400);
   assert.equal(await refused({ ...mine, player: browser("z"), picks: [] }), undefined);
-  assert.equal(await refused("nonsense"), undefined);
+  assert.equal(await refused("nonsense"), 400);
+  assert.equal(await refused({ ...mine, more: "x".repeat(1024 * 1024) }), 400); // too big to check whose it is
 });
 
 test("public names are checked and unique, and moderation sticks", async t => {
