@@ -76,6 +76,8 @@ export function boundary(day) {
 }
 
 const firstDay = "2026-12-21";
+// Accounts are counted from their first full day. The one from the evening before is left out.
+const ACCOUNTS_SINCE = "2027-01-01";
 
 // Slot 1 holds the private report. Slot 2 caches aggregate career standings.
 const RANK_INTERVAL = 15 * 60_000;
@@ -320,7 +322,7 @@ export async function report(db, now = Date.now(), puzzles = []) {
       COUNT(DISTINCT player) FILTER (WHERE day = ?) AS today, MIN(day) AS since FROM bullet_hell`, days[23], today))?.[0] ?? null;
   // Accounts that still exist, by the Eastern day they were made
   const accounts = (await optional(`SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE created >= ?) AS weekly,
-      COUNT(*) FILTER (WHERE created >= ?) AS today FROM accounts`, boundary(days[23]), boundary(today)))?.[0] ?? null;
+      COUNT(*) FILTER (WHERE created >= ?) AS today FROM accounts WHERE created >= ?`, boundary(days[23]), boundary(today), boundary(ACCOUNTS_SINCE)))?.[0] ?? null;
   // Everyone is counted once, on the last day they played.
   const since = (day, column) => visits.results.reduce((sum, row) => row.day >= day ? sum + row[column] : sum, 0);
   const totals = {

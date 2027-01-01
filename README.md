@@ -266,7 +266,7 @@ The [private dashboard](https://vctdle.org/analytics) uses a one-minute report c
 - **Daily games per player** groups unique browsers by the exact number of puzzles they started or finished on release day. Wins, losses and unfinished attempts count once per puzzle. Archive plays are excluded.
 - **Where visits come from** lists the sites, apps and countries behind the last 7 days of visits, read from Cloudflare Web Analytics.
 - **Shared links** tracks opens, first-time visitors and how many subsequently played. Share tracking began December 24, 2026.
-- **Accounts made** counts new accounts today, in the last 7 days and overall, by Eastern day. Deleted accounts aren't counted.
+- **Accounts made** counts new accounts today, in the last 7 days and since January 1, 2027, by Eastern day. Deleted accounts aren't counted.
 - **Bullet hell players** counts browsers that pressed Play today, in the last 7 days and overall.
 - **Ranked players** shows the current Career standings count and its percentage of all unique players since tracking began. Tied players count individually. Banned and shadowbanned players are excluded.
 - **Puzzle performance** shows the three newest releases by default. Expand the table for all released puzzles. Totals include archive plays, and turns include skips.

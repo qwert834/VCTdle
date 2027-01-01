@@ -736,11 +736,11 @@ test("the dashboard works when visit sources can't be read", async t => {
 });
 
 test("accounts made are counted by Eastern day, and the report works without their table", async () => {
-  const {db,sql} = fixture(), now = Date.parse("2026-12-30T22:00:00Z");
+  const {db,sql} = fixture(), now = Date.parse("2027-01-10T22:00:00Z");
   const boxes = data => [...render(data,[]).match(/Accounts made<\/h2>([\s\S]*?)<\/section>/)[1].matchAll(/<small>(.*?)<\/small><b>(.*?)<\/b>/g)].map(m=>m.slice(1).join(" "));
   assert.deepEqual(boxes(await report(db,now)),["Today 0","Last 7 days 0","Total 0"]);
-  // Eastern days start at 05:00 UTC in winter, and the last 7 days start on December 24.
-  ["2026-12-30 05:00:00","2026-12-30 21:00:00","2026-12-30 04:59:59","2026-12-24 05:00:00","2026-12-24 04:59:59"].forEach((made,i) =>
+  // Eastern days start at 05:00 UTC in winter, and the last 7 days start on January 4. The last one is from December 31, before we count.
+  ["2027-01-10 05:00:00","2027-01-10 21:00:00","2027-01-10 04:59:59","2027-01-04 05:00:00","2027-01-01 05:00:00","2027-01-01 04:59:59"].forEach((made,i) =>
     sql.prepare("INSERT INTO accounts (id,player,created) VALUES (?,?,?)").run("account"+i,"player"+i,made));
   assert.deepEqual(boxes(await report(db,now)),["Today 2","Last 7 days 4","Total 5"]);
   sql.exec("DELETE FROM accounts WHERE id = 'account0'");

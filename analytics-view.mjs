@@ -354,7 +354,7 @@ ${rankedPlayers != null && totals.total ? `<p><b>${rate(rankedPlayers,totals.tot
 <p>Players in the current Career standings with at least five completed puzzles, including archive games. Standings refresh every 15 minutes.</p></section>
 <section id="accounts"><h2>Accounts made</h2>
 ${boxes([["Today",accounts ? number(accounts.today) : "—"],["Last 7 days",accounts ? number(accounts.weekly) : "—"],["Total",accounts ? number(accounts.total) : "—"]])}
-<p>People who signed in with Discord or Google for the first time. Deleted accounts aren't counted.</p></section>
+<p>People who signed in with Discord or Google for the first time, since January 1, 2027. Deleted accounts aren't counted.</p></section>
 <section><h2>Bullet hell players</h2>
 ${boxes([["Today",bulletHell ? number(bulletHell.today) : "—"],["Last 7 days",bulletHell ? number(bulletHell.weekly) : "—"],["All time",bulletHell ? number(bulletHell.total) : "—"]])}
 <p>Browsers that pressed Play in Wingman's bullet hell${bulletHell?.since ? `, counted since ${date(bulletHell.since)}` : ". No one has been counted yet"}. Each counts once per box, however many games it plays.</p></section>
