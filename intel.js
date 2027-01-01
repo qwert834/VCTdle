@@ -141,6 +141,10 @@ window.INTEL = {
     "VCT 2025 Americas Stage 2": {
       logo: "https://owcdn.net/img/640f5ab71dfbb.png",
     },
+    "VCT 2025 Pacific Kickoff": {
+      logo: "https://owcdn.net/img/640f5ae002674.png",
+      place: "Seoul, South Korea", coordinates: "37°34'N, 126°59'E",
+    },
     "VCT 2026 Pacific Kickoff": {
       logo: "https://owcdn.net/img/640f5ae002674.png",
       place: "Seoul, South Korea", coordinates: "37°34'N, 126°59'E",
