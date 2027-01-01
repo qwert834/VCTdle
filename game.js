@@ -702,6 +702,7 @@
     const live = liveDifficulty(puzzle.id, results);
     const level = $("reward-level"), stats = $("reward-stats"), verdict = $("guess-verdict");
     const n = results?.players ?? 0;
+    const note = puzzle.date === "2027-01-01" ? "happy new year!" : null; // shows whatever the results are
     level.classList.toggle("live", Boolean(live));
     level.classList.toggle("waiting", Boolean(results && !live));
     const showCount = n >= SHOW_PLAYER_COUNT_FROM;
@@ -711,13 +712,13 @@
       level.textContent = showCount ? `${live.label} · ${n.toLocaleString()} players` : live.label;
       stats.textContent = `${live.average.toLocaleString()} guesses on average · ${Math.round(100 * live.solvedShare)}% solved it`;
       const off = predicted ? Math.abs(predicted.level - live.level) : null;
-      verdict.textContent = off === 0 ? "BANG!!!" : off >= 2 ? "lol" : "";
+      verdict.textContent = note ?? (off === 0 ? "BANG!!!" : off >= 2 ? "lol" : "");
       return;
     }
     showCardRank(predicted?.level ?? null);
     level.textContent = !predicted ? "Not rated yet" : results ? "Our predicted difficulty until enough players finish" : "Our predicted difficulty";
     stats.textContent = `${n.toLocaleString()} ${n === 1 ? "player has" : "players have"} finished so far`;
-    verdict.textContent = results ? "We'll compare once enough players have finished." : "";
+    verdict.textContent = note ?? (results ? "We'll compare once enough players have finished." : "");
   }
 
   // While the card is open, check for new results every 10 seconds.
