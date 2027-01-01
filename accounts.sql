@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS accounts (
   id TEXT PRIMARY KEY,
   player TEXT NOT NULL UNIQUE,
   claimed INTEGER NOT NULL DEFAULT 0,
-  name TEXT COLLATE NOCASE UNIQUE,
+  name TEXT COLLATE NOCASE, -- several accounts can have the same one
   board INTEGER NOT NULL DEFAULT 0 CHECK (board IN (-1, 0, 1)),
   picture TEXT, -- an agent in intel.js
   banner TEXT, -- a map in intel.js

@@ -127,16 +127,14 @@ test("an account made with Discord starts with the username, which its owner can
   await who.post("/api/account", { name: null });
   await who.signIn("discord", "1");
   assert.equal((await who.me()).name, null);
-  // Usernames that don't fit our rules are trimmed.
-  assert.equal((await made("2", "__dot..and___line_")).name, "dot.and_line");
-  assert.equal((await made("3", "abcdefghijklmnopqrs_tuvwxyz")).name, "abcdefghijklmnopqrs");
+  assert.equal((await made("2", "__dot.and___line_")).name, "__dot.and___line_");
+  assert.equal((await made("3", "abcdefghijklmnopqrs_tuvwxyz")).name, "abcdefghijklmnopqrs_"); // cut to 20
+  for (const [id, username] of [["7", "__"], ["8", "vctdle"]]) assert.equal((await made(id, username)).name, username);
   // Without a usable one, they can still sign in and pick a name.
-  for (const [id, bad] of [["4", "ab"], ["5", "vctdle_staff"], ["6", "__.__"], ["7", "f.u.c.k.you"], ["8", "abcdefghijklmnopqrs_vctdle"]]) {
+  for (const [id, bad] of [["4", "__sh1t__"], ["5", "f.u.c.k.you"], ["6", "abcdefghijklmnopq_fuck"]]) {
     assert.equal((await made(id, bad)).name, null, bad);
   }
-  const second = await made("9", "Dot.And_Line"); // someone has it
-  assert.equal(second.name, null);
-  assert.equal((await second.who.post("/api/account", { name: "Another one" })).status, 200);
+  assert.equal((await made("9", "__dot.and___line_")).name, "__dot.and___line_"); // even if someone else has it
   // Google's name isn't used, and connecting Discord later doesn't add one.
   const google = await made("10", "from_discord", "google");
   assert.equal(google.name, null);
@@ -411,26 +409,28 @@ test("nobody can send results for someone's account, and guests are not affected
   assert.equal(await refused({ ...mine, more: "x".repeat(1024 * 1024) }), 400); // too big to check whose it is
 });
 
-test("public names are checked and unique, and moderation sticks", async t => {
+test("public names are checked, can be shared, and moderation sticks", async t => {
   const { env, sql } = fixture(t);
   const a = visitor(env), b = visitor(env);
   await a.signIn("discord", "1");
   await b.signIn("discord", "2");
   const set = async (who, body) => (await who.post("/api/account", body)).status;
-  for (const name of ["", "ab", "x".repeat(21), " - ", "a  b", "<b>hi</b>", "VCTdle team", "admin", "Admin1", "Riot", "R1ot", "Riot Support", "RiotSupport", "riotstaff", "Riot Games", "Anonymous", "Sh1t", "a\u200bbc", 5]) assert.equal(await set(a, { name, board: true }), 400, String(name));
+  for (const name of ["", " ", "   ", "x".repeat(21), "_".repeat(21), "a" + " ".repeat(19) + "b", "a\tb", "<b>hi</b>", "Sh1t", "__sh1t__", "-f-u-c-k-", "a\u200bbc", 5]) assert.equal(await set(a, { name, board: true }), 400, String(name));
   assert.equal(await set(a, { board: true }), 200); // Anonymous can be off before there is a name
   assert.equal(await set(a, { name: "Demo One", board: true }), 200);
-  assert.equal(await set(b, { name: "demo one", board: true }), 409);
-  for (const name of ["Patriot", "Chariot", "Riotous"]) assert.equal(await set(b, { name, board: false }), 200, name);
+  assert.equal(await set(b, { name: "Demo One", board: true }), 200); // someone else has it too
+  assert.deepEqual([(await a.me()).name, (await b.me()).name], ["Demo One", "Demo One"]);
+  assert.equal(await set(b, { name: "  a   b  c " }), 200);
+  assert.equal((await b.me()).name, "a   b  c"); // spaces inside stay, and the ends are trimmed
+  for (const name of ["a", "7", "é", "ab", "a_b", "_", ".", "-", "...", "- _ -", "__a..", "_".repeat(20), "x".repeat(20), "admin", "Riot Games", "VCTdle", "Anonymous"]) assert.equal(await set(b, { name, board: false }), 200, name);
   assert.equal(await set(b, { name: "Zoë_2", board: false }), 200);
-  // Clearing a name frees it for someone else.
   assert.equal(await set(b, { name: null, board: true }), 200);
   assert.deepEqual([(await b.me()).name, (await b.me()).board], [null, true]);
-  const c = visitor(env);
-  await c.signIn("discord", "3");
-  assert.equal(await set(c, { name: "Zoë_2", board: true }), 200);
-  sql.exec("UPDATE accounts SET board = -1, name = NULL WHERE name = 'Demo One'");
+  // Removing someone goes by id, as in the README, so that others with the same name stay.
+  assert.equal(await set(b, { name: "Demo One", board: true }), 200);
+  sql.prepare("UPDATE accounts SET board = -1, name = NULL WHERE id = ?").run((await a.me()).id);
   assert.equal((await a.me()).removed, true);
+  assert.deepEqual([(await b.me()).name, (await b.me()).removed], ["Demo One", false]);
   assert.equal(await set(a, { name: "Demo Two", board: true }), 403);
   await set(a, { name: "Demo Two", board: false });
   assert.equal((await a.me()).removed, true);
@@ -719,7 +719,7 @@ test("account paths don't swallow the rest of the API", () => {
 });
 
 const play = (who, letter, misses) => who.sync({ ...(letter && { player: browser(letter) }), games: puzzles.map(p => ({ puzzle: p.id, game: win(p.id, misses) })) });
-const REMOVE = "UPDATE accounts SET board = -1, name = NULL WHERE name = ?"; // from the README
+const REMOVE = "UPDATE accounts SET board = -1, name = NULL WHERE name = ?"; // the README uses the id, as names can be shared
 const refresh = sql => { sql.exec("DELETE FROM saved_report"); forgetLeaderboard(); };
 const boardOf = async who => (await who.send("/api/leaderboard")).json();
 const guestResults = (sql, player, guesses) => {

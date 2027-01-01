@@ -166,10 +166,8 @@ async function finish(request, env, provider) {
     // If two tabs sign in for the first time at once, the first identity stands and the other account isn't made.
     await db.batch([
       db.prepare("INSERT OR IGNORE INTO identities (provider, subject, account) VALUES (?, ?, ?)").bind(provider, subject, id),
-      db.prepare("INSERT INTO accounts (id, player, board) SELECT ?1, ?2, 1 WHERE EXISTS (SELECT 1 FROM identities WHERE account = ?1)")
-        .bind(id, randomPlayer()),
-      // Stays without a name if someone already has this one.
-      db.prepare("UPDATE OR IGNORE accounts SET name = ? WHERE id = ?").bind(nameFrom(username), id),
+      db.prepare("INSERT INTO accounts (id, player, board, name) SELECT ?1, ?2, 1, ?3 WHERE EXISTS (SELECT 1 FROM identities WHERE account = ?1)")
+        .bind(id, randomPlayer(), nameFrom(username)),
     ]);
     account = await accountOf();
   }
@@ -205,23 +203,17 @@ async function describe(account, env) {
   };
 }
 
-const NAME = /^[\p{L}\p{N}](?:[\p{L}\p{N}]|[ ._-](?=[\p{L}\p{N}])){1,18}[\p{L}\p{N}]$/u;
-const RESERVED = /vctdle|riot ?games|^admin|^(anonymous|moderator|valorant|isotopichero|mylifeisamovie)$/i;
-// Riot as a word of its own, or in front of a job there, so Patriot and Chariot are fine
-const RIOT = /(?<!\p{L})r[i1l][o0]t(?!\p{L})|(?<!\p{L})r[i1l][o0]t(?:games|support|staff|employee|admin|mod|dev|official)/iu;
-const reserved = name => RESERVED.test(name) || RIOT.test(name.replace(/(\p{Ll})(?=\p{Lu})/gu, "$1 "));
-
+// 1 to 20 letters, numbers, dots, dashes and underscores. Spaces can go in between, but a name can't be blank.
+const NAME = /^(?=.{1,20}$)[\p{L}\p{N}._-]+(?: +[\p{L}\p{N}._-]+)*$/u;
 // Why a name can't be used, if it can't
-const nameProblem = name => !NAME.test(name) ? "Use 3 to 20 letters or numbers. Single spaces, dots, dashes and underscores can go in between."
-  : reserved(name) ? "That name is reserved. Pick another one."
+const nameProblem = name => !NAME.test(name) ? "Use 1 to 20 letters, numbers, dots, dashes or underscores. Spaces can go in between."
   : offensive(name) ? "That name isn't allowed. Pick another one." : null;
 
-// A Discord username made to fit our rules: it can be longer, start or end with a dot or underscore, or have several in
-// a row. Null if it still can't be used, and then they pick a name themselves.
+// A Discord username as a name, cut to 20 characters. Null if it can't be used, and then they pick a name themselves.
 function nameFrom(username) {
   if (typeof username !== "string") return null;
-  const name = username.normalize("NFKC").replace(/([ ._-])[ ._-]+/g, "$1").replace(/^[ ._-]/, "").slice(0, 20).replace(/[ ._-]$/, "");
-  return nameProblem(name) || reserved(username) || offensive(username) ? null : name; // cutting it can't hide a bad word
+  const name = username.normalize("NFKC").slice(0, 20);
+  return nameProblem(name) || offensive(username) ? null : name; // cutting it can't hide a bad word
 }
 
 // The agent and map someone picked. The page looks them up in intel.js and ignores any it doesn't know.
@@ -239,13 +231,8 @@ async function update(account, body, env) {
     const error = nameProblem(clean);
     if (error) return json({ error }, 400);
   }
-  try {
-    await env.RESULTS.prepare("UPDATE accounts SET name = ?, board = CASE board WHEN -1 THEN -1 ELSE ? END, picture = ?, banner = ? WHERE id = ?")
-      .bind(clean, Number(board), picture, banner, account.id).run();
-  } catch (error) {
-    if (/UNIQUE/i.test(String(error?.message))) return json({ error: "Someone already has that name." }, 409);
-    throw error;
-  }
+  await env.RESULTS.prepare("UPDATE accounts SET name = ?, board = CASE board WHEN -1 THEN -1 ELSE ? END, picture = ?, banner = ? WHERE id = ?")
+    .bind(clean, Number(board), picture, banner, account.id).run();
   forgetLeaderboard(); // so that they see their own change
   return json(await describe({ ...account, name: clean, picture, banner, board: account.board === -1 ? -1 : Number(board) }, env));
 }

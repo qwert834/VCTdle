@@ -308,7 +308,7 @@ section>.stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px
 .sources span{overflow-wrap:anywhere;min-width:0}.sources li b{color:white;font-weight:normal}.sources i{grid-column:1/-1;height:8px;border-radius:0 4px 4px 0;background:#52e2ca}
 @media(max-width:660px){.sources{grid-template-columns:1fr}}
 :is(#appeals,#reviews){scroll-margin-top:16px}.appeals{list-style:none;margin:0;padding:0}.appeals li{margin-top:14px;padding:14px 16px;background:#0b1218}
-.appeals blockquote{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}.appeals form{display:flex;gap:8px;margin-top:12px}
+.appeals .line b{white-space:pre-wrap;overflow-wrap:anywhere}.appeals blockquote{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}.appeals form{display:flex;gap:8px;margin-top:12px}
 .appeals button{font:inherit;padding:7px 14px;border:0;background:#293947;color:white;cursor:pointer}.appeals button:hover{background:#425260}
 .card nav{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}
 </style>

@@ -382,14 +382,31 @@
   };
   $("home-play").addEventListener("click", render, { once: true });
 
-  // A name that is too wide for the button gets smaller letters.
-  function fitName() {
-    const name = $("me-name");
-    name.style.removeProperty("--fit");
-    if (name.scrollWidth > name.clientWidth) name.style.setProperty("--fit", Math.floor(98 * name.clientWidth / name.scrollWidth) / 100);
+  // A name that is too long for its place gets smaller letters, down to a size that is still readable. After that it ends
+  // in "…" where there is one line, and takes more lines elsewhere. Each has its lines and its smallest size.
+  const FITS = [["#me-name", 1, 0.6], ["#home-me-name", 1, 0.7], ["#mobile-me-name", 1, 0.8], ["#profile-name, .look-name", 2, 0.5], [".board-name strong", 2, 0.7]];
+  function fitNames() {
+    for (const [names, lines, least] of FITS) {
+      let long = [...document.querySelectorAll(names)];
+      for (const name of long) name.style.removeProperty("--fit");
+      for (let size = 95; size >= 100 * least; size -= 5) {
+        long = long.filter(name => lines === 1 ? name.scrollWidth > name.clientWidth
+          : name.offsetHeight > lines * parseFloat(getComputedStyle(name).lineHeight) + 1);
+        if (!long.length) break;
+        for (const name of long) name.style.setProperty("--fit", size / 100);
+      }
+    }
   }
-  new ResizeObserver(fitName).observe($("me-name").parentElement);
-  document.fonts.ready.then(fitName);
+  // Runs when a place opens or changes width, but not when the names change its height.
+  const widths = new WeakMap();
+  const places = new ResizeObserver(changes => {
+    const changed = changes.filter(({ target, contentRect: { width } }) => widths.get(target) !== width);
+    for (const { target, contentRect } of changed) widths.set(target, contentRect.width);
+    if (changed.length) fitNames();
+  });
+  for (const id of ["me-name", "home-me-name", "mobile-me-name", "profile-name"]) places.observe($(id).parentElement);
+  for (const id of ["look-preview", "board-list"]) places.observe($(id));
+  document.fonts.ready.then(fitNames);
 
   // The page itself says so when a sign-in has ended, because games are only saved here from then on.
   let dismissed = false;
@@ -402,7 +419,7 @@
       say(signedIn ? me.name || "Player" : "Guest", "me-name");
       say($("me-name").textContent, "home-me-name");
       say($("me-name").textContent, "mobile-me-name");
-      fitName();
+      fitNames();
       say(signedIn ? me.name || "No name yet" : "Guest", "profile-name");
     }
     $("profile-name").hidden = !providers.length;
@@ -475,6 +492,7 @@
     dress(preview, look);
     preview.querySelector("img:not(.picture, .banner-art)").src = $("career-emblem").src;
     preview.querySelector("strong").textContent = $("profile-name").textContent;
+    fitNames();
     for (const button of document.querySelectorAll(".look-choices button")) {
       button.setAttribute("aria-pressed", String((look[button.dataset.part] ?? "") === button.value));
     }
@@ -680,6 +698,7 @@
         if (i + 1 === you) row.setAttribute("aria-current", "true");
         return row;
       }));
+      fitNames();
       say(players.length ? "" : "Nobody is Radiant yet. You could be the first.", "board-note");
       if (!me.removed) {
         say(you ? `You're #${you} of ${total} Radiant ${total === 1 ? "player" : "players"}${visible ? "" : ", as Anonymous"}`
