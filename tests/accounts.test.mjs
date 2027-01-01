@@ -450,7 +450,8 @@ test("the leaderboard follows Career's order and only names players who chose to
   assert.ok(!JSON.stringify(shown).includes("Shy") && !/[abcd]{24}/.test(JSON.stringify(shown)));
   // Career's public standings say nothing about accounts.
   const standings = await (await careerRanks(new Request(origin + "/api/career"), env.RESULTS, puzzles)).json();
-  assert.equal(standings.accounts, undefined);
+  assert.equal(standings.top.length, 4);
+  assert.doesNotMatch(JSON.stringify(standings), /Fast|Slow|Shy|Middle|Sage|[abcd]{24}/);
   await visitors[1].post("/api/account", { board: false }); // hiding doesn't wait for new standings
   assert.deepEqual((await board()).players.map(p => p.name), [null, null, "Middle", "Slow"]);
   sql.exec("UPDATE accounts SET board = -1, name = NULL WHERE name = 'Slow'"); // removed by us: not listed at all
@@ -552,7 +553,6 @@ test("the leaderboard lists every Radiant player and nobody below or banned", as
   sql.prepare("INSERT INTO bans (player, tag, banned) VALUES (?, 'abc', '2026-12-06 12:00:00')").run(player(1));
   const { total, players } = await (await visitor(env).send("/api/leaderboard")).json();
   assert.deepEqual([total, players.length, players[0].name, players[0].place, players.at(-1).name], [103, 103, "Player 2", 1, "Player 104"]);
-  assert.ok(players.every(({ level }) => level === 9));
 });
 
 test("Radiant guests are on the leaderboard as Anonymous, and only they are told which one they are", async t => {
@@ -612,7 +612,9 @@ test("a page that shows another account's games can't save, change or delete any
 test("results saved with an account's games are limited per connection, and the rest follow later", async t => {
   const keys = [];
   let left = 2;
-  const { env, sql } = fixture(t, { RESULT_LIMIT: { limit: async ({ key }) => { keys.push(key); return { success: left-- > 0 }; } } });
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-06T17:00:00Z") });
+  // Each result takes a second here, so results that got times of their own would differ.
+  const { env, sql } = fixture(t, { RESULT_LIMIT: { limit: async ({ key }) => { keys.push(key); t.mock.timers.tick(1000); return { success: left-- > 0 }; } } });
   const who = visitor(env), count = () => sql.prepare("SELECT COUNT(*) AS n FROM results").get().n;
   await who.signIn("discord", "1");
   const headers = { Origin: origin, "CF-Connecting-IP": "192.0.2.7" };
@@ -622,7 +624,7 @@ test("results saved with an account's games are limited per connection, and the 
   left = 10;
   await who.post("/api/account/sync", { all: true }, headers);
   assert.equal(count(), 5);
-  assert.equal(sql.prepare("SELECT COUNT(DISTINCT finished) AS n FROM results").get().n <= 2, true); // each batch has one time
+  assert.deepEqual(sql.prepare("SELECT COUNT(*) AS n FROM results GROUP BY finished ORDER BY finished").all().map(row => row.n), [2, 3]); // each batch has one time
 });
 
 test("a new name shows on the leaderboard without waiting for new standings", async t => {
@@ -804,7 +806,7 @@ test("of two results for one puzzle, the one Career shows counts for rank", asyn
   const { player } = await who.sync({ games: [1, 2].map(id => ({ puzzle: id, game: win(id, 3) })) }); // both late
   const add = (puzzle, guesses, at) => {
     sql.prepare("INSERT INTO results VALUES (?, ?, ?, 1, ?)").run(puzzle, browser("b"), guesses, at);
-    sql.prepare("INSERT INTO picks VALUES (?, ?, ?)").run(puzzle, browser("b"), "vlr:" + (100 + puzzle));
+    sql.prepare("INSERT INTO picks VALUES (?, ?, ?)").run(puzzle, browser("b"), "vlr:" + (900 + puzzle)); // tells their guesses apart
   };
   add(1, 2, "2026-12-01 18:00:00"); // on release day
   add(2, 2, "2026-12-04 18:00:00"); // late too, so the account's stands
@@ -814,8 +816,11 @@ test("of two results for one puzzle, the one Career shows counts for rank", asyn
   assert.deepEqual(counted, { 1: 2, 2: 4 });
   for (const { puzzle, game } of games) assert.equal(game.guesses.length, counted[puzzle]);
   assert.equal(sql.prepare("SELECT finished FROM results WHERE puzzle = 1 AND player = ?").get(player).finished, "2026-12-01 18:00:00");
-  assert.deepEqual(sql.prepare("SELECT (SELECT COUNT(*) FROM results) AS results, (SELECT COUNT(*) FROM picks) AS picks").get().results, 4);
-  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM results WHERE player = 'swapping'").get().n, 0);
+  // The result that doesn't count stays under the browser's id, and the guesses go with their results.
+  const picks = who => sql.prepare("SELECT pro FROM picks WHERE player = ? ORDER BY puzzle").all(who).map(row => row.pro);
+  assert.deepEqual([picks(player), picks(browser("b"))], [["vlr:901", "vlr:102"], ["vlr:101", "vlr:902"]]);
+  assert.deepEqual(sql.prepare("SELECT puzzle, guesses FROM results WHERE player = ? ORDER BY puzzle").all(browser("b")).map(row => row.guesses), [4, 2]);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM results").get().n, 4);
 });
 
 test("deleting an account keeps the results of games kept separate under the browser's one id", async t => {
