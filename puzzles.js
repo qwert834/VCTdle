@@ -25,6 +25,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 175,
+    matchId: "232729", round: 3,
+    date: "2027-02-25",
+    title: "Ace on Bind",
+    event: "VCT 2023 Americas Last Chance Qualifier",
+    player: { id: "2610", name: "Klaus", team: "KRÜ Esports", region: "Americas", country: "Argentina", role: "Initiator" },
+    agent: "Skye", map: "Bind", still: "stills/175.jpg",
+    clip: { file: "clips/batch 2/clip-175.mp4", reveal: "clips/batch 2/clip-175-unblurred.mp4", start: 0, end: 8.6, censored: true },
+    summary: "Klaus got an ace in round 3 for KRÜ Esports against MIBR on Bind, VCT 2023 Americas Last Chance Qualifier.",
+    stats: [["ACS", "204"], ["K:D", "1.09"], ["ADR", "124.7"], ["Most kills", "22"]],
+    prediction: "Immortal",
+  },
+  {
     id: 174,
     matchId: "670464", round: 15,
     date: "2027-02-24",
