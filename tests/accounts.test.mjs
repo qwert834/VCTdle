@@ -34,16 +34,16 @@ function fixture(t, extra = {}) {
   };
   const env = { RESULTS: db, SCHEDULE: { firstDay: "2026-12-01", puzzles }, DISCORD_CLIENT_ID: "d-id", DISCORD_CLIENT_SECRET: "d-secret",
     GOOGLE_CLIENT_ID: "g-id", GOOGLE_CLIENT_SECRET: "g-secret", ...extra };
-  const calls = [];
+  const calls = [], usernames = {}; // usernames on Discord, by id
   // The code stands for the user who agreed.
   t.mock.method(globalThis, "fetch", async (url, { body, headers } = {}) => {
     calls.push({ url: String(url), body, headers });
     if (String(url).endsWith("/token")) return Response.json({ access_token: body.get("code") });
     const id = headers.Authorization.slice(7);
     if (id === "broken") return new Response("", { status: 500 });
-    return Response.json(String(url).includes("discord") ? { id, username: "secretname", email: "x@example.test" } : { sub: id });
+    return Response.json(String(url).includes("discord") ? { id, username: usernames[id], global_name: "secretname", email: "x@example.test" } : { sub: id, name: "secretname" });
   });
-  return { sql, env, calls };
+  return { sql, env, calls, usernames };
 }
 
 // Radiant needs 5 finishes on release day, and the leaderboard only lists Radiant players.
@@ -80,7 +80,7 @@ test("accounts stay hidden until a provider has both its secrets", async t => {
   assert.equal((await send("/api/auth/google")).status, 404);
 });
 
-test("signing in uses state and PKCE, keeps only the provider's id, and works again later", async t => {
+test("signing in uses state and PKCE, doesn't keep the display name or email, and works again later", async t => {
   const { env, sql, calls } = fixture(t);
   const a = visitor(env);
   const start = await a.send("/api/auth/discord?puzzle=3");
@@ -106,6 +106,42 @@ test("signing in uses state and PKCE, keeps only the provider's id, and works ag
   assert.equal((await b.me()).id, id);
   await b.signIn("google", "42"); // the same id at another provider is someone else
   assert.notEqual((await b.me()).id, id);
+});
+
+test("an account made with Discord starts with the username, which its owner can change or remove", async t => {
+  const { env, usernames } = fixture(t);
+  const made = async (id, username, provider = "discord") => {
+    if (username) usernames[id] = username;
+    const who = visitor(env);
+    await who.signIn(provider, id);
+    return { who, name: (await who.me()).name };
+  };
+  const { who, name } = await made("1", "tenz_fan.22");
+  assert.equal(name, "tenz_fan.22");
+  assert.equal((await who.me()).board, true);
+  // Signing in again keeps what they chose, whatever Discord says now.
+  await who.post("/api/account", { name: "My pick" });
+  usernames[1] = "renamed";
+  await who.signIn("discord", "1");
+  assert.equal((await who.me()).name, "My pick");
+  await who.post("/api/account", { name: null });
+  await who.signIn("discord", "1");
+  assert.equal((await who.me()).name, null);
+  // Usernames that don't fit our rules are trimmed.
+  assert.equal((await made("2", "__dot..and___line_")).name, "dot.and_line");
+  assert.equal((await made("3", "abcdefghijklmnopqrs_tuvwxyz")).name, "abcdefghijklmnopqrs");
+  // Without a usable one, they can still sign in and pick a name.
+  for (const [id, bad] of [["4", "ab"], ["5", "vctdle_staff"], ["6", "__.__"], ["7", "f.u.c.k.you"], ["8", "abcdefghijklmnopqrs_vctdle"]]) {
+    assert.equal((await made(id, bad)).name, null, bad);
+  }
+  const second = await made("9", "Dot.And_Line"); // someone has it
+  assert.equal(second.name, null);
+  assert.equal((await second.who.post("/api/account", { name: "Another one" })).status, 200);
+  // Google's name isn't used, and connecting Discord later doesn't add one.
+  const google = await made("10", "from_discord", "google");
+  assert.equal(google.name, null);
+  await google.who.signIn("discord", "10", "?link");
+  assert.deepEqual((({ name, linked }) => [name, linked])(await google.who.me()), [null, ["discord", "google"]]);
 });
 
 test("forged, cancelled, failed and mixed-up callbacks sign nobody in", async t => {

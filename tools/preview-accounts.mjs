@@ -38,7 +38,7 @@ for (const [name, provider] of Object.entries(PROVIDERS)) {
 }
 globalThis.fetch = async (url, { body, headers } = {}) => {
   if (url === "pretend:token") return Response.json({ access_token: body.get("code") });
-  if (url === "pretend:user") return Response.json({ id: headers.Authorization.slice(7) });
+  if (url === "pretend:user") return Response.json({ id: headers.Authorization.slice(7), username: "pretend_user" + headers.Authorization.slice(7) });
   throw new Error("The preview has no internet access");
 };
 

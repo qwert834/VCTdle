@@ -8,11 +8,13 @@ import "./rules.js";
 
 const { mergeGames, normalize } = globalThis.VCTRules;
 
-// We only ask who someone is, and only keep the id. Not their name, email or picture.
+// We only ask who someone is, and only keep the id. A new account also starts with the Discord username as its public name.
+// Not their email, picture or Google name.
 export const PROVIDERS = {
   discord: {
     authorize: "https://discord.com/oauth2/authorize", token: "https://discord.com/api/oauth2/token",
     user: "https://discord.com/api/users/@me", scope: "identify", subject: user => user.id,
+    username: user => user.username,
   },
   google: {
     authorize: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token",
@@ -104,9 +106,9 @@ async function start(request, env, provider) {
   } });
 }
 
-// Who the provider says this is. The access token is used once, here, and never saved.
-async function subjectOf(provider, { id, secret }, code, verifier, redirect) {
-  const { token, user, subject } = PROVIDERS[provider];
+// Who the provider says this is, and their username if we use it. The access token is used once, here, and never saved.
+async function userOf(provider, { id, secret }, code, verifier, redirect) {
+  const { token, user, subject, username } = PROVIDERS[provider];
   const signal = AbortSignal.timeout(10_000);
   const granted = await fetch(token, {
     method: "POST", signal, headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
@@ -120,9 +122,9 @@ async function subjectOf(provider, { id, secret }, code, verifier, redirect) {
     Authorization: "Bearer " + access_token, "User-Agent": "VCTdle (https://vctdle.org, 1.0)",
   } });
   if (!found.ok) throw new Error(`${provider} user: HTTP ${found.status}`);
-  const value = subject(await found.json());
+  const person = await found.json(), value = subject(person);
   if (typeof value !== "string" || !/^[\w-]{1,255}$/.test(value)) throw new Error(`${provider} user: no id`);
-  return value;
+  return { subject: value, username: username?.(person) };
 }
 
 async function finish(request, env, provider) {
@@ -137,9 +139,9 @@ async function finish(request, env, provider) {
   if (url.searchParams.get("error") === "access_denied") return done("cancelled");
   const code = url.searchParams.get("code");
   if (!code) return done("failed");
-  let subject;
+  let subject, username;
   try {
-    subject = await subjectOf(provider, keysOf(env, provider), code, verifier, `${url.origin}/api/auth/${provider}/callback`);
+    ({ subject, username } = await userOf(provider, keysOf(env, provider), code, verifier, `${url.origin}/api/auth/${provider}/callback`));
   } catch (error) {
     console.error("Sign-in: " + error.message);
     return done("failed");
@@ -166,6 +168,8 @@ async function finish(request, env, provider) {
       db.prepare("INSERT OR IGNORE INTO identities (provider, subject, account) VALUES (?, ?, ?)").bind(provider, subject, id),
       db.prepare("INSERT INTO accounts (id, player, board) SELECT ?1, ?2, 1 WHERE EXISTS (SELECT 1 FROM identities WHERE account = ?1)")
         .bind(id, randomPlayer()),
+      // Stays without a name if someone already has this one.
+      db.prepare("UPDATE OR IGNORE accounts SET name = ? WHERE id = ?").bind(nameFrom(username), id),
     ]);
     account = await accountOf();
   }
@@ -207,6 +211,19 @@ const RESERVED = /vctdle|riot ?games|^admin|^(anonymous|moderator|valorant|isoto
 const RIOT = /(?<!\p{L})r[i1l][o0]t(?!\p{L})|(?<!\p{L})r[i1l][o0]t(?:games|support|staff|employee|admin|mod|dev|official)/iu;
 const reserved = name => RESERVED.test(name) || RIOT.test(name.replace(/(\p{Ll})(?=\p{Lu})/gu, "$1 "));
 
+// Why a name can't be used, if it can't
+const nameProblem = name => !NAME.test(name) ? "Use 3 to 20 letters or numbers. Single spaces, dots, dashes and underscores can go in between."
+  : reserved(name) ? "That name is reserved. Pick another one."
+  : offensive(name) ? "That name isn't allowed. Pick another one." : null;
+
+// A Discord username made to fit our rules: it can be longer, start or end with a dot or underscore, or have several in
+// a row. Null if it still can't be used, and then they pick a name themselves.
+function nameFrom(username) {
+  if (typeof username !== "string") return null;
+  const name = username.normalize("NFKC").replace(/([ ._-])[ ._-]+/g, "$1").replace(/^[ ._-]/, "").slice(0, 20).replace(/[ ._-]$/, "");
+  return nameProblem(name) || reserved(username) || offensive(username) ? null : name; // cutting it can't hide a bad word
+}
+
 // The agent and map someone picked. The page looks them up in intel.js and ignores any it doesn't know.
 const ART = /^[a-z][a-z/ ]{1,19}$/i;
 
@@ -219,9 +236,8 @@ async function update(account, body, env) {
   if (name === null) clean = null; // taken away: listed as Anonymous
   else if (name !== undefined) {
     clean = typeof name === "string" ? name.normalize("NFKC").trim() : "";
-    if (!NAME.test(clean)) return json({ error: "Use 3 to 20 letters or numbers. Single spaces, dots, dashes and underscores can go in between." }, 400);
-    if (reserved(clean)) return json({ error: "That name is reserved. Pick another one." }, 400);
-    if (offensive(clean)) return json({ error: "That name isn't allowed. Pick another one." }, 400);
+    const error = nameProblem(clean);
+    if (error) return json({ error }, 400);
   }
   try {
     await env.RESULTS.prepare("UPDATE accounts SET name = ?, board = CASE board WHEN -1 THEN -1 ELSE ? END, picture = ?, banner = ? WHERE id = ?")
