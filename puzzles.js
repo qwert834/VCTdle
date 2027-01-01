@@ -25,6 +25,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 176,
+    matchId: "303087", round: 12,
+    date: "2027-02-26",
+    title: "1v3 clutch on Sunset",
+    event: "VCT 2024 Americas Kickoff",
+    player: { id: "1533", name: "Derrek", team: "Evil Geniuses", region: "Americas", country: "United States", role: "Initiator" },
+    agent: "Fade", map: "Sunset", still: "stills/176.jpg",
+    clip: { file: "clips/batch 2/clip-176.mp4", reveal: "clips/batch 2/clip-176-unblurred.mp4", start: 0, end: 14.9, censored: true },
+    summary: "Derrek got four kills and won a 1v3 in round 12 for Evil Geniuses against LOUD on Sunset, VCT 2024 Americas Kickoff.",
+    stats: [["ACS", "215"], ["K:D", "1.11"], ["ADR", "140.2"], ["Most kills", "22"]],
+    prediction: "Ascendant",
+  },
+  {
     id: 175,
     matchId: "232729", round: 3,
     date: "2027-02-25",
