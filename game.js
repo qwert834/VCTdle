@@ -1072,7 +1072,7 @@
     const saves = careerSaves();
     const s = rules.stats(released, today, p => saves.get(p));
     const scores = ["numbers", "history-numbers"].map(id => {
-      showNumbers(id, [["Played", s.played], ["+/- vs. Average", "—"], ["Daily streak", s.streak], ["Best streak", s.best]]);
+      showNumbers(id, [["Played", s.played], ["+/- vs. Average", "—"], ["Daily streak", s.streak], ["Daily puzzles", s.daily]]);
       const tile = $(id).children[1];
       tile.title = "Your guesses minus the puzzle average. Giving up scores at least +5. Lower is better.";
       return tile.querySelector("strong");

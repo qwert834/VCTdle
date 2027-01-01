@@ -46,7 +46,7 @@ Your displayed **+/−** is the average of your puzzle scores. For rank, subtrac
 
 **Top X%** is 100 minus the percentage of ranked browsers with a strictly higher, worse score, rounded up (to one decimal inside the top 1%). **Radiant** is the top 500 by score who also finished 70% of released puzzles and 5 on their release day (`RADIANT` in [rules.js](rules.js)). Everyone else is split by nine equal percentile bands from Iron up, and the top two bands are both Immortal. Radiant players see their exact placement beside their rank. Tied scores go to whoever finished more puzzles on release day, then to whoever reached the score first. Standings refresh about every 15 minutes. The Worker uses the Eastern date when it receives a finish, so delayed submissions can differ from local history.
 
-**Played** counts daily and archive wins and defeats. **Daily Streak** and **Best Streak** track release-day wins. Solve on consecutive Eastern dates to build a streak. An archive win cannot repair a missed day.
+**Played** counts daily and archive wins and defeats. **Daily Puzzles** counts only those finished on their release day, won or lost. **Daily Streak** tracks release-day wins. Solve on consecutive Eastern dates to build a streak. An archive win cannot repair a missed day.
 
 Every completed puzzle counts toward rank, including games played before a previous rank reset.
 
