@@ -587,7 +587,10 @@ test("the leaderboard lists every Radiant player and nobody below or banned", as
     sql.prepare("INSERT INTO accounts (id, player, name, board) VALUES (?, ?, ?, 1)").run("a" + i, player(i), "Player " + i);
   }
   sql.prepare("INSERT INTO bans (player, tag, banned) VALUES (?, 'abc', '2026-12-06 12:00:00')").run(player(1));
-  const { total, players } = await (await visitor(env).send("/api/leaderboard")).json();
+  // Total Players has all of them, and whoever started a puzzle without finishing it, once each.
+  sql.prepare("INSERT INTO starts VALUES (?, ?, '2026-12-06 12:00:00'), (?, ?, '2026-12-06 12:00:00')").run(1, player(2), 1, player(105));
+  const { total, everyone, players } = await (await visitor(env).send("/api/leaderboard")).json();
+  assert.equal(everyone, 106);
   assert.deepEqual([total, players.length, players[0].name, players[0].place, players.at(-1).name], [103, 103, "Player 2", 1, "Player 104"]);
 });
 

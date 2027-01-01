@@ -31,7 +31,7 @@
   <link rel="preload" href="fonts/DINish-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js?v=3"></script>
   <script>if (location.hash) document.documentElement.classList.add("no-home");</script>
-  <link rel="stylesheet" href="style.css?v=233">
+  <link rel="stylesheet" href="style.css?v=234">
   <link rel="stylesheet" href="player.css?v=12">
 </head>
 <body>
@@ -636,7 +636,12 @@
       <button type="button" class="pill" id="board-back" data-opens="stats"><span aria-hidden="true">‹&nbsp;</span>Back</button>
       <button aria-label="Close leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20"/></svg></button>
     </form>
-    <h2 id="leaderboard-title" tabindex="-1" autofocus>Leaderboard</h2>
+    <div class="board-title">
+      <h2 id="leaderboard-title" tabindex="-1" autofocus>Leaderboard</h2>
+      <button type="button" class="rank-help" aria-label="Who is on the leaderboard" aria-describedby="board-tip">?</button>
+      <div id="board-tip" class="rank-tip" role="tooltip" hidden>All Radiants are shown on the leaderboard.</div>
+    </div>
+    <p id="board-total"></p>
     <div class="board-head" aria-hidden="true"><span>Rank</span><span>Player</span><span>Played</span></div>
     <p id="board-note" role="status"></p>
     <ol id="board-list"></ol>
@@ -752,7 +757,7 @@
   <script src="player.js?v=14"></script>
   <script src="wheel.js?v=6"></script>
   <script src="game.js?v=139"></script>
-  <script src="account.js?v=24"></script>
+  <script src="account.js?v=25"></script>
   <script src="bullethell.js?v=96"></script>
   <!-- Counts visits with Cloudflare Web Analytics. The token only says which site it is, so it isn't a secret. -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "769ac079d7ba4d85b17c465a1884be00"}'></script>

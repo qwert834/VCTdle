@@ -447,7 +447,7 @@ async function standings(env) {
     .filter(({ owner }) => !(owner?.board < 0)) // removed by us just now
     .map(({ owner, ...row }) => ({ ...row, id: owner?.id ?? null, name: owner?.name ?? null, picture: owner?.picture ?? null, banner: owner?.banner ?? null }));
   const players = listed.map(({ name, picture, banner, played }, i) => ({ name, picture, banner, place: i + 1, level: RADIANT, played }));
-  kept = { until: Date.now() + BOARD_AGE, listed, players };
+  kept = { until: Date.now() + BOARD_AGE, listed, players, everyone: data.everyone };
   return kept;
 }
 
@@ -456,10 +456,10 @@ async function standings(env) {
 async function leaderboard(request, env) {
   if (request.method !== "GET") return json({ error: "Use GET" }, 405);
   if (!await allowed(env, "board " + connection(request))) return json({ error: "Too many requests. Try again in a minute." }, 429);
-  const [{ listed, players }, mine] = await Promise.all([standings(env), signedIn(request, env.RESULTS)]);
+  const [{ listed, players, everyone }, mine] = await Promise.all([standings(env), signedIn(request, env.RESULTS)]);
   const player = request.headers.get("X-VCTdle-Player") ?? "";
   const you = mine?.board < 0 ? 0 : listed.findIndex(row => mine ? row.id === mine.id : !row.id && row.player === player) + 1;
-  return json({ total: listed.length, players, ...(you && { you }) });
+  return json({ total: listed.length, everyone, players, ...(you && { you }) });
 }
 
 /* ---------- Routes ---------- */

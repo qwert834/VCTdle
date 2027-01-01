@@ -683,7 +683,8 @@
     say(!me.signedIn ? "Sign in" : me.removed ? "Account" : visible ? "Edit name" : me.board ? "Change my name" : "Show my name", "board-account");
     $("board-account").classList.toggle("filled", !visible);
     try {
-      const { players, total, you } = await ask("/api/leaderboard", undefined, /^[a-z0-9]{16,40}$/.test(player) ? { headers: { "X-VCTdle-Player": player } } : {});
+      const { players, total, everyone, you } = await ask("/api/leaderboard", undefined, /^[a-z0-9]{16,40}$/.test(player) ? { headers: { "X-VCTdle-Player": player } } : {});
+      $("board-total").textContent = everyone ? "Total Players: " + everyone.toLocaleString() : "";
       list.replaceChildren(...players.map(({ name, level, played, picture, banner }, i) => {
         const tier = window.VCTDifficulty.MODEL.levels[level - 1].label;
         const row = el("li", {},

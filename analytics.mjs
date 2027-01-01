@@ -182,7 +182,7 @@ export async function careerSnapshot(db, puzzles, now, refresh = false) {
     const dates = puzzles.filter(p => p.date <= today).map(({ id, date }) => ({ id, date }));
     // Use the same denominator for every player, including puzzles with no results yet.
     const bonusPerGame = dates.length ? MAX_COMPLETION_BONUS / dates.length : 0;
-    const [distribution] = await db.batch([db.prepare(`WITH plays AS MATERIALIZED (
+    const [distribution, { results: [{ everyone }] }] = await db.batch([db.prepare(`WITH plays AS MATERIALIZED (
         SELECT puzzle, player, guesses, solved, unixepoch(finished) AS at, solved = 1 AND guesses = 1 AS first,
           ${easternDay("finished")} = json_extract(value, '$.date') AS daily
         FROM json_each(?1) JOIN results ON puzzle = json_extract(value, '$.id')
@@ -201,7 +201,9 @@ export async function careerSnapshot(db, puzzles, now, refresh = false) {
         player IN (SELECT player FROM bans WHERE lifted = 1)
       FROM plays JOIN means USING (puzzle)
       GROUP BY player HAVING COUNT(*) >= 5`).bind(JSON.stringify(dates), bonusPerGame,
-        SUSPECT.hard, SUSPECT.least, SUSPECT.share)]);
+        SUSPECT.hard, SUSPECT.least, SUSPECT.share),
+      // Everyone who ever started or finished a puzzle, the unique players in Analytics
+      db.prepare("SELECT COUNT(*) AS everyone FROM (SELECT player FROM starts UNION SELECT player FROM results)")]);
     const means = {}, rates = {};
     for (const row of distribution.results) {
       if (row.puzzle !== null) [means[row.puzzle], rates[row.puzzle]] = [row.mean, row.rate];
@@ -213,7 +215,7 @@ export async function careerSnapshot(db, puzzles, now, refresh = false) {
     // For the leaderboard: each player in top, and their puzzles finished. Whose account that is gets looked up when the
     // list is made, so a new name doesn't wait for new standings. This stays on the server: the ids are secret.
     const radiant = ranked.filter(row => row.radiant).map(row => [row.player, row.played]);
-    data = { scoring: SCORING, today, salt, means, groups, top, out, bonusPerGame, released: dates.length, radiant, caught };
+    data = { scoring: SCORING, today, salt, means, groups, top, out, bonusPerGame, released: dates.length, radiant, caught, everyone };
     expires = now + RANK_INTERVAL;
     await db.prepare("INSERT OR REPLACE INTO saved_report (id, made, report) VALUES (2, ?, ?)").bind(now, JSON.stringify(data)).run();
   }
