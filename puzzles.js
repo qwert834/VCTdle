@@ -25,6 +25,19 @@ window.FIRST_DAY = "2026-12-13";
 
 window.PUZZLES = [
   {
+    id: 180,
+    matchId: "698895", round: 12,
+    date: "2027-03-02",
+    title: "Ace on Ascent",
+    event: "VCT 2026 Pacific Stage 2",
+    player: { id: "6672", name: "Meiy", team: "DetonatioN FocusMe", region: "Pacific", country: "Japan", role: "Duelist" },
+    agent: "Jett", map: "Ascent", still: "stills/180.jpg",
+    clip: { file: "clips/batch 2/clip-180.mp4", reveal: "clips/batch 2/clip-180-unblurred.mp4", start: 0, end: 13.2, censored: true },
+    summary: "Meiy got an ace in round 12 for DetonatioN FocusMe against Paper Rex on Ascent, VCT 2026 Pacific Stage 2.",
+    stats: [["ACS", "244"], ["K:D", "1.17"], ["ADR", "154.2"], ["Most kills", "31"]],
+    prediction: "Silver",
+  },
+  {
     id: 179,
     matchId: "247090", round: 21,
     date: "2027-03-01",
